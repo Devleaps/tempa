@@ -1,6 +1,6 @@
 # Deploy hardening (TEMPA-174)
 
-Story: [TEMPA-174](../backlog/stories/TEMPA-174-deploy-hardening.md), threat model T-CH-6, T-PLT-3 and T-DB-10.
+Story: TEMPA-174, threat model T-CH-6, T-PLT-3 and T-DB-10.
 Each part gives one component only the access it needs, so a compromise of one part does not spread.
 
 The image changes are done in this repository. Everything else lives in your GitOps repo (the Kubernetes
@@ -454,7 +454,8 @@ Tempa change:
 
 ## Funnel endpoint
 
-`POST /v1/funnel/visits` counts only with tempa-web's service token (TEMPA-234): `TEMPA_FUNNEL_TOKEN` on tempa-api
+Only with the cloud module, which answers `POST /v1/funnel/visits`; without it there is nothing to set. The
+endpoint counts only with tempa-web's service token (TEMPA-234): `TEMPA_FUNNEL_TOKEN` on tempa-api
 and `TEMPA_WEB_FUNNEL_TOKEN` on tempa-web, from one Secret `tempa-funnel-token` generated in the cluster. Until
 both are set no visit is counted ([operations.md](../operations.md)).
 

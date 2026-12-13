@@ -90,8 +90,8 @@ config store's caps apply: a file at most 2 MiB, a pack at most 32 MiB and 5000 
 
 ```sh
 cd api
-uv run python -m tempa_config validate-pack ../path/to/pack --forbid devleaps
-uv run python -m tempa_config pack-archive ../path/to/pack... --out ../dist --forbid devleaps   # <id>-<version>.tar.gz each
+uv run python -m tempa_config validate-pack ../path/to/pack --forbid acme
+uv run python -m tempa_config pack-archive ../path/to/pack... --out ../dist --forbid acme   # <id>-<version>.tar.gz each
 ```
 
 ## Versions and visibility
@@ -124,7 +124,7 @@ Who sees what is **row-level security** on those tables, forced like on every ta
 - Versions and blobs are visible exactly when their pack is.
 - Installation packs are written only in the system context (the operators' publish, yank and visibility
   change, reviewed call sites in `tests/test_rls.py`). A tenant may write only its own packs and never make one
-  public ([partner packs](#partner-packs-tempa-169)). Deletes happen only in the system context: a partner's packs go
+  public (Tempa Cloud's partner packs). Deletes happen only in the system context: a partner's packs go
   with the partner.
 
 So the read API filters nothing itself: the database answers with what the caller's tenant may see.
@@ -137,7 +137,7 @@ operator).
 
 ```sh
 export TEMPA_OPERATOR_TOKEN=$(az account get-access-token --scope api://<tempa-api app id>/.default --query accessToken -o tsv)
-tempa library publish ./packs/python-fastapi --endpoint https://tempa.devleaps.nl --forbid devleaps
+tempa library publish ./packs/python-fastapi --endpoint https://tempa.example.com --forbid acme
 ```
 
 or with the API: `POST /v1/operator/library/packs` with the pack as a zip or tar.gz body (`pack.yaml` at its
@@ -310,153 +310,6 @@ pack suggests.
 The Config page's **Library packs** card stays the place to see every subscription at once and to look for
 updates.
 
-## Partner packs (TEMPA-169)
-
-A partner ([auth.md](auth.md#partner-tenants-tempa-168)) publishes its own packs for the tenants it manages: its
-standards, skills and guardrails, pinned and updated in each client like any pack.
-
-### Publishing
-
-The partner tenant's `partner_admin`s (and platform owners) publish with their own login, no operator token:
-
-```sh
-tempa login --tenant devleaps                       # the partner tenant
-tempa library publish --partner ./packs/devleaps-python [--visibility partner_clients|private] [--forbid acme]
-```
-
-| Endpoint | MCP tool | What |
-|----------|----------|------|
-| `GET /v1/partner/library/packs` | `list_partner_packs` | the partner's own packs with every version (who published and yanked it) and its content settings |
-| `POST /v1/partner/library/packs?visibility=&forbid=` | `publish_partner_pack` (base64, 10 MiB) | publish a version (zip or tar.gz, as for operators); 201, the same files again 200 `created: false` |
-| `POST /v1/partner/library/packs/{id}/versions/{v}/yank` `{"reason"}` | `yank_partner_pack` | yank a version of its own pack, once |
-| `PATCH /v1/partner/library/packs/{id}` `{"visibility"}` | `set_partner_pack_visibility` | `partner_clients` or `private` |
-| `GET\|PUT /v1/partner/library/settings` | `set_default_client_packs` | default packs for new clients, `auto_publish_initial`, `forbid` |
-| `GET /v1/partner/library/clients?client=` | `list_client_pack_status` | per client the partner's packs it runs (below) |
-
-- `pack.yaml` names the partner tenant as `publisher` (refused otherwise, 422). The same validator as for
-  installation packs, with the partner's `forbid` words (its settings) and the request's.
-- **Never public.** New packs are `partner_clients` (its clients see them), or `private` (the partner only, for
-  trying a pack out). Public is refused by the API and by the library tables' row-level security (a tenant
-  writes only its own packs, never a public one): the partner's requests write in a session bound to the
-  partner tenant, without a system context.
-- **Pack ids are one namespace** on the installation: an id the installation or another partner holds is
-  refused (409), whether the partner can see that pack or not.
-- Audited `library.publish`, `library.yank`, `library.visibility` in the partner tenant. A new version is
-  proposed to the clients that subscribe right after the answer (`propose_everywhere`); a client sees only its
-  own partner's packs, so other tenants get nothing.
-
-### Clients
-
-A client sees its partner's `partner_clients` packs in the library and subscribes like to any pack. In the
-library and the subscriptions (`GET /v1/library/packs`, `/v1/library/subscriptions`) such a pack has
-`from_partner: {id, name}`, and tempa-web labels it "from <partner>". The client **owns its config**: every
-update is a proposal its admins publish or discard, it can switch proposals off and unsubscribe whenever it
-wants. A partner cannot force content on a client after the initial setup below; a pack the partner makes
-private or yanks stays in the clients that have it, with a warning.
-
-### Default packs for new clients
-
-The partner's content settings (`partner_content` in its platform settings; only through
-`/v1/partner/library/settings`, never `PATCH /v1/tenant/settings`):
-
-```json
-{
-  "default_client_packs": [
-    {"pack": "devleaps-python", "version": "latest", "node": "tenant", "adopt_defaults": false},
-    {"pack": "devleaps-web", "version": "1.2.0", "node": "team-web", "adopt_defaults": true}
-  ],
-  "auto_publish_initial": false,
-  "forbid": ["acme", "globex"]
-}
-```
-
-- A default is the partner's own `partner_clients` pack or a public installation pack, at an installable
-  version (checked when saved). `node`: `tenant` (the client's tenant node) or a node key, which the initial
-  setup creates as a team under the tenant node.
-- **Creating a client** (`POST /v1/partner/clients`, TEMPA-168) then makes **one draft** in the client:
-  "Initial setup from <partner>: <packs>", origin `{"source": "partner", "kind": "initial"}`, with a minimal
-  `tenant.yaml`, every default pack under `packs/<id>/` and its assets in its node's settings, and a pending
-  subscription per pack. One draft, not one per pack: a brand-new client has no config, and every draft of an
-  empty tenant adds `tenant.yaml`, so a second draft could never be published after the first. A default the
-  client may not see (made private, unknown), a yanked version or a pack whose asset names clash with an
-  earlier one is left out and listed in `initial_setup.skipped` of the create answer. Adopted default settings
-  leave out `mcp` (MCP templates need the client's values). While the draft is open, unsubscribing one of its
-  packs is refused (409): publish it and unsubscribe after, or discard the draft to drop them all.
-- **The auto-publish rule (decided).** `auto_publish_initial` is off by default: the client's platform owner
-  (or a partner consultant with a role in the client) reviews and publishes the initial setup. When the partner
-  turns it on, Tempa publishes the initial setup at once, and only that: a brand-new client has no config and
-  nobody's profile changes, and the partner set the client up on purpose. Nothing later is ever published by
-  Tempa: new versions and later defaults are proposals, and new defaults never reach existing clients. A draft
-  that does not validate (for example defaults that contradict each other) stays open, with
-  `initial_setup.publish_refused`.
-- Audited `partner.client_setup` in the client and the partner, `library.subscribe` per pack in the client,
-  `partner.content_settings` in the partner.
-
-### The partner's overview
-
-`GET /v1/partner/library/clients` (tempa-web: **Clients → Packs for your clients**, and **Your packs** on a
-client's page) answers per client the partner's packs it subscribes to: pack, pinned version, status, the
-version of an open update proposal, the newest version and whether it is newer; and per pack how many clients
-subscribe. Facts only: not the node, not a draft, nothing of the client's own config or of other publishers'
-packs. It is read through a reviewed system-context helper (`partners.client_pack_status`) limited twice to
-the caller: the client's partner and the pack's publisher. The clients' subscriptions are reconciled with
-their live configs first (in a session bound to each client).
-
-### Default packs and proposals in tempa-web (TEMPA-281)
-
-**Clients → Packs for your clients** edits the default packs (pack, version or `latest`, node, the pack's
-default settings) and **Publish a new client's initial setup at once** in place, saved together with
-`PUT /v1/partner/library/settings` (the forbidden words are kept as they are; audited
-`partner.content_settings`). Nothing reaches existing clients.
-
-**Propose to clients** on one of the partner's packs proposes a version (default the newest installable one)
-to several clients at once: `POST /v1/partner/library/packs/{pack}/proposals` with
-`{"clients": ["client-a", "client-b"], "version": "1.1.0"}` (1 to 100 clients). Each client that subscribes
-gets one update proposal, the same draft the periodic job makes ("Update <pack> to <version>"), made by the
-partner admin in a session bound to that client; the client's admins publish it or not. The answer has a
-status per client, and one client failing never stops the others:
-
-| Status | Meaning |
-| --- | --- |
-| `proposed` | a new draft is open in the client |
-| `draft_open` | a proposal waits in the client already (`version` is its version) |
-| `published` | the client runs that version or a newer one |
-| `failed` | with the `reason`: not a client of yours (also for another partner's client), not active, does not subscribe, its subscription is still pending or being removed, its admins turned proposals off for the pack, no live config |
-
-404 for a pack that is not the partner's own (a public installation pack included), 422 for a version that is
-not installable. Audited `partner.pack_propose` in the partner tenant (target `<pack>@<version>`,
-`details.clients` the status per client) and `library.propose` in each client that got a draft. A client that
-turned update proposals off is never sent one.
-
-### The overview across clients (TEMPA-281)
-
-`GET /v1/partner/overview` (tempa-web: the **Overview** card on **Clients**; MCP `get_partner_overview`)
-answers one row per client of the partner (deleting ones left out):
-
-- `status` and `plan` (`{id, name, assigned}`);
-- `config`: `state` `valid` (a live version), `invalid` (the newest version failed validation; the live one,
-  if any, still serves; `invalid_since`) or `none`, the `live_version` and `last_published_at`;
-- `adoption`: `developers`, `enrolled` (a device that checked in within the stale window, the enrolment KPI)
-  and `active` (a harness session in the last 7 days, from the telemetry store through a reader bound to the
-  client; `null` with `telemetry: not_configured` or `unavailable`), with their shares of the developers.
-  Counted per team, the KPI grain, and added up per client: no person, no team name;
-- `packs`: how many of the partner's packs it subscribes to, open update proposals, and newer versions out
-  but not proposed;
-- `attention`: the reasons it needs the partner: `suspended`, `no_live_config`, `config_invalid`,
-  `low_enrolment` (under half of its developers enrolled), `low_active_use` (under half of the enrolled ones
-  active), `update_not_proposed`.
-
-`?needs_attention=true` keeps the clients with a reason; `totals` counts all clients and the ones that need
-attention either way. Each client is read in a session bound to it after `partners.clients` (limited to the
-partner) named it, so another partner's clients never appear; the error text of an invalid version is not
-part of it.
-
-### Export
-
-The partner's own packs (`library_packs`, `library_pack_versions` and `library_blobs`, the files' contents as
-zlib, base64) are in its tenant export under `library`; a client's export has none (its subscribed files are in
-its config store, exported with it). The packs are deleted with the partner.
-
 ## The starter packs (TEMPA-119)
 
 The installation's own packs live as source in this repo, `library/packs/<pack id>/`, taken from Devleaps'
@@ -511,11 +364,11 @@ own config and stripped of everything that belongs to one organisation (Java/Spr
    ```
 
    (or `POST /v1/operator/library/packs?visibility=private&forbid=...` with an archive from step 1 as the body).
-4. Check on dev: `GET /v1/operator/library/packs` lists the five packs (1.0.0, `tempa-baseline` 1.1.0); subscribe a test node to each
+4. Check on a test installation: `GET /v1/operator/library/packs` lists the five packs (1.0.0, `tempa-baseline` 1.1.0); subscribe a test node to each
    (`POST /v1/library/subscriptions`, adopt defaults), look at the draft's preview, then discard it.
 5. Make them visible to every tenant: `PATCH /v1/operator/library/packs/{id}` `{"visibility": "public"}`
    per pack.
-6. Repeat steps 3 to 5 against production (`--endpoint https://tempa.devleaps.nl`).
+6. Repeat steps 3 to 5 against production (`--endpoint https://tempa.example.com`).
 
 Publishing the same version with the same files again changes nothing, so a rerun is safe; a changed file
 under an already published version is refused (409): bump the version.
@@ -544,7 +397,7 @@ settings:
 server's tools are then denied (`tempa/mcp-allowlist`).
 
 How it gets there: `POST /v1/operator/tenants` (and the MCP `create_tenant`) makes the new tenant's **initial
-setup** the way a partner's new client gets its partner's default packs ([above](#default-packs-for-new-clients)):
+setup** the way Tempa Cloud gives a partner's new client its partner's default packs:
 one draft "Initial setup: tempa-baseline 1.1.0" (origin `{"source": "installation", "kind": "initial"}`) with a
 minimal `tenant.yaml`, the pack under `packs/tempa-baseline/`, its assets and **its default settings adopted on the
 tenant node**, and a subscription. Tempa publishes it at once: the tenant is brand new, so nobody's profile
@@ -568,4 +421,3 @@ changes. The answer's `initial_setup` names the packs, the published version and
 - **TEMPA-121** the library in tempa-web: [above](#the-library-in-tempa-web-tempa-121).
 - **TEMPA-089** turns a Git tenant's subscription, update and unsubscribe drafts into pull requests (the
   `pull_request` refusal and the archive are the hand-off today).
-- **TEMPA-169** partners publish packs for their clients: [Partner packs](#partner-packs-tempa-169) above.

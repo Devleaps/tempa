@@ -1,6 +1,6 @@
 # Code owners (TEMPA-239, review 2026-11-07 S29). What these paths hold reaches developers' machines or the
 # public plugin repositories, so a change needs a review from an owner. Effective once branch protection on main
-# requires code owner reviews (docs/operations/plugin-release.md).
+# requires code owner reviews (a repository setting).
 
 # Everything else: the maintainers (GOVERNANCE.md). First, so the specific rules below win (the last match counts).
 * @joosthofman

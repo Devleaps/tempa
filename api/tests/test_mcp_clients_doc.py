@@ -21,7 +21,7 @@ from tests.test_mcp_oauth import authorize, fakes, https, new_client
 __all__ = ["fakes", "https"]  # fixtures
 
 DOC = Path(__file__).parents[2] / "docs" / "mcp-clients.md"
-MCP_URL = "https://tempa.devleaps.nl/mcp"
+MCP_URL = "https://tempa.example.com/mcp"
 SNIPPET = re.compile(r"<!-- snippet: ([\w-]+) -->\n```(\w+)\n(.*?)```", re.DOTALL)
 
 

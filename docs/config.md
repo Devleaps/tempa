@@ -45,8 +45,8 @@ tenant → opco → dept → team → project (a level may be skipped, never rev
 ## tenant.yaml
 
 ```yaml
-id: devleaps
-name: Devleaps
+id: acme
+name: Acme
 default_node: team-platform     # profile for users and repos that match nothing else
 profile_ttl: 7d                 # how long a signed profile stays valid offline
 retention_days: { events: 90, aggregates: 396 }   # telemetry retention; unset keys take the installation default; capped by the plan, and the Settings value wins (telemetry.md)
@@ -61,7 +61,7 @@ settings: { ... }               # see Settings
 kind: team                      # opco, dept, team or project
 id: team-platform               # unique in the tenant
 name: Platform
-repos: [github.com/Devleaps/shop, github.com/Devleaps/billing-api]
+repos: [github.com/acme/shop, github.com/acme/billing-api]
 groups:
   - { id: <entra-group-object-id>, role: developer, default: true }   # default: members' default team
   - { id: <entra-group-object-id>, role: team_lead }
@@ -117,7 +117,7 @@ Single values use `value`, with `locked` or `open`:
 | `work_references` | list of `{tracker, pattern, url}`: how the CLI recognises an issue or story in a prompt or branch name (default `[]`) |
 | `work_board` | `{visibility: team \| named, approved_ref}`: whether the work board shows people by name (default `team`, see below) |
 | `account_policy` | `{allowed_kinds, on_violation, require_training_attestation}`: which kinds of Claude account a session may use (default all, `inform`, no attestation; see below) |
-| `decision_trail` | `true` / `false`; whether the CLI keeps the agent's complete history for every pull request it creates (default `false`, Enterprise and Partner plans, see below) |
+| `decision_trail` | `true` / `false`; whether the CLI keeps the agent's complete history for every pull request it creates (default `false`; on Tempa Cloud its Enterprise and Partner plans; see below) |
 
 Every setting, with its shape, modes, value schema and default, is also described for forms and tools in the
 [settings catalogue](#the-settings-catalogue).
@@ -131,8 +131,8 @@ settings:
   work_references:
     mode: open
     value:
-      - { tracker: github, pattern: "TEMPA-(\\d+)", url: "https://github.com/Devleaps/tempa/issues?q=TEMPA-{key}" }
-      - { tracker: atlas, pattern: "https://atlas\\.devleaps\\.nl/doc/[\\w-]+" }
+      - { tracker: github, pattern: "SHOP-(\\d+)", url: "https://github.com/acme/shop/issues?q=SHOP-{key}" }
+      - { tracker: wiki, pattern: "https://wiki\\.example\\.com/doc/[\\w-]+" }
 ```
 
 ### fail_mode: when Tempa cannot decide
@@ -168,7 +168,7 @@ settings:
   decision_trail: { mode: locked, value: true }
 ```
 
-It needs the plan's `decision_trail` entitlement (Enterprise and Partner; the installation's home tenant always has it). On
+On Tempa Cloud it needs the plan's `decision_trail` entitlement (Enterprise and Partner; the home tenant always has it); elsewhere every tenant has it. On
 another plan the profile carries it as `false` with `needs_plan: Enterprise`, whatever the config says, so the
 CLI captures nothing. Developers see it in `tempa profile` and the session summary. How long a trail is kept is
 the tenant setting `decision_trail_retention_days` ([below](#tenant-settings)). What is captured and how it is
@@ -347,7 +347,7 @@ Setup in the config repo (Settings → Webhooks):
 
 | Field | Value |
 |-------|-------|
-| Payload URL | `https://tempa.devleaps.nl/v1/config/webhook` |
+| Payload URL | `https://<your Tempa host>/v1/config/webhook` |
 | Content type | `application/json` |
 | Secret | the value of `TEMPA_GITHUB_WEBHOOK_SECRET` |
 | Events | just the push event |
@@ -815,8 +815,8 @@ revision; the first that cannot be done refuses them all. The answer is the draf
 | `delete_node` | `node`, `force` | it has child nodes or repos and no `force` (409); it (or, with `force`, a node below it) is the tenant's `default_node` or the node a library pack is subscribed on (`packs/<id>/pack.lock`, TEMPA-118) (409); the tenant (422) |
 | `set_setting` | `node`, `key`, `mode`, and per the setting's shape `add`/`remove` (lists), `add` with objects (entries: policy exceptions), `allow`/`ask`/`deny` (permissions) or `value`; or `unset: true` | an unknown key, a field the shape does not take, a mode the setting does not have, a value the validator refuses (all 422) |
 
-Repos are normalised: `git@github.com:Devleaps/shop.git`, `https://github.com/Devleaps/shop/` and
-`github.com/Devleaps/shop` are all `github.com/Devleaps/shop` (host lowercased, `.git` dropped). Deeper paths
+Repos are normalised: `git@github.com:acme/shop.git`, `https://github.com/acme/shop/` and
+`github.com/acme/shop` are all `github.com/acme/shop` (host lowercased, `.git` dropped). Deeper paths
 are fine (`gitlab.com/group/sub/repo`). Azure DevOps repos are `dev.azure.com/<org>/<project>/_git/<repo>`, the form
 its web page shows; the SSH remote (`git@ssh.dev.azure.com:v3/<org>/<project>/<repo>`) and the older
 `<org>.visualstudio.com` URLs become that same name, so a clone matches its node whichever URL it used. A node's
@@ -1097,9 +1097,9 @@ to …** then **Switch**, every change behind a confirmation.
 
 ## Overlay: nodes that only one installation has
 
-Some nodes belong to one installation only, like the demo teams on dev (`Devleaps/tempa` `demo/`, epic
-TEMPA-E3). They do not go in the shared config repo, which prd reads too; they go in an **overlay repo**
-(for example `acme/tempa-config-demo`) that only dev reads:
+Some nodes belong to one installation only, like demo teams on a test installation. They do not go in the
+shared config repo, which production reads too; they go in an **overlay repo** (for example
+`acme/tempa-config-demo`) that only the test installation reads:
 
 - `overlay_repo` and `overlay_branch` in the tenant's `config_source`; for the home tenant without a stored
   source `TEMPA_CONFIG_OVERLAY_REPO` (unset: no overlay) and `TEMPA_CONFIG_OVERLAY_BRANCH` (`main`).
@@ -1133,7 +1133,7 @@ key:
 | config repo | `tenants.settings` | `profile_ttl_seconds`, `retention_days`, `default_node` (from `tenant.yaml`) | every publish, which replaces them whole |
 | platform | `tenants.platform_settings` | `config_source`, `git_known_hosts`, `config_mode`, `mcp_urls`, `bootstrap_admins`, `feature_flags`, `login_policy`, `min_cli_version`, `publish_approvals`, `config_pull_requests`, `strict_repos`, `decision_trail_retention_days` | the tenant's `platform_owner`, `PATCH /v1/tenant/settings` (`git_known_hosts` also by the first sync over SSH) |
 | platform (operator) | `tenants.platform_settings` | `entra_tenant_ids`, `limits` | the installation's operator only, in the operator console or `PATCH /v1/operator/tenants/{id}/settings` (TEMPA-057, [operations.md](operations.md#operator-console-tempa-057)); a tenant must not claim a directory or raise its own limits |
-| plan | `tenants.plan` | the plan id from the plan catalogue (null: the catalogue's default plan) | the installation's operator, or the tenant's partner for its client (TEMPA-071, [plans.md](plans.md)); never the tenant itself |
+| plan | `tenants.plan` | the plan id from the plan catalogue (null: the catalogue's default plan) | the installation's operator, or the tenant's partner for its client (TEMPA-071; plans are Tempa Cloud's); never the tenant itself |
 
 | Key | Value |
 |-----|-------|
@@ -1142,7 +1142,7 @@ key:
 | `config_mode` | `git` or `managed`: the tenant's source of truth ([Drafts](#drafts-change-the-config-in-tempa), TEMPA-084). Unset: `git` with a config source, else `managed`. `managed` stops the Git sync of the tenant |
 | `mcp_urls` | `{<endpoint name>: <https url>}`: replaces the url the config repo gives that MCP endpoint, for example the second brain per environment |
 | `bootstrap_admins` | e-mail addresses that are `platform_owner` of the tenant before a config with Entra groups is live (an empty list: nobody); only for an interactive Entra sign-in through a directory of the tenant (the home tenant: `TEMPA_ENTRA_TENANT_ID`), never for Google, GitHub, device tokens or switched requests ([auth.md](auth.md#tenants-which-tenant-a-request-works-in)) |
-| `feature_flags` | `{<name>: true \| false}`; an unknown flag is off. `plan.session_notice`: one neutral line in developers' session summaries while the tenant is over a plan limit ([plans.md](plans.md#soft-limits-tempa-075)) |
+| `feature_flags` | `{<name>: true \| false}`; an unknown flag is off. `plan.session_notice`: one neutral line in developers' session summaries while the tenant is over a plan limit (Tempa Cloud) |
 | `login_policy` | `{allowed_providers: [entra, google, github, email] or null (every login the installation offers), session_hours: 1-24 (12), device_days: 1-90 or null (the refresh token's own lifetime), require_mfa: false}`: which logins enter the tenant, how long a web sign-in and a CLI device login last, and whether the login provider must prove MFA (TEMPA-067, [auth.md](auth.md#login-policy-tempa-067)). Unset: every login, `TEMPA_USER_SESSION_HOURS`, no MFA required. A change that would refuse the sign-in making it, or take Microsoft from the home tenant, is 409 |
 | `publish_approvals` | `{required: 0-5, by_kind: {<node kind>: 0-5}}`: the approvals a draft needs before it is published (TEMPA-088, [Approvals](#approvals-tempa-088)). Unset: none |
 | `config_pull_requests` | `{enabled: false, branch_prefix: "tempa/"}`: whether a Git tenant's drafts become pull requests on its config repo (TEMPA-089, [Pull requests from drafts](#pull-requests-from-drafts-tempa-089)). Unset: off |
@@ -1169,7 +1169,7 @@ audited as `config.source_change` (kind, host or repo, branch, folder and the se
 
 | Endpoint | Who | What |
 |----------|-----|------|
-| `GET /v1/tenant/settings` | `platform_owner` of the tenant | effective values (`platform`), where each comes from (`sources`: `tenant`, `environment` or `default`), the keys a `PATCH` may change (`editable`), the config repo's keys (`config`) and the plan with its entitlements and usage (`plan`, as `GET /v1/tenant/plan`, [plans.md](plans.md)) |
+| `GET /v1/tenant/settings` | `platform_owner` of the tenant | effective values (`platform`), where each comes from (`sources`: `tenant`, `environment` or `default`), the keys a `PATCH` may change (`editable`), the config repo's keys (`config`) and the plan with its entitlements and usage (`plan`, as `GET /v1/tenant/plan`; on Community one plan without limits) |
 | `PATCH /v1/tenant/settings` | `platform_owner` of the tenant | per key: absent leaves it, `null` clears it (back to the fallback), a value replaces it whole; validated (422, also a Git URL Tempa must not reach, and a `github` source for a tenant other than the home tenant without a `git_token`), a repo another tenant uses is 409 |
 
 The caller's tenant is the only one these reach (no tenant in the path; the session is bound to it). Every change
@@ -1188,7 +1188,7 @@ message. A key `editable` does not list stays read-only there. The catch-up pick
 within a minute; `mcp_urls`, `bootstrap_admins` and `login_policy` apply from the next request.
 
 ```sh
-curl -X PATCH https://tempa.devleaps.nl/v1/tenant/settings -H "Authorization: Bearer $TOKEN" \
+curl -X PATCH https://tempa.example.com/v1/tenant/settings -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"mcp_urls": {"company-docs": "https://docs.example.com/mcp"}, "feature_flags": null}'
 ```

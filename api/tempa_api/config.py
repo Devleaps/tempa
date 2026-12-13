@@ -380,9 +380,10 @@ class Settings(BaseSettings):
     `none` sends nothing and the inviting admin gets the accept link to share; `console` writes each mail to
     the API log at INFO (development); `smtp` sends through `smtp_host`; `graph` sends through Microsoft Graph
     as the mailbox in `mail_from` (TEMPA-196)."""
-    mail_from: str = "Tempa <no-reply@tempa.devleaps.nl>"
-    """Sender of outgoing mail, for transports that send it. With `graph` it must be set and name the mailbox
-    Graph sends as; a display name in it is ignored (recipients see the mailbox's own)."""
+    mail_from: str = "Tempa <tempa@localhost>"
+    """Sender of outgoing mail, for transports that send it: an address of the installation's own domain (the
+    default only suits development, as in the Compose install). With `graph` it must be set and name the
+    mailbox Graph sends as; a display name in it is ignored (recipients see the mailbox's own)."""
     smtp_host: str | None = None
     """SMTP relay for `mail_transport=smtp`, for example smtp.office365.com or a transactional provider's."""
     smtp_port: int = Field(587, ge=1, le=65535)

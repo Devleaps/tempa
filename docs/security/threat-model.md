@@ -237,10 +237,10 @@ ClickHouse row policies on `SQL_tempa_tenant` scope the KPI reader ([telemetry.m
 
 | Gap | Story | Size |
 |-----|-------|------|
-| T-DB-9: tempa-api owns the schema and could disable RLS or drop the audit triggers (built in TEMPA-172; the switch in a deployment is a human step) | [TEMPA-172](../backlog/stories/TEMPA-172-database-app-role.md) | M |
-| T-OPS-2: operator routes do not require proven MFA (closed in TEMPA-173) | [TEMPA-173](../backlog/stories/TEMPA-173-operator-mfa.md) | S |
-| T-CH-6, T-PLT-3, T-DB-10: least-privilege ClickHouse users, egress allow-list, HSTS, the audit verify CronJob, the security.txt ingress rule (images done in TEMPA-174; the manifest changes are a human deploy, [deploy-hardening.md](../operations/deploy-hardening.md)) | [TEMPA-174](../backlog/stories/TEMPA-174-deploy-hardening.md) | M |
-| T-WEB-7: no Content-Security-Policy on tempa-web and tempa-api's HTML (built in TEMPA-175; enforce in a deployment is a deploy step) | [TEMPA-175](../backlog/stories/TEMPA-175-content-security-policy.md) | M |
+| T-DB-9: tempa-api owns the schema and could disable RLS or drop the audit triggers (built in TEMPA-172; the switch in a deployment is a human step) | TEMPA-172 | M |
+| T-OPS-2: operator routes do not require proven MFA (closed in TEMPA-173) | TEMPA-173 | S |
+| T-CH-6, T-PLT-3, T-DB-10: least-privilege ClickHouse users, egress allow-list, HSTS, the audit verify CronJob, the security.txt ingress rule (images done in TEMPA-174; the manifest changes are a human deploy, [deploy-hardening.md](../operations/deploy-hardening.md)) | TEMPA-174 | M |
+| T-WEB-7: no Content-Security-Policy on tempa-web and tempa-api's HTML (built in TEMPA-175; enforce in a deployment is a deploy step) | TEMPA-175 | M |
 
 Fixed or tested in TEMPA-129: T-POL-1 (critical), T-WEB-3, T-WEB-4, T-CH-1.
 

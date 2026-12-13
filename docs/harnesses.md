@@ -101,8 +101,7 @@ fails when this copy differs.
 | status | supported (TEMPA-E1) | supported (TEMPA-E14) | supported (TEMPA-E15) | supported (TEMPA-E16) | supported (TEMPA-E17) |
 
 The mechanism behind each cell is the `how` field in `matrices.ts`. The research is from 2026-10-31 and is
-verified again when each epic starts ([E14](backlog/EPIC-E14.md), [E15](backlog/EPIC-E15.md),
-[E16](backlog/EPIC-E16.md)). In short:
+verified again when each epic starts (epics E14, E15 and E16). In short:
 
 - **Claude Code**: `.claude/rules`, `.claude/skills`, `.claude/commands`, `.claude/agents`; PreToolUse
   `deny`/`ask` (Tempa never answers `allow` and renders no allow rules, TEMPA-213: Claude Code's own permissions
@@ -923,7 +922,7 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
    `PLUGIN_SPECS` (see [Plugin packaging](#plugin-packaging)); the build fails until all three agree with the
    capability matrix.
 4. Implement `HarnessAdapter` (payload fixtures in `client/test/fixtures/<id>/`) and its `Renderer` (see
-   [Writing a renderer](#writing-a-renderer-tempa-144-tempa-154-tempa-162)), register it, set `support` to
+   [Writing a renderer](#writing-a-renderer-tempa-144-tempa-154-tempa-162-tempa-180)), register it, set `support` to
    `supported`.
 5. Add a conformance kit for each payload form to `client/test/conformance-kits.ts` and pass the
    [conformance suite](#conformance-suite); the suite fails while a supported harness has no kit. Add a

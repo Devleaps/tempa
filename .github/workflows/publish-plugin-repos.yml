@@ -20,7 +20,7 @@ name: publish-plugin-repos
 # install script runs.
 #
 # The job runs in the environment plugin-release, whose required reviewer approves every publish (a repository
-# setting, docs/operations/plugin-release.md). A tagged release also gets a GitHub Release v<version> in each
+# setting). A tagged release also gets a GitHub Release v<version> in each
 # plugin repository with the SHA-256 of bin/tempa.mjs, and, when the repository variable TEMPA_ATTEST_PROVENANCE is
 # "true", a build provenance attestation (actions/attest-build-provenance; needs GitHub Enterprise Cloud while this
 # repository is private).
@@ -74,9 +74,9 @@ jobs:
             echo "app=true" >>"$GITHUB_OUTPUT"
           elif [ -n "$PAT" ]; then
             echo "set=true" >>"$GITHUB_OUTPUT"
-            echo "::warning title=Personal token::Publishing with TEMPA_PLUGIN_REPOS_TOKEN. Create the GitHub App and set TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY, then delete the personal token (docs/operations/plugin-release.md)."
+            echo "::warning title=Personal token::Publishing with TEMPA_PLUGIN_REPOS_TOKEN. Create the GitHub App and set TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY, then delete the personal token."
           else
-            echo "::notice title=Plugin repositories not published::Neither TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY nor TEMPA_PLUGIN_REPOS_TOKEN is set, so Devleaps/tempa-claude-code and Devleaps/tempa-copilot were not updated (docs/operations/plugin-release.md)."
+            echo "::notice title=Plugin repositories not published::Neither TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY nor TEMPA_PLUGIN_REPOS_TOKEN is set, so Devleaps/tempa-claude-code and Devleaps/tempa-copilot were not updated."
           fi
       # A short-lived installation token, Contents write on the two plugin repositories only, revoked after the job.
       - name: GitHub App token

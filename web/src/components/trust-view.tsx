@@ -23,7 +23,7 @@ export function SecurityView({ policy, contact }: { policy: ParsedDoc | null; co
       <PageHead
         eyebrow="Trust"
         title="Security"
-        lead="Tempa is one shared installation that keeps each organisation's configuration, people, secrets, audit log and telemetry apart. These are the measures in place."
+        lead="Tempa keeps each organisation's configuration, people, secrets, audit log and telemetry apart. These are the measures in place."
       />
       <section aria-labelledby="measures" className="mt-10">
         <h2 id="measures" className="font-display text-xl font-semibold text-fg">

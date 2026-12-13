@@ -12,8 +12,7 @@ GitHub Copilot (CLI and VS Code). Each client gets two setups:
   reads it fresh each time better than a long session. Keep it in an environment variable (`TEMPA_TOKEN` below),
   never in a file you commit.
 
-The URL is `https://tempa.devleaps.nl/mcp`. On dev it is `https://tempa.example.com/mcp`, a separate
-installation with its own sign-in. The server name `tempa-admin` is only a label; pick any. It is not the
+The URL is your installation's `/mcp`; the examples use `https://tempa.example.com/mcp`. The server name `tempa-admin` is only a label; pick any. It is not the
 `tempa` server that the Tempa plugin's local proxy adds for company context.
 
 Once connected, *Connected apps* in tempa-web (`/me/connections`, under Me) lists every client connected as you. You
@@ -26,7 +25,7 @@ Sign-in:
 
 <!-- snippet: claude-code-oauth -->
 ```sh
-claude mcp add --transport http tempa-admin https://tempa.devleaps.nl/mcp
+claude mcp add --transport http tempa-admin https://tempa.example.com/mcp
 ```
 
 Then run `/mcp` in Claude Code, pick `tempa-admin` and choose *Authenticate*: the browser opens. To share it with
@@ -38,7 +37,7 @@ a repo's team, use `--scope project`, which writes `.mcp.json`. Everyone signs i
   "mcpServers": {
     "tempa-admin": {
       "type": "http",
-      "url": "https://tempa.devleaps.nl/mcp"
+      "url": "https://tempa.example.com/mcp"
     }
   }
 }
@@ -48,13 +47,13 @@ Pasted token:
 
 <!-- snippet: claude-code-token -->
 ```sh
-claude mcp add --transport http tempa-admin https://tempa.devleaps.nl/mcp --header "Authorization: Bearer ${TEMPA_TOKEN}"
+claude mcp add --transport http tempa-admin https://tempa.example.com/mcp --header "Authorization: Bearer ${TEMPA_TOKEN}"
 ```
 
 ## claude.ai and Claude Desktop
 
 1. Open Settings, then Connectors, then *Add custom connector*.
-2. Name it `Tempa` and set the URL to `https://tempa.devleaps.nl/mcp`. Leave the advanced settings (client id
+2. Name it `Tempa` and set the URL to `https://tempa.example.com/mcp`. Leave the advanced settings (client id
    and secret) empty: Tempa's clients register themselves.
 3. Choose *Connect*, sign in to Tempa in the window that opens, and allow the connector. claude.ai returns to
    `https://claude.ai/api/mcp/auth_callback`.
@@ -69,7 +68,7 @@ Sign-in, in `~/.codex/config.toml`:
 <!-- snippet: codex-oauth -->
 ```toml
 [mcp_servers.tempa-admin]
-url = "https://tempa.devleaps.nl/mcp"
+url = "https://tempa.example.com/mcp"
 ```
 
 Then sign in once:
@@ -79,7 +78,7 @@ Then sign in once:
 codex mcp login tempa-admin
 ```
 
-`codex mcp add tempa-admin --url https://tempa.devleaps.nl/mcp` writes the same table. Codex versions from
+`codex mcp add tempa-admin --url https://tempa.example.com/mcp` writes the same table. Codex versions from
 before its streamable HTTP client was the default also need `experimental_use_rmcp_client = true` at the top
 of `config.toml`.
 
@@ -88,7 +87,7 @@ Pasted token, read from the environment variable it names:
 <!-- snippet: codex-token -->
 ```toml
 [mcp_servers.tempa-admin]
-url = "https://tempa.devleaps.nl/mcp"
+url = "https://tempa.example.com/mcp"
 bearer_token_env_var = "TEMPA_TOKEN"
 ```
 
@@ -102,14 +101,14 @@ streamable HTTP; `url` would mean SSE:
 {
   "mcpServers": {
     "tempa-admin": {
-      "httpUrl": "https://tempa.devleaps.nl/mcp"
+      "httpUrl": "https://tempa.example.com/mcp"
     }
   }
 }
 ```
 
 Gemini CLI finds Tempa's OAuth from the first 401. To sign in again, run `/mcp auth tempa-admin` in a session.
-`gemini mcp add --transport http tempa-admin https://tempa.devleaps.nl/mcp` writes the same entry.
+`gemini mcp add --transport http tempa-admin https://tempa.example.com/mcp` writes the same entry.
 
 Pasted token (Gemini CLI expands `$VAR` in settings):
 
@@ -118,7 +117,7 @@ Pasted token (Gemini CLI expands `$VAR` in settings):
 {
   "mcpServers": {
     "tempa-admin": {
-      "httpUrl": "https://tempa.devleaps.nl/mcp",
+      "httpUrl": "https://tempa.example.com/mcp",
       "headers": {
         "Authorization": "Bearer $TEMPA_TOKEN"
       }
@@ -140,7 +139,7 @@ Add the server with `/mcp add` in a Copilot CLI session: type HTTP, the URL abov
   "mcpServers": {
     "tempa-admin": {
       "type": "http",
-      "url": "https://tempa.devleaps.nl/mcp",
+      "url": "https://tempa.example.com/mcp",
       "tools": ["*"]
     }
   }
@@ -156,7 +155,7 @@ token setup.
   "mcpServers": {
     "tempa-admin": {
       "type": "http",
-      "url": "https://tempa.devleaps.nl/mcp",
+      "url": "https://tempa.example.com/mcp",
       "headers": {
         "Authorization": "Bearer ${TEMPA_TOKEN}"
       },
@@ -177,7 +176,7 @@ and opens the browser:
   "servers": {
     "tempa-admin": {
       "type": "http",
-      "url": "https://tempa.devleaps.nl/mcp"
+      "url": "https://tempa.example.com/mcp"
     }
   }
 }
@@ -199,7 +198,7 @@ Pasted token: VS Code prompts for it once and stores it as a secret, so it stays
   "servers": {
     "tempa-admin": {
       "type": "http",
-      "url": "https://tempa.devleaps.nl/mcp",
+      "url": "https://tempa.example.com/mcp",
       "headers": {
         "Authorization": "Bearer ${input:tempa-token}"
       }

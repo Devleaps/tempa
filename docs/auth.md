@@ -10,12 +10,12 @@ own directory ([Microsoft for any organisation](#microsoft-for-any-organisation-
 
 ### App registrations
 
-One app registration for tempa-api and one for tempa-web, in the Devleaps Entra tenant:
+One app registration for tempa-api and one for tempa-web, in the installation's own Entra tenant:
 
 | Registration | Settings |
 |--------------|----------|
 | `tempa-api` | Expose an API with app id URI `api://tempa` and a scope `access_as_user`. Token configuration: add the **groups** claim (security groups, as object ids) to access tokens. |
-| `tempa-web` | Web platform, redirect URI `https://tempa.devleaps.nl/api/auth/callback`. API permission: `tempa-api` / `access_as_user`. Client secret in the secret store. |
+| `tempa-web` | Web platform, redirect URI `https://tempa.example.com/api/auth/callback`. API permission: `tempa-api` / `access_as_user`. Client secret in the secret store. |
 
 Users in more than 200 groups get a groups overage claim instead of the list; Tempa then sees no groups. If
 that happens, restrict the claim to groups assigned to the app (Token configuration → groups → "Groups
@@ -25,13 +25,13 @@ assigned to the application").
 
 | Variable | Value |
 |----------|-------|
-| `TEMPA_TENANT_ID` | The **home tenant**, `devleaps` (see [Tenants](#tenants-which-tenant-a-request-works-in)) |
+| `TEMPA_TENANT_ID` | The **home tenant**, for example `acme` (default `devleaps`; see [Tenants](#tenants-which-tenant-a-request-works-in)) |
 | `TEMPA_ENTRA_TENANT_ID` | The installation's own Entra directory (tenant) id; its sign-ins belong to the home tenant |
 | `TEMPA_ENTRA_AUDIENCES` | JSON list of accepted audiences, for example `["api://tempa", "<tempa-api client id>"]` |
 | `TEMPA_ENTRA_MULTI_TENANT` | `true`: Microsoft sign-in for any organisation ([below](#microsoft-for-any-organisation-tempa-061)); default `false`, only `TEMPA_ENTRA_TENANT_ID` |
 | `TEMPA_BOOTSTRAP_ADMINS` | JSON list of e-mail addresses that are `platform_owner` of the home tenant before a config with Entra groups is live, while the home tenant stores no `bootstrap_admins` of its own ([config.md](config.md#tenant-settings)); honoured only for an Entra sign-in through `TEMPA_ENTRA_TENANT_ID` ([Tenants](#tenants-which-tenant-a-request-works-in)) |
 | `TEMPA_MAIL_TRANSPORT` | How invites and sign-in links are mailed ([Outgoing mail](#outgoing-mail)): `none` (default: the inviting admin gets the link to share), `console` (development: the mail goes to the API log), `smtp` (a relay) or `graph` (Microsoft Graph, what Devleaps uses) |
-| `TEMPA_MAIL_FROM` | Sender of outgoing mail, default `Tempa <no-reply@tempa.devleaps.nl>`; with `graph` required and the sender mailbox's address |
+| `TEMPA_MAIL_FROM` | Sender of outgoing mail, default `Tempa <tempa@localhost>` (development only); with `graph` required and the sender mailbox's address |
 | `TEMPA_INVITATION_TTL_DAYS` | How long an invite link works, default 7 (1 to 30) |
 | `TEMPA_WEB_URL` | tempa-web's public URL; invite links are `<TEMPA_WEB_URL>/invite/<token>` |
 | `TEMPA_OPERATORS` | JSON list of e-mail addresses of the installation's operators ([Installation operators](#installation-operators-tempa-055)); empty: nobody can use `/v1/operator` |
@@ -74,7 +74,7 @@ never in one from the environment:
 - **MCP access tokens** (TEMPA-092) carry the tenant chosen at the MCP sign-in as `tid`, checked like a device
   token's, and only on `/mcp` ([MCP OAuth](#mcp-oauth-tempa-092)).
 
-The **home tenant** (`TEMPA_TENANT_ID`, `devleaps`) is the tenant the installation's own Entra directory, the
+The **home tenant** (`TEMPA_TENANT_ID`, for example `acme`) is the tenant the installation's own Entra directory, the
 env-configured config repo (`TEMPA_CONFIG_REPO`, [config.md](config.md)) and the demo ([demo.md](demo.md))
 belong to. Bootstrap admins are a tenant setting (`bootstrap_admins`, [config.md](config.md#tenant-settings)):
 a user signed in to a tenant whose e-mail is in that tenant's list is its `platform_owner`. Only the home
@@ -178,14 +178,14 @@ the reason *"Tempa organisation suspended"*, and `tempa status` and `tempa docto
 
 ## Installation operators (TEMPA-055)
 
-Operators are the people who run the installation (Devleaps): they create, suspend, reactivate, export and
+Operators are the people who run the installation: they create, suspend, reactivate, export and
 delete tenants through `/v1/operator/...`. Being an operator is an installation-level flag on the principal,
 not a role in a tenant: it grants nothing inside any tenant, and a tenant's `platform_owner` is no operator.
 
 - **Who**: the e-mail addresses in `TEMPA_OPERATORS`, compared case-insensitively, and only for an **Entra
   sign-in to the home tenant through the installation's own directory** (`TEMPA_ENTRA_TENANT_ID`), the rule of
-  the bootstrap admins (TEMPA-050): that directory is Devleaps', so its e-mail addresses are ones Devleaps gave
-  out (`tenancy.is_operator`).
+  the bootstrap admins (TEMPA-050): that directory is the operator's own, so its e-mail addresses are ones
+  the operator gave out (`tenancy.is_operator`).
 - **Not**: the same address signed in from another directory (another tenant's, or a second directory the home
   tenant claims, which could hand out any address), a CLI device token (long-lived and on a laptop; operator
   work needs an interactive sign-in), or a demo or devtools user. All of them get 403 on `/v1/operator/...`,
@@ -207,7 +207,7 @@ not a role in a tenant: it grants nothing inside any tenant, and a tenant's `pla
 ### Operators prove MFA (TEMPA-173)
 
 One phished operator password must not reach every tenant (threat model T-OPS-2), so Tempa checks the second
-factor itself instead of relying only on the Devleaps directory's Conditional Access:
+factor itself instead of relying only on the installation directory's Conditional Access:
 
 - An operator's Entra access token proves MFA when its `amr` contains `mfa`, or its `acrs` names one of
   `TEMPA_ENTRA_MFA_AUTH_CONTEXTS` (the login policy's rule, `services/login_policy.mfa_proven_entra`).
@@ -235,7 +235,7 @@ effective profile of any of its nodes (optionally as one of its users sees it), 
 no people) and its newest audit entries: `GET /v1/operator/tenants/{id}/support` and
 `…/support/nodes/{node}/effective`. Each read opens a session **bound to that tenant** (as if it were the
 tenant's own request: row-level security scopes every query to it, so nothing of another tenant can show up),
-records `tenant.support_view` in the tenant's audit log (its platform owner and auditors see that Devleaps
+records `tenant.support_view` in the tenant's audit log (its platform owner and auditors see that the operator
 looked, and what) and in the home tenant's, and then turns the session read-only (`SET TRANSACTION READ ONLY`).
 There is no login-as-user: the operator never gets a token, a session or a role in the tenant, and nothing is
 done in anyone's name. Binding to the tenant was chosen over a system context bound to the tenant id in each
@@ -244,79 +244,6 @@ query: a forgotten `WHERE` in a view cannot leak another tenant.
 Operators use the console in tempa-web (`/operator`, [web.md](web.md)), the MCP tools
 ([mcp-server.md](mcp-server.md#operator-tools)) or the API with an Entra access token for tempa-api (the same
 audience tempa-web uses). The runbook is in [operations.md](operations.md#operator-console-tempa-057).
-
-## Partner tenants (TEMPA-168)
-
-Devleaps' clients are tenants Devleaps manages as their **partner**: it creates them, gives its consultants
-roles in them, and (TEMPA-169) hands them its standards. Code in `api/tempa_api/services/partners.py`, routes
-in `routes/partner.py`, migration `0022`.
-
-**Model.** `tenants.kind` is `standard` or `partner`; only operators set it
-(`PATCH /v1/operator/tenants/{id}/partner {"kind": "partner"}`). A client names its partner in
-`tenants.partner_id`. One level: a partner is never a client and a client never a partner (409), a partner
-with clients stays one until they are detached, and the home tenant is nobody's client. A partner with clients
-cannot be deleted (409: detach them first).
-
-**Who manages clients.** `partner_admin`, a role on the partner tenant's node, granted like any other role (it
-exists only in a partner tenant: elsewhere 422, and the People view does not offer it), and the partner's
-platform owners: the `partner.manage` permission on the tenant node, in a tenant whose kind is `partner`.
-Everyone else gets 403 on `/v1/partner/...`. A device token (`tempa login`) gets 403 on a client's export,
-partner access, status, plan and billing: those happen in the browser or the MCP server (#578, see
-[Device tokens are scoped down](#roles)).
-
-| Endpoint | Does |
-|----------|------|
-| `GET /v1/partner/clients[?q=&status=&billed_to=&sort=&order=&limit=&offset=]` | one page of the partner's clients (TEMPA-253): status (and `suspended_by`), plan, who pays (`billed_to`), `owner` (whether it has a platform owner of its own: `joined`, `invited`, `expired` or `none`; never who), counts (users, nodes, devices active in 30 days, the partner's people in it), Entra directories and directory requests. `q` searches the id and name; `sort` is `name` (default), `id`, `created_at` or `status`; `limit` 1-200 (default 50). `total` counts every match on the server, `next_offset` is the next page (null on the last), `plans` and `default_plan` are what a new client can be put on |
-| `POST /v1/partner/clients` `{"id", "name", "platform_owner"?, "entra_tenant_ids"?, "plan"?, "billed_to"?, "colleagues"?}` | create a client (`partner.client_create`, with the plan, payer and how many colleagues) on `plan` (default the catalogue's default; 400 for an unknown one) paid by `billed_to` (`client`, the default, or `partner`; choosing either is refused to a device login, #578); the platform owner gets an invite (link returned when no mail is sent); each directory becomes a **request** an operator approves (409 when another tenant has it, without saying which). `colleagues` (`[{"email", "role"}]`, at most 20; TEMPA-253): the partner's own people get that role (default `developer`, never `partner_admin`) on the client's tenant node, each a `partner.access_grant` as below, answered in `colleagues`. Each must be a person of the partner with an account (404 or 409 before anything is created); a device login cannot name colleagues |
-| `GET /v1/partner/clients/{id}` | one client plus the roles the partner's people hold in it (`access`) and its `nodes` (key, name, kind, path in tree order: where a role can be given; structure only, TEMPA-253) |
-| `POST /v1/partner/clients/{id}/suspend`, `…/reactivate` | suspend (`suspended_by = partner`) or reactivate a client; an operator's suspension is the operators' to lift (409). Delete stays operator-only |
-| `POST /v1/partner/clients/{id}/export` | the client's export (the same file as the operator's), audited `partner.client_export` |
-| `POST /v1/partner/clients/{id}/access` `{"email" or "user_id", "role", "node"?}` | give one of the partner's own people (a user of the partner tenant with an account) a role on a client node (default its tenant node): their user in the client is created for their account when missing, the role has source `partner` (`partner.access_grant`). Never `partner_admin` |
-| `DELETE /v1/partner/clients/{id}/access/{user_id}/roles/{role}[?node=]` | take a partner role away (`partner.access_revoke`); roles the client gave are not the partner's (404) |
-| `POST /v1/partner/clients/{id}/directories` `{"directory"}` | ask the operators for an Entra directory for the client |
-| `GET /v1/partner/people` | the partner's people across its clients (TEMPA-291): per person (`person`, their account id) the roles the partner gave in each client, device logins not revoked, live MCP connections, `client_roles` (the client gave them a role itself; never which) and when they were last active |
-| `POST /v1/partner/people/{person}/revoke` `{"confirm": true}` | revoke a leaver everywhere (TEMPA-291): every partner role of the person ends in every client; in a client where they hold no role any more, their devices and MCP connections (and sign-ins to per-user MCP servers) end too. A role the client gave stays, with their devices there. Idempotent (`changed: false`). Refused to a device login |
-
-Any other id answers 404 *"no client …"*, whether the tenant exists or belongs to another partner.
-
-**A leaver** (TEMPA-291). The *People across clients* tab on `/partner` lists each of the partner's people with
-the roles the partner gave them per client. *Revoke everywhere* asks for confirmation, naming every client and
-what ends there, then calls `POST /v1/partner/people/{person}/revoke`. Each client is its own transaction, so a
-retry after a failure finishes the rest. Audited in each client (`partner.access_revoke` per role with
-`details.everywhere`, `device.revoke` per device, `mcp.token_revoke` per connection, and one
-`partner.person_revoke` with the counts) and in the partner tenant (`partner.access_revoke` per role and one
-`partner.person_revoke` with the counts per client). The person's own login to the partner tenant is not
-touched: remove them there as any member.
-
-**Consultants in a client.** A person with a partner role in a client switches into it like into any of their
-tenants ([One person in several tenants](#one-person-in-several-tenants): tempa-web's switcher,
-`X-Tempa-Tenant`, `tempa login --tenant <client>`), under the client's login policy, and works there like a
-member with exactly those roles. The client's People view labels the roles **Partner**; its admins revoke them
-like a `manual` role (`?source=partner`, audited `partner.access_revoke` with `by: client` in both tenants), and
-`GET /v1/tenant/partner` (member.read on the tenant node) names the partner and lists its people's roles. A
-client leaves partner management altogether only through an operator: `PATCH …/partner {"partner_id": null}`
-detaches it and ends every partner role in it (audited with `by: operator`).
-
-**Isolation.** The `tenants` policy is unchanged: a partner's requests see the partner's own row only. A wider
-policy (`partner_id = tempa.tenant_id`) was rejected: every query of a partner's request would then see its
-clients' rows (platform settings, login policy and directories included), code expecting one tenant row would
-see several, and the counts would need the same exception on users, nodes and devices, which is client data.
-Instead the partner reaches its clients through reviewed system-context helpers that filter on
-`partner_id = the caller's tenant` (`partner: the partner's own clients`, `partner: create a client tenant`,
-`partner: change a client's status`, `partner: request a client's directory`; listed in `tests/test_rls.py`)
-and return aggregates and management facts only, and through a session **bound to the client** for everything
-inside it (partner roles, the export), where row-level security keeps every other tenant out and only
-`members.source = partner` rows are read or changed. Client data reaches the partner only through the explicit,
-audited export.
-
-**Audit.** In the client and the partner tenant: `partner.client_create`, `partner.client_suspend`,
-`partner.client_reactivate`, `partner.client_export`, `partner.access_grant`, `partner.access_revoke`,
-`partner.person_revoke`, `partner.directory_request`; operator decisions `partner.directory_approve` / `partner.directory_deny` and
-`tenant.partner_change` also in the home tenant.
-
-**A suspended partner** manages nothing (its requests answer 403, TEMPA-055), but its clients keep working,
-and so do the roles its people hold in them: they are the clients' roles, which the clients' admins or an
-operator can revoke.
 
 ## Accounts, identities and memberships
 
@@ -414,7 +341,7 @@ security like every other table:
 Only `sign_in` writes them, in one reviewed system-context block. A tenant never sees identities, not even its
 own users': they would show which other logins a person has (another employer's directory, a private Google
 account). **Privacy:** an account's primary e-mail and name are visible to every tenant the person belongs
-to, so a consultant's account created by their Devleaps login shows that address to the client tenant too.
+to, so a consultant's account created by their own company's login shows that address to the client tenant too.
 The API does not expose accounts to tenants: the member list (TEMPA-064) shows the tenant's own `users.email`
 and name, and `GET /v1/me/tenants` (TEMPA-066) shows a person only their own memberships. Accounts and
 identities are personal data (see [operations.md](operations.md#data-protection-and-residency)).
@@ -599,7 +526,7 @@ user consent for apps of unverified publishers, so plan on admin consent). A glo
 administrator) of the customer's directory opens, once:
 
 ```
-https://login.microsoftonline.com/<customer directory id>/adminconsent?client_id=<tempa client id>&redirect_uri=https://tempa.devleaps.nl/api/auth/callback
+https://login.microsoftonline.com/<customer directory id>/adminconsent?client_id=<tempa client id>&redirect_uri=https://tempa.example.com/api/auth/callback
 ```
 
 This creates Tempa's service principal in their directory and consents to `openid`, `profile`, `email`,
@@ -695,7 +622,7 @@ migration `0049`):
    when `hd` is that domain (`tenant_for_domain`). The sign-in then joins it (developer, or a join request).
 
 Nothing else: no tenant is ever created, except by a person who came to sign up while self-serve signup is
-open ([Self-serve signup](#self-serve-signup-tempa-105)). A login that matches none of these gets *"You are not part of a Tempa
+open (Tempa Cloud's self-serve signup). A login that matches none of these gets *"You are not part of a Tempa
 organisation yet. Ask your organisation's Tempa admin for an invite, then open the invite link."* (tempa-web's
 login page, or the device page; the device code stays pending), and nothing is stored about it. A suspended
 tenant (or one being deleted) is refused with its message before anything is created there (TEMPA-055).
@@ -871,7 +798,7 @@ alive) only when mail really goes out: `TEMPA_MAIL_TRANSPORT=smtp` or `graph` (a
 default true). In development `TEMPA_MAIL_TRANSPORT=console` with `TEMPA_EMAIL_LOGIN_DEV=true` offers it too,
 the link and code then in the API log; tempa-api refuses to start with `TEMPA_EMAIL_LOGIN_DEV` on a production
 host, like the demo mode. Otherwise its routes answer 404. Setup: [Microsoft
-Graph](operations.md#outgoing-mail-microsoft-graph-tempa-196) (Devleaps) or
+Graph](operations.md#outgoing-mail-microsoft-graph-tempa-196) or
 [SMTP](operations.md#outgoing-mail-smtp-tempa-063).
 
 | Endpoint | Does |
@@ -880,66 +807,6 @@ Graph](operations.md#outgoing-mail-microsoft-graph-tempa-196) (Devleaps) or
 | `POST /v1/auth/email/start` | form `email`, the same query: store a request, mail the link and code when the address can reach a tenant, the same answer either way |
 | `POST /v1/auth/email/code` | form `code`: the code, in the browser that asked |
 | `GET /v1/auth/email/callback` | `token`: the link, in the browser that asked |
-
-## Self-serve signup (TEMPA-105)
-
-A person who heard about Tempa creates an organisation of their own: they sign in, name the organisation and
-pick its tenant id, and land in tempa-web as its platform owner. **Off until `TEMPA_SIGNUP_ENABLED=true`**
-(default `false`): then `GET /v1/signup/check` and `POST /v1/auth/signup` answer 404, a sign-in that asked for
-signup is an ordinary sign-in ("not part of a Tempa organisation yet", nothing created), and tempa-web's
-`/signup` says signup is not open yet with a contact link. Opening it is a product decision. Code:
-`services/signup.py` (the rules), `routes/signup.py` (the form and endpoints), migration `0036`.
-
-**The flow.**
-
-1. tempa-web's public `/signup` lists the logins that can sign up (`GET /v1/signup`): Google, GitHub and
-   e-mail when configured, and Microsoft when Microsoft for any organisation is on. Each starts a sign-in
-   through tempa-api with `signup=1` (`/v1/auth/<provider>/start`, `POST /v1/auth/email/start`, and for
-   Microsoft `/v1/auth/entra/start`, which otherwise serves MCP connections only). An e-mail signup gets its
-   link and code even though the address reaches no tenant yet: the mail is the proof of the address.
-2. After the login, instead of the tenant choice, tempa-api shows its own form *"Create your organisation"*
-   (the verified login in the signed sign-in cookie, as for the choice page). It posts `name` and `tenant` to
-   `POST /v1/auth/signup`. An invalid, reserved or taken id, or no name, shows the form again with what is
-   wrong (400, 409); `GET /v1/signup/check?tenant=` answers the same question as JSON.
-3. `signup.create` makes the tenant (active, on the catalogue's default plan: `tenants.plan` NULL), signs the
-   person in to it (`sign_in`: account, identity, user) and grants them `platform_owner` on the tenant node
-   (a manual role). Then the installation's default starter packs (`TEMPA_DEFAULT_TENANT_PACKS`, TEMPA-120)
-   are published as its first config, as for a tenant an operator creates; a pack that fails is logged and
-   left out, the organisation stays. The sign-in finishes in the new tenant like any other (a login code for
-   tempa-web).
-
-A login whose account already created all the organisations it may (below) just signs in: it lands in its
-organisation instead of seeing the form.
-
-**Abuse controls.**
-
-| Control | Rule |
-|---------|------|
-| Rate limits | per client address, keyed by a SHA-256 of the address and kept in memory only: `signup` (the form, 3 a minute) and `signup_check` (60 a minute); the login itself counts against `signin` ([operations.md](operations.md#rate-limits-tempa-056)). Since TEMPA-105 every per-address bucket is keyed by the hash, so the limiter holds no client address at all |
-| One organisation per account | `TEMPA_SIGNUP_TENANTS_PER_ACCOUNT` (1); an operator raises it for one account with `PUT /v1/operator/signup/allowance {"email", "tenants"}` (the account's primary address; `null` is the default again; 404 when no account has it), audited `signup.allowance_change` in the home tenant |
-| Daily cap | at most `TEMPA_SIGNUP_DAILY_LIMIT` (50) organisations per 24 hours on the installation (0: no cap); over it the form says to try again tomorrow (503) |
-| Reserved ids | the operators' reserved ids, the product's page names (`signup`, `pricing`, `status`, `login`, ...), the home tenant's id, any id containing `tempa` or `devleaps`, and `TEMPA_SIGNUP_BLOCKED_IDS` |
-| A verified e-mail | the login's provider verified the address ([the providers' rules](#accounts-identities-and-memberships)); for Microsoft, the token's `xms_edov` (the directory verified the address's domain) counts too, for signup only: it does not make the identity's e-mail verified for linking (`signup_unverified`) |
-| Blocked domains | `TEMPA_SIGNUP_BLOCKED_DOMAINS`, for example disposable mail services (`signup_blocked`) |
-| The company already uses Tempa | an address at a domain a tenant verified ([Verified domains](#verified-domains-and-joining-by-e-mail-domain)) gets *"… already uses Tempa. Ask your organisation's Tempa admin for an invite"* (`signup_domain_taken`); a Microsoft directory a tenant claims gets `signup_directory_taken`. When the person already belongs to a tenant, they simply sign in there |
-
-The checks, the allowance, the cap and the insert run under one advisory lock, so concurrent signups cannot
-both pass a check. Refusals are logged with their reason only, never the address.
-
-**Audit.** `tenant.create` in the new tenant (`actor` the person, `details.by_signup`, `details.plan`) and in
-the home tenant (`actor` `signup`, the tenant id, name, plan and provider: no person), and `member.grant` of
-`platform_owner` with `details.by_signup` in the new tenant. The `signups` table (global, `system_only`) keeps
-which account created which tenant, for the allowance and the cap; it goes with the tenant or the account and
-is never exported.
-
-| Setting | Default | What |
-|---------|---------|------|
-| `TEMPA_SIGNUP_ENABLED` | `false` | open self-serve signup (needs `TEMPA_TOKEN_SECRET`) |
-| `TEMPA_SIGNUP_TENANTS_PER_ACCOUNT` | `1` | organisations one account may create |
-| `TEMPA_SIGNUP_DAILY_LIMIT` | `50` | organisations per 24 hours on the installation; 0 is no cap |
-| `TEMPA_SIGNUP_BLOCKED_IDS` | `[]` | JSON list of tenant ids to refuse besides the reserved ones |
-| `TEMPA_SIGNUP_BLOCKED_DOMAINS` | `[]` | JSON list of e-mail domains that cannot sign up |
-| `TEMPA_LIMIT_SIGNUP_IP_PER_MINUTE`, `TEMPA_LIMIT_SIGNUP_CHECK_IP_PER_MINUTE` | `3`, `60` | the rate limits above |
 
 ## Login policy (TEMPA-067)
 
@@ -1166,8 +1033,8 @@ of a sign-in. The tool is annotated destructive, so clients ask the person befor
 
 An MCP endpoint with `auth: per-user` ([config.md](config.md), `mcp/<name>.yaml`) is reached with **each
 person's own sign-in** to that server, not with a shared key, so the server shows a developer exactly what they
-may see there. The first one is the second brain (Atlas, an Outline instance behind Entra SSO): two people with
-different Atlas rights get different `list_collections` results through the same endpoint. Here Tempa is the
+may see there. A company wiki is an example (an Outline instance behind Entra SSO): two people with
+different rights in it get different `list_collections` results through the same endpoint. Here Tempa is the
 OAuth **client** (the section above is Tempa as the authorization server); tempa-api brokers it, so a person
 connects once, not per device or harness. Nothing is server-specific: any MCP server that follows the MCP
 authorization spec works (Linear, Notion, a client's own).
@@ -1203,7 +1070,7 @@ authorization spec works (Linear, Notion, a client's own).
 5. **Not connected** (or "needs reconnect"): `POST /v1/mcp/session` answers **428** with `connect_url`
    (tempa-web's Me, MCP servers, with the endpoint) and a `detail` that says the same with the link, so an
    older CLI shows it as the reason it cannot reach the endpoint. A refresh the server refuses
-   (`invalid_grant`, revoked in Atlas, the person left Entra) marks the connection "needs reconnect"
+   (`invalid_grant`, revoked in the server, the person left Entra) marks the connection "needs reconnect"
    (`mcp.sign_in_refresh_failed`); a server that cannot be reached is 503 and changes nothing.
 6. **Ending it.** Disconnect (`DELETE /v1/me/connections/{endpoint}`), or the person loses their last role in
    the tenant (revoked by an admin, or by their partner): the refresh token is revoked at the server when it
@@ -1238,7 +1105,7 @@ Roles are bound to a node in the tree and apply to its whole subtree. A role (a 
 | `config` | an Entra group mapped in the config repo (`groups:` in `tenant.yaml` and `node.yaml`) | the config/Entra sync: every Entra login replaces the person's `config` rows from the groups in their token, so removing someone from a group removes the role at their next request. Tempa never revokes these (409, *"... from the config repo ... change the group mapping in the config repo or the group's members in Entra"*) |
 | `manual` | granted in Tempa: by an admin, or by an invite the person accepted | admins, in the People view, the API or MCP (below). The Entra sync never touches them |
 | `demo` | the dev-only demo users ([demo.md](demo.md)) | the demo |
-| `partner` | the tenant's partner gave one of its own people the role ([Partner tenants](#partner-tenants-tempa-168)) | the partner's admins, and the tenant's own admins like a `manual` role (`?source=partner`); an operator detaching the client ends them all |
+| `partner` | the tenant's partner gave one of its own people the role (Tempa Cloud's partner tenants) | the partner's admins, and the tenant's own admins like a `manual` role (`?source=partner`); an operator detaching the client ends them all |
 
 | Role | Can |
 |------|-----|
@@ -1248,7 +1115,7 @@ Roles are bound to a node in the tree and apply to its whole subtree. A role (a 
 | `standards_owner` | read the subtree's tree, profiles and config; approve config drafts whose changes lie in the subtree (`config.approve`, TEMPA-088; bound on the tenant node for drafts that change standards and other assets), never a draft they changed; and, bound on the tenant node, write content in drafts (`config.edit_content`, TEMPA-280, [below](#standards-owners-write-content-in-drafts-tempa-280)) |
 | `auditor` | read the subtree's tree, profiles, audit log, KPIs, config and members; bound on the tenant node, also read the evidence report (`evidence.read`, TEMPA-288, the evidence module's documentation) and the decision trails (`decision_trail.read`, #678, [telemetry.md](telemetry.md#decision-trail-678)). Not the full data export or the tenant's whole audit chain (`tenant.export`) |
 | `developer` | no admin access; gets profiles through the CLI |
-| `partner_admin` | only in a partner tenant, on the tenant node: manage the tenant's client tenants (`partner.manage`, [Partner tenants](#partner-tenants-tempa-168)); nothing else. Platform owners hold `partner.manage` too |
+| `partner_admin` | only in a partner tenant, on the tenant node: manage the tenant's client tenants (`partner.manage`, Tempa Cloud's partner tenants); nothing else. Platform owners hold `partner.manage` too |
 
 A group binding with `default: true` also makes the node the member's default team, used for repos that are
 not in the registry and for directories that are not git repos. Someone without a config default gets the
@@ -1272,7 +1139,7 @@ platform owners: a config token can do no more than the device itself), the part
 device: administration happens in the browser.
 
 `partner.manage` stays on a device for the partner's packs and for listing its clients, but the routes that
-reach into a client refuse a device token with 403 (#578, `services/partners.py: require_partner_in_browser`):
+reach into a client refuse a device token with 403 (#578, the cloud module's `require_partner_in_browser`):
 a client's export, giving and taking partner access, suspend and reactivate, the client's plan (read and
 change) and the partner's billing (`GET /v1/partner/billing`, `PUT …/clients/{id}/billing`). Otherwise a stolen
 laptop token of a partner admin could export every client or give itself a role in it.
@@ -1514,7 +1381,7 @@ chosen by `TEMPA_MAIL_TRANSPORT`:
   verified, one connection per mail with a timeout. The password and the content are never logged; a failure
   names the relay and the error type only. With SMTP the e-mail sign-in is offered
   ([above](#e-mail-link-and-code-tempa-063)).
-- `graph` (TEMPA-196, what Devleaps uses): Microsoft Graph, app-only, as one real mailbox
+- `graph` (TEMPA-196): Microsoft Graph, app-only, as one real mailbox
   (`TEMPA_GRAPH_*`, [operations.md](operations.md#outgoing-mail-microsoft-graph-tempa-196)). A
   client-credentials token from `https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token` (scope
   `https://graph.microsoft.com/.default`), kept in memory until five minutes before it expires and shared by
@@ -1540,12 +1407,12 @@ SMTP transport against a fake server on localhost, or the Graph transport agains
 server:
 
 1. The CLI calls `POST /v1/device/code` (form fields `device_name`, `os`, and `tenant` with
-   `tempa login --tenant`) and shows the user code and `https://tempa.devleaps.nl/device`.
+   `tempa login --tenant`) and shows the user code and `https://<host>/device`.
 2. The developer opens that page, enters the code (a code that asked for a tenant first shows *"Connecting
    <device> to <tenant>"*, [Choosing the tenant at sign-in](#choosing-the-tenant-at-sign-in-tempa-113)) and
    signs in with Entra (authorization code flow with
    PKCE and a nonce, through the `tempa-api` app registration as a confidential client, redirect URI
-   `https://tempa.devleaps.nl/device/callback`). The sign-in syncs their roles like any other login and
+   `https://<host>/device/callback`). The sign-in syncs their roles like any other login and
    binds the pending authorization to them and to their tenant (until then it has none; a sign-in from a
    directory without a tenant enters the account's tenant as in [the order](#choosing-the-tenant-at-sign-in-tempa-113),
    else gets 403 and the code stays pending). With Google or GitHub configured the page
@@ -1589,7 +1456,7 @@ codes, token requests (polling and refresh) and the `/device` pages each have a 
 
 | Token | What |
 |-------|------|
-| Access token | HS256 JWT, 1 hour, issuer `https://tempa.devleaps.nl`, audience `tempa`, `typ: device`, claims `sub` (user), `dev` (device), `tid` (tenant). Every request also checks that the device exists and is not revoked. |
+| Access token | HS256 JWT, 1 hour, issuer the installation's public URL, audience `tempa`, `typ: device`, claims `sub` (user), `dev` (device), `tid` (tenant). Every request also checks that the device exists and is not revoked. |
 | Refresh token | opaque `trt_…`, stored as a hash, 90 days, rotated on every use (`grant_type=refresh_token`). Presenting an already-used one drops every refresh token of that device, except just after the rotation ([Refresh grace window](#refresh-grace-window)). |
 
 Admins with `device.revoke` on the owner's default team (`node_admin`, `platform_owner`) revoke a device

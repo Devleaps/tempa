@@ -92,7 +92,7 @@ endpoints with one line each and pointers to the rendered files. It aims under 6
 at 10,000 (Claude Code's hard cap). Outside a git repo nothing is rendered, so the standards' text is added
 inline while it fits. When the tenant turned on its plan notice (feature flag `plan.session_notice`) and is
 over a limit of its plan, the profile's `tenant.notice` adds one neutral line under the first (its first line
-only, at most 300 characters; [plans.md](plans.md#soft-limits-tempa-075)). A plan never changes what a hook
+only, at most 300 characters; plans are Tempa Cloud's). A plan never changes what a hook
 decides.
 
 ## Account check

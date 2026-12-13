@@ -6,7 +6,7 @@ on the config repo (git tenants) or drafts published here (managed tenants, TEMP
 asset view links to its file in the repo; who has which role can also be
 managed here (People, TEMPA-064).
 
-Next.js 15 (App Router), React 19, Tailwind 4, the Devleaps design tokens from Bridge. Every page is a server
+Next.js 15 (App Router), React 19, Tailwind 4, Tempa's design tokens ([design-system](design-system/README.md)). Every page is a server
 component that calls tempa-api server-side with the signed-in person's token; the browser never sees a
 token or the API's address. Interactive views (People) are client components that read and write with
 TanStack Query through the [BFF proxy](#bff-proxy), starting from the state the server rendered.
@@ -15,7 +15,7 @@ TanStack Query through the [BFF proxy](#bff-proxy), starting from the state the 
 
 | Path | Who (roles on some node) | What |
 |------|--------------------------|------|
-| `/` | everyone signed in | the **Overview**, or your landing page ([Landing page per role](#landing-page-per-role-tempa-289)): a developer, an auditor of the whole tenant, an operator, or a viewer whose only page is a module's, with no other role is sent on from `/`, and gets the Overview from the menu at `/?view=overview`. For an admin role: your roles, scope, live config, links to the sections you have, each with a line on what it is for (a module's admin pages, and the Operator console for an operator, too); for the tenant's platform owners the first-run checklist on top (TEMPA-106, TEMPA-255, [onboarding.md](onboarding.md#for-platform-owners-the-first-run-checklist)): six steps, your own laptop and first decision first, each linking to where it is done, re-read every 10 seconds while open and not complete; it holds the "No configuration published yet" next steps, which others still see as a box. The Default team card says where the default team comes from: Entra groups only for an Entra sign-in, else the first team the person got a role on. Below it, **what needs your attention** (TEMPA-276, `GET /v1/overview`, counted on the server in your scope, [auth.md](auth.md#the-overview-per-role-tempa-276)): for team leads, node admins and platform owners the enrolled share, active developers this week and the deny rate of the last 7 days against the 7 before (each opening the dashboard on the same days), and the stale and behind devices (opening Fleet filtered on them; "to revoke" for whoever may revoke); for node admins and platform owners the pending join requests (opening People); for auditors and platform owners the audit entries of the last 7 days by area and the chain check of their range (opening the audit log on those days and actions); for auditors and platform owners of the whole tenant **Evidence readiness** (TEMPA-288): how many of the evidence report's sections a report made now could fill and why not the others, the audit chain of the last 7 days and when the report was last made and by whom (opening the report). Every tile's number is the number of rows on the page it opens. For a developer (TEMPA-277): **Your setup**, three checks from `GET /v1/me/devices` (enrolled: how many devices are logged in; config in sync: devices behind; CLI up to date: a required or available update) and the one next step, the most pressing first: install and log in (to Get started), update Tempa when the organisation requires it (the harness's update command), `tempa sync` when a device runs an older config, start a session when no device reported yet, an available update, or "You are set up"; then their work board. Without a sign-in, `/` goes to `/login`, or is the public home page when a module brings one ([The public home page](#the-public-home-page-tempa-101)) |
+| `/` | everyone signed in | the **Overview**, or your landing page ([Landing page per role](#landing-page-per-role-tempa-289)): a developer, an auditor of the whole tenant, an operator, or a viewer whose only page is a module's, with no other role is sent on from `/`, and gets the Overview from the menu at `/?view=overview`. For an admin role: your roles, scope, live config, links to the sections you have, each with a line on what it is for (a module's admin pages, and the Operator console for an operator, too); for the tenant's platform owners the first-run checklist on top (TEMPA-106, TEMPA-255, [onboarding.md](onboarding.md)): six steps, your own laptop and first decision first, each linking to where it is done, re-read every 10 seconds while open and not complete; it holds the "No configuration published yet" next steps, which others still see as a box. The Default team card says where the default team comes from: Entra groups only for an Entra sign-in, else the first team the person got a role on. Below it, **what needs your attention** (TEMPA-276, `GET /v1/overview`, counted on the server in your scope, [auth.md](auth.md#the-overview-per-role-tempa-276)): for team leads, node admins and platform owners the enrolled share, active developers this week and the deny rate of the last 7 days against the 7 before (each opening the dashboard on the same days), and the stale and behind devices (opening Fleet filtered on them; "to revoke" for whoever may revoke); for node admins and platform owners the pending join requests (opening People); for auditors and platform owners the audit entries of the last 7 days by area and the chain check of their range (opening the audit log on those days and actions); for auditors and platform owners of the whole tenant **Evidence readiness** (TEMPA-288): how many of the evidence report's sections a report made now could fill and why not the others, the audit chain of the last 7 days and when the report was last made and by whom (opening the report). Every tile's number is the number of rows on the page it opens. For a developer (TEMPA-277): **Your setup**, three checks from `GET /v1/me/devices` (enrolled: how many devices are logged in; config in sync: devices behind; CLI up to date: a required or available update) and the one next step, the most pressing first: install and log in (to Get started), update Tempa when the organisation requires it (the harness's update command), `tempa sync` when a device runs an older config, start a session when no device reported yet, an available update, or "You are set up"; then their work board. Without a sign-in, `/` goes to `/login`, or is the public home page when a module brings one ([The public home page](#the-public-home-page-tempa-101)) |
 | `/me[?repo=<git remote>]` | everyone signed in, developers included (**My profile**, first in the Me group) | what your own coding agent gets from Tempa in a repo, and why (TEMPA-258, `GET /v1/me/profile`): the same effective profile your CLI gets, with the level of the tree that set every item, its mode, the chain per item, the source of every rule and the coverage per harness (the components of the node page). **Repo** takes a git remote (recent ones offered); a line says how it picked your team (the repo belongs to it, your default team, or the organisation's default). **Explain** replays a command or a tool call against that profile (`POST /v1/me/explain`). **My latest decisions**: your newest denies and asks with why, in words, and a link to My decisions. Only your own: there is no way to view someone else's here |
 | `/me/devices` | everyone signed in (**My devices** in the Me group) | the devices you logged in with `tempa login` in this tenant (TEMPA-277, `GET /v1/me/devices`): name and OS, harness and its version, CLI version with **Update available** or **Update required**, config **In sync**, **Behind** or **Not reported yet**, last seen (with **stale** after the fleet's stale period), each with **Revoke** (confirmed; `POST /v1/me/devices/{id}/revoke`, its login ends at once and it runs `tempa login` again). Only your own devices; without any, a link to Get started |
 | `/me/decisions` | everyone signed in (**My decisions** in the Me group) | your own recent denies and asks from Tempa's policies, the last 30 days (TEMPA-278, part of TEMPA-259; `GET /v1/me/decisions`): when, tool and harness, decision, why in words with the policy ids it came from (TEMPA-258; derived from the policy ids, as the log keeps no message) and team. A decision an exception could waive has **Ask for an exception**: a dialog with why the call is legitimate and, optionally, the command to allow (one plain command, exact or `:*`), with a warning never to include a secret (`POST /v1/exception-requests`); one already asked shows its status. Below, **My exception requests**: status (waiting for an approver, draft made, declined, withdrawn), an approver's reason, the draft's state, and **Withdraw** for an open one (confirmed). Only your own; the decision log keeps no command |
@@ -36,10 +36,10 @@ TanStack Query through the [BFF proxy](#bff-proxy), starting from the state the 
 | `/pricing` | public | only when a module brings it (TEMPA-102); the core has none, and no page links it then (`PRICING_PUBLIC`) |
 | `/why`, `/why/<page>` | public | the positioning pages (TEMPA-103, [Positioning pages](#positioning-pages-tempa-103)): one control plane for every harness, then `vendor-settings` (next to the vendors' own settings, with a comparison table), `engineering-leads`, `platform-teams`, `security` and `eu`; an unknown page is a 404 |
 | `/docs`, `/docs/<page>` | public | the public docs (TEMPA-104, [Public docs](#public-docs-tempa-104)): an index per group and each allowlisted file of `docs/` rendered, with the docs navigation and "On this page"; any other name is a 404 |
-| `/contact[?kind=demo\|enterprise\|question]` | public | contact and demo requests (TEMPA-109, [Contact requests](#contact-requests-tempa-109)): the form while tempa-api files requests in Bridge, else the contact link; after a submit a thank-you or what went wrong |
+| `/contact[?kind=demo\|enterprise\|question]` | public | contact and demo requests (TEMPA-109, [Contact requests](#contact-requests-tempa-109)): the form while a module files requests, else the contact link; after a submit a thank-you or what went wrong |
 | `/security` | public | the trust page (TEMPA-107, [Trust pages](#trust-pages-tempa-107)): the security measures in place and `SECURITY.md` |
 | `/sub-processors`, `/legal` | public | only when a module brings them (TEMPA-107, [Trust pages](#trust-pages-tempa-107)): a hosted service's sub-processors and the status of its terms, privacy policy and DPA; the core has none, and no page links them then |
-| `/robots.txt`, `/sitemap.xml` | public | for search engines: the public pages of the production host only ([Domain and naming](#domain-and-naming), TEMPA-100) |
+| `/robots.txt`, `/sitemap.xml` | public | for search engines: the public pages of the production host only ([Domain and naming](#domain-and-naming-tempa-100), TEMPA-100) |
 | `/devices[?node=<id>][&filter=stale\|behind]` (**Devices**) | `device.read`: team lead, node admin, platform owner | devices with versions, last seen, stale, update available, behind the config they should run; `node` narrows it to owners whose default team is in that subtree, `filter` to the stale devices or the ones behind (filtered on the server; the overview's tiles link here) |
 | `/config` | `config.read`: every admin role | **Changes** in the menu (the URLs stay `/config`): the **Overview** tab (TEMPA-270). Config is a set of pages with a tab bar (`web/src/lib/config-pages.ts`, a `nav` of links with `aria-current="page"`): **Overview**, **Drafts and approvals** (`/config/drafts`), **Versions** (`/config/versions`), **Rollout and safety** (`/config/rollout`) and **Source and publishing** (`/config/source`). Every tab, and the Library, opens with **How this works**: two or three sentences on what the page is, how it works in the tenant's mode (Git or managed; a managed tenant never reads Git-only wording) and what the viewer's roles let them do there, with a link to the public doc; it collapses, and stays collapsed in that browser (`localStorage`, `tempa.collapsed.<page>`; without storage it simply starts open). The overview shows the live version and the open drafts, where the config lives (a link to the tenant's own repo), what each tab is for, and the modes (locked, extendable, open) with what each means; "No configuration published yet" with the next steps while nothing is live. Old links to the one-page Config still work: in the browser `#edit`, `#versions`, `#source`, `#packs`, `#kill-list`, `#plan`, `#billing`, `#login-policy` and `#domains` go to the page that holds that part now, keeping the query (`?billing=success`) |
 | `/config/versions` | `config.read`: every admin role | the config versions, the last 100 newest first: the version (opens it), **Source** (Git sync, Draft with the draft's title, Library pack, Upload, Import from Git; "rolled back to" when a rollback made it live again), **Published by**, status, validated, published and issues, with a legend of the statuses (live, valid, superseded, invalid, pending). Only a Git sync links its commit, and only into the tenant's own GitHub repo (and the overlay's); a managed tenant's versions have no Git links at all. A version opens in a dialog (TEMPA-271, deep link `?version=<id>`): status, source (with the pack, kind and version for a pack's draft), published by, a link to the draft it came from, the commit or reference, the rollback to it, its times, the validator's issues and its files; a file opens read-only below the list (`&file=<path>`; a binary file shows no text). **Compare** two versions with the form above the list, or from an opened version (**Compare with the version before**, **Compare with live**): a dialog (`?compare=<id>&against=previous\|live\|<id>`) with the summary, what changes in nodes, settings, assets and packs (only the files when a version did not validate) and a unified diff per file, rendered as a draft's diff. All of it loads on the server (`GET /v1/config/versions/{ref}`, `.../files`, `.../files/{path}`, `.../diff`); nothing goes through the browser proxy. Without versions, what makes the first one (a commit on the repository's branch, or a published draft) |
@@ -62,7 +62,7 @@ TanStack Query through the [BFF proxy](#bff-proxy), starting from the state the 
 
 The navigation shows only the items the viewer's roles allow (`web/src/lib/nav.ts`, mirroring
 `tempa_api/auth/principal.py`; a test fails when the two disagree). The items sit in groups, each under a
-heading (gap audit 5.4, #620), and a group without items for the viewer is left out:
+heading (#620), and a group without items for the viewer is left out:
 
 | Group | Items (route, who) |
 |-------|--------------------|
@@ -119,7 +119,7 @@ Only `/` redirects, and never to `/`, so there is no loop. For a viewer who land
 sign-in the `next` target opens as it is. The Overview no longer says "Nothing to administer here" to a viewer with
 a module's page or an operator; it links the module's pages instead.
 
-### The team hub (gap audit 5.4 step 6)
+### The team hub
 
 A node's page, `/teams/<id>`, is the team's hub. On top of its repos, View as and effective profile with
 Explain, it shows each of these only where the viewer's roles reach the node itself:
@@ -214,7 +214,7 @@ anyway (404).
 
 ## Sign-in
 
-Server-side OIDC authorization code flow with PKCE against Entra ID, as in Bridge's shell:
+Server-side OIDC authorization code flow with PKCE against Entra ID:
 
 1. `/login` posts to `/api/auth/login`, which sets short-lived state, PKCE verifier, nonce and target cookies
    and redirects to Entra. `/login?tenant=<id>` (TEMPA-113) says *"Signing in to tenant <id>"* and adds the tenant
@@ -311,9 +311,9 @@ too, through tempa-api's `/v1/auth/entra/start`, unlike a normal Microsoft sign-
 the login is its tenant lifecycle's (`TenantLifecycle.offer_signup`, [modules.md](modules.md#core-interfaces-interface-11));
 the core alone offers none. A refusal that a module's page explains goes to that page (its `loginErrorPages`
 slot), any other to `/login`. The product's name and copy for public pages live in one file,
-`web/src/lib/product.ts` ([Domain and naming](#domain-and-naming)).
+`web/src/lib/product.ts` ([Domain and naming](#domain-and-naming-tempa-100)).
 
-Entra setup: either one registration for web and api (Bridge-style; the scope is then
+Entra setup: either one registration for web and api (the scope is then
 `api://<client-id>/access_as_user openid profile email offline_access`) or the two registrations in
 [auth.md](auth.md) (default scope `api://tempa/access_as_user openid profile email offline_access`). The web
 redirect URI is `<TEMPA_WEB_URL>/api/auth/callback`, and tempa-api's `TEMPA_ENTRA_AUDIENCES` must accept the
@@ -352,7 +352,7 @@ them ([auth.md](auth.md#google-and-github-tempa-062)) and tempa-web knows tempa-
 
 ## Domain and naming (TEMPA-100)
 
-The product is **Tempa**, "Tempa by Devleaps" where the maker matters (decided on 2026-11-03). One host per
+The product is **Tempa**, "Tempa by Devleaps" where the maker matters. One host per
 environment serves everything:
 
 | Host | Paths | Served by |
@@ -417,8 +417,7 @@ settings do, never by their prices or roadmap.
 `/docs/<page>` renders a file of this folder, read at request time, so the docs have one source. Only the
 allowlist in `web/src/lib/docs.ts` (`DOC_GROUPS`) is public: `install`, `cli`, `config`, `profiles`, `library`,
 `policies`, `hooks`, `mcp-proxy`, `mcp-server` and `mcp-clients`. Everything else here (operations and runbooks,
-`auth.md`, `telemetry.md`, `mcp.md`, `web.md`, the backlog, the pilot, security) stays
-internal. To publish another page, add it to `DOC_GROUPS` and to the `!docs/<file>` exceptions in
+`auth.md`, `telemetry.md`, `mcp.md`, `web.md`, security) is not on the site: it is read in the repository. To publish another page, add it to `DOC_GROUPS` and to the `!docs/<file>` exceptions in
 `.dockerignore`; a test fails while the two lists differ, and checks that every page renders with one `h1`,
 only safe links and anchors that exist. Before adding a page, read it as a stranger would: no internal hosts
 beyond the public ones, no runbook steps, no personal data.
@@ -444,7 +443,7 @@ rendered by `components/trust-view.tsx`.
   [security/threat-model.md](security/threat-model.md) (tenant isolation by row-level security, encrypted
   tenant secrets, the append-only audit log, pseudonymised telemetry, sign-in and sessions, the browser, EU
   hosting) and what client-side enforcement means; then `SECURITY.md` itself, rendered like a doc with its
-  headings one level down. The threat model's gaps stay internal. `SECURITY.md` is copied into the image
+  headings one level down. `SECURITY.md` is copied into the image
   (`web/Dockerfile`) and traced into the bundle (`next.config.ts`); without it the page still points at
   `security.txt`.
 - **`/sub-processors`** and **`/legal`**: a hosted service's sub-processors and the status of its terms of
@@ -479,8 +478,7 @@ us" section, and the footer of every public page has the four links in a row.
 A hidden honeypot field (`website`) goes along; tempa-api drops a request that fills it, answering as if it
 were filed. Each page view carries a fresh `request_id`, so a double submit files one opportunity. The
 public pages' call to action is **Apply for access** (`/contact?kind=demo`) unless a module gives another, and
-the footer's **Contact** goes here. tempa-api's side, Bridge's contract and the steps to switch it on are in
-[operations.md](operations.md#contact-requests-into-bridge-tempa-109).
+the footer's **Contact** goes here. Who files the requests: [operations.md](operations.md#contact-requests-tempa-109).
 
 ## Security headers and security.txt (TEMPA-129)
 
@@ -600,7 +598,7 @@ differ only in colour:
   colour that light mode does not set, and checks the contrast.
 
 - **Branded clients (#676).** A partner's client can carry its own display name, logos and accent colours,
-  set by the partner ([operations.md](operations.md#client-branding-migration-0063-676)). The console layout
+  set by the partner (Tempa Cloud). The console layout
   reads `GET /v1/tenant/branding` on the server and sets `data-brand` with the derived colours as `--brand-*`
   custom properties on the shell, next to `data-theme` and `data-mode`, so the first paint is right; the
   viewer's theme and mode still apply to everything but the accent family. The side menu shows the client's

@@ -1,6 +1,6 @@
 # The licence file for enterprise modules (TEMPA-323)
 
-Story: [TEMPA-323](backlog/stories/TEMPA-323-enterprise-licence-file.md). Enterprise modules ([modules.md](modules.md))
+Enterprise modules ([modules.md](modules.md))
 run only with a valid licence from Devleaps. The licence is checked **offline**, against public keys in the image:
 an installation without internet works the same. The core (decide, guardrails, the profile, telemetry, every
 core route) never looks at it. Community has no enterprise modules and needs no licence; the `cloud` module is
@@ -47,7 +47,7 @@ A module needs a licence when it sets `Module.licence_feature` (the name the lic
 
 A module that sets `Module.grants_licences` (interface 1.4) licenses every other module, without a licence file:
 the `cloud` module does, because on Tempa Cloud the plans and their entitlements decide what a tenant gets
-(TEMPA-324). So the evidence module (`edition="enterprise"`, `licence_feature="evidence"`, [modules.md](modules.md#the-evidence-module))
+(TEMPA-324). So the evidence module (`edition="enterprise"`, `licence_feature="evidence"`)
 runs when
 
 - a valid licence lists `evidence` (an Enterprise installation), **or**
@@ -90,23 +90,3 @@ Code: `api/tempa_api/licence/` (`__init__.py` pure parsing, verifying and states
 daily loop; `__main__.py` the command line), `loader.licensed` and `loader.licence_gate`. Tests:
 `api/tests/test_licence.py`, `api/tests/test_licence_modules.py`.
 
-## Issuing a licence (Devleaps)
-
-The private key never leaves Devleaps and is never in a repository. Generate it once, offline, and put its
-public half in `PUBLIC_KEYS` through a pull request:
-
-```sh
-openssl genpkey -algorithm ed25519 -out devleaps-licence-2027.pem
-python -m tempa_api.licence public-key --key devleaps-licence-2027.pem
-```
-
-Issue a licence:
-
-```sh
-python -m tempa_api.licence issue --key devleaps-licence-2027.pem --key-id devleaps-2027 \
-  --licence-id lic-0001 --customer "Example BV" --module evidence --developers 50 \
-  --not-before 2027-01-01 --expires 2028-01-01 --grace-days 30 --out example.licence
-```
-
-The issuing command lives in the core for now; it moves to `tempa-enterprise` with the first enterprise module
-(TEMPA-324). Until Devleaps adds its key to `PUBLIC_KEYS`, no licence verifies.
