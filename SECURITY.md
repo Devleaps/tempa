@@ -37,9 +37,11 @@ research that follows this policy and the rules in [docs/security/pen-test-scope
 
 ## Scope
 
-In scope: tempa-web and tempa-api at `tempa.devleaps.nl`, the `tempa` CLI and its plugins, and this repository.
-Out of scope: third-party services Tempa uses (Scaleway, GitHub, Microsoft Entra, Google, Anthropic), volumetric
-denial of service, and bypassing Tempa's guardrails on your own laptop (client-side by design).
+In scope: the code in this repository (tempa-api, tempa-web, the Helm chart and other installs, the `tempa` CLI and
+its plugins), wherever it runs, and Devleaps' hosted service at `tempa.devleaps.nl`. Out of scope: the services an
+installation runs on or connects to (its cloud provider, identity provider, mail service, Git host and model
+providers; report those to their own makers), an installation's own configuration and operations (report those to its
+operator), volumetric denial of service, and bypassing Tempa's guardrails on your own laptop (client-side by design).
 
 ## Supported versions
 
