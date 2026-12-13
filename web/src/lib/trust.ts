@@ -22,7 +22,7 @@ export const SECURITY_MEASURES: Measure[] = [
   },
   {
     title: "Secrets encrypted, keys in a vault",
-    body: "The credentials you give Tempa (Git tokens, deploy keys, webhook and MCP secrets) are envelope-encrypted in the database; the key that unlocks them, and every installation secret, is in Scaleway's secret manager.",
+    body: "The credentials you give Tempa (Git tokens, deploy keys, webhook and MCP secrets) are envelope-encrypted in the database; the key that unlocks them, and every installation secret, is kept outside the database, in the installation's secret manager.",
   },
   {
     title: "An audit log that shows tampering",
@@ -42,8 +42,8 @@ export const SECURITY_MEASURES: Measure[] = [
     body: "Access tokens stay on the server: the web app calls the API for you, so the browser never holds one. Pages cannot be framed, content types are not sniffed and no URL leaks to other sites as a referrer. All traffic over the internet uses TLS.",
   },
   {
-    title: "Hosted in the EU",
-    body: "Tempa runs on Scaleway, a European cloud provider, in its EU regions, and is run by Devleaps, a Dutch company.",
+    title: "Your data stays in the installation",
+    body: "Tempa runs where its operator installs it, with its own database, so the operator decides the region and the provider. It sends nothing to its makers; an operator can switch on a daily status report, which carries only the version, the edition and health checks, never an organisation's data.",
   },
 ];
 

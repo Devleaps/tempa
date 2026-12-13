@@ -23,6 +23,14 @@ describe("the trust pages (TEMPA-107)", () => {
     }
   });
 
+  it("holds for any installation: no hosting provider, region or operator named", () => {
+    // A hosted service's own facts (its provider, its sub-processors) are its module's trust pages.
+    for (const text of ALL)
+      expect(text).not.toMatch(/Scaleway|Devleaps|Azure|AWS|Google Cloud|\bEU regions?\b/);
+    const stays = SECURITY_MEASURES.find((m) => m.title === "Your data stays in the installation");
+    expect(stays?.body).toMatch(/status report/);
+  });
+
   it("says an admin revokes a device through the API or MCP, not in the app, until TEMPA-247", () => {
     for (const text of ALL) {
       expect(text).not.toMatch(/revoked by an admin/i);
