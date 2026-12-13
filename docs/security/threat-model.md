@@ -2,7 +2,7 @@
 
 Story: TEMPA-129 (epic TEMPA-E13). Reviewed against `main` on 2026-11-01. Owner: the Tempa maintainers; review
 it with every story that adds a trust boundary, a `system_context` call site or a new kind of tenant-supplied
-content, and before every pen test ([pen-test-scope.md](pen-test-scope.md)).
+content, and before every pen test.
 
 ## What we protect
 
@@ -248,5 +248,5 @@ Fixed or tested in TEMPA-129: T-POL-1 (critical), T-WEB-3, T-WEB-4, T-CH-1.
 
 - A new `system_context` call site, a new tenant table, a new HTML page or a new kind of tenant-supplied content
   updates this file in the same PR.
-- The pen test ([pen-test-scope.md](pen-test-scope.md)) starts from this file; its findings come back as rows
+- A pen test starts from this file; its findings come back as rows
   here with the test that proves the fix.
