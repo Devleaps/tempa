@@ -1,6 +1,6 @@
 {
   "name": "@devleaps/tempa",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "Tempa CLI: login, sync, hook handler and MCP proxy for coding harnesses",
   "type": "module",
   "license": "EUPL-1.2",
