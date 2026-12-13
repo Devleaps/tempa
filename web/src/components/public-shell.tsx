@@ -2,8 +2,8 @@ import { Github, Menu } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Action } from "@/lib/home";
+import { trustPages } from "@/lib/module-slots";
 import { PRODUCT, PUBLIC_NAV, sourceUrl } from "@/lib/product";
-import { TRUST_PAGES } from "@/lib/trust";
 import { TempaLockup } from "./brand";
 import { ContactRow } from "./contact-links";
 import { buttonClass, cn, secondaryButtonClass } from "./ui";
@@ -127,7 +127,8 @@ export function PublicFooter() {
                 </Link>
               </li>
             ))}
-            {TRUST_PAGES.map((item) => (
+            {/* The core's trust pages, then the modules' (the slot `trustPages`). */}
+            {trustPages().map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className={navLink}>
                   {item.label}

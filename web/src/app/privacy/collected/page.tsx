@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CollectedView } from "@/components/collected-view";
 import { PublicPage } from "@/components/public-shell";
 import { COLLECTED_HREF } from "@/lib/collected";
-import { publicAction } from "@/lib/module-slots";
+import { publicAction, trustPages } from "@/lib/module-slots";
 import { contactUrl } from "@/lib/product";
 
 export const metadata: Metadata = {
@@ -16,7 +16,10 @@ export const dynamic = "force-dynamic";
 export default async function CollectedPage() {
   return (
     <PublicPage action={await publicAction()} current={COLLECTED_HREF}>
-      <CollectedView contact={contactUrl()} />
+      <CollectedView
+        contact={contactUrl()}
+        related={trustPages().filter((page) => page.href !== COLLECTED_HREF)}
+      />
     </PublicPage>
   );
 }

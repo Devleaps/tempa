@@ -5,8 +5,10 @@ import {
   publicAction,
   signupStartPage,
   slotComponents,
+  trustPages,
   type ModuleSlots,
 } from "./module-slots";
+import { TRUST_PAGES } from "./trust";
 
 // Explicit slots throughout: the build's own (MODULE_SLOTS) depend on the modules the overlay brought.
 const Card = () => null;
@@ -68,5 +70,12 @@ describe("module slots", () => {
   it("send a sign-in to create an organisation that cannot start back to a module's page, else to /login", () => {
     expect(signupStartPage([])).toBe("/login");
     expect(signupStartPage([NOTES, { signupPage: "/join" }])).toBe("/join");
+  });
+
+  it("list the core's trust pages, then each module's, and only the core's without modules", () => {
+    const core = trustPages([]);
+    expect(core).toEqual(TRUST_PAGES);
+    const terms = { href: "/terms", label: "Terms" };
+    expect(trustPages([REPORTS, { trustPages: [terms] }])).toEqual([...TRUST_PAGES, terms]);
   });
 });

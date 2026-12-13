@@ -1,10 +1,9 @@
 /**
- * The trust pages (TEMPA-107) as data. Rules, checked by `trust.test.ts`:
+ * The core's trust pages (TEMPA-107) as data. The pages about a hosted service, its sub-processors and the status
+ * of its legal documents, come from the module that runs the service, through the slot `trustPages`
+ * (docs/modules.md). Rules, checked by `trust.test.ts`:
  *  - Security names only measures that are in place and proved by a test (the threat model's *mitigated*
  *    rows, docs/security/threat-model.md); its gaps stay internal.
- *  - Sub-processors carry the facts of docs/legal/sub-processors.md, never its `[CONFIRM]` parts.
- *  - The terms, the privacy policy and the DPA are not published: counsel has not reviewed the drafts
- *    (docs/legal, TEMPA-128). `/legal` says how to get them.
  *  - No "compliant" or "certified".
  *  - Every claim is true of the code that runs today (TEMPA-284, gap audit section 3).
  */
@@ -51,121 +50,11 @@ export const SECURITY_MEASURES: Measure[] = [
 /** What client-side enforcement means, said plainly; the lock-down packs per harness come from `HARNESSES`. */
 export const CLIENT_SIDE_NOTE = `Tempa's guardrails run in each developer's own coding agent: a control for teams that work in good faith, with an audit trail, not a barrier against someone determined to get around it on their own laptop. ${LOCK_DOWN_NOTE}`;
 
-export interface SubProcessor {
-  name: string;
-  service: string;
-  data: string;
-  location: string;
-}
-
-export const SUB_PROCESSORS: SubProcessor[] = [
-  {
-    name: "Scaleway SAS (France)",
-    service:
-      "Hosting: Kubernetes, managed PostgreSQL and its backups, secret manager, block storage, networking",
-    data: "All customer data: configuration, accounts and roles, devices, audit log, encrypted secrets, pseudonymised telemetry",
-    location: "EU",
-  },
-  {
-    // Production sends mail with TEMPA_MAIL_TRANSPORT=graph (TEMPA-196).
-    name: "Microsoft Ireland Operations Ltd",
-    service:
-      "E-mail through Microsoft 365 (Exchange Online): invitations and sign-in links, sent from a Devleaps mailbox",
-    data: "The recipient's e-mail address and the invitation or sign-in message",
-    location: "EU and US",
-  },
-];
-
-/** The version and date of docs/legal/sub-processors.md that this list follows; a test keeps them in step. */
-export const SUB_PROCESSORS_CHANGED = { version: "0.2", date: "2026-11-15" } as const;
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-/** "Version 0.2, last changed on 15 November 2026", from the ISO date, the same in every time zone. */
-export function changedLabel({ version, date }: { version: string; date: string }): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return `Version ${version}, last changed on ${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
-}
-
-export interface IdentityProvider {
-  name: string;
-  when: string;
-}
-
-/** They sign people in when the customer or its people choose them, and receive only what sign-in needs. */
-export const IDENTITY_PROVIDERS: IdentityProvider[] = [
-  { name: "Microsoft (Microsoft Entra ID)", when: "Microsoft sign-in" },
-  { name: "Google", when: "when Google sign-in is offered and chosen; not offered yet" },
-  { name: "GitHub", when: "when GitHub sign-in is offered and chosen; not offered yet" },
-];
-
-export const PLANNED_SUB_PROCESSORS: { use: string; note: string }[] = [
-  {
-    use: "Payments (Stripe)",
-    note: "for billing paid plans; built, but not switched on, so Stripe processes no customer data yet",
-  },
-];
-
-export const NOT_SUB_PROCESSORS: Measure[] = [
-  {
-    title: "Your own integrations",
-    body: "The Git host Tempa reads your configuration from and the MCP servers you configure: you choose and contract them, and Tempa connects with your credentials.",
-  },
-  {
-    title: "Your coding agents' model providers",
-    body: "Tempa calls no model provider. Prompts go from the developer's agent to the provider you chose.",
-  },
-];
-
-export type LegalStatus = "on-request" | "coming-soon";
-
-export interface LegalDocument {
-  title: string;
-  what: string;
-  status: LegalStatus;
-}
-
-/** Not published until counsel has reviewed them (TEMPA-128); see the PR's decisions. */
-export const LEGAL_DOCUMENTS: LegalDocument[] = [
-  {
-    title: "Terms of service",
-    what: "The agreement between Devleaps and the organisation that uses Tempa.",
-    status: "coming-soon",
-  },
-  {
-    title: "Privacy policy",
-    what: "How Devleaps handles the personal data of the people who use Tempa and of visitors to this site.",
-    status: "coming-soon",
-  },
-  {
-    title: "Data processing agreement",
-    what: "The GDPR Article 28 agreement for the customer data Tempa processes on your behalf, with the binding list of sub-processors.",
-    status: "on-request",
-  },
-];
-
-export const LEGAL_STATUS_LABELS: Record<LegalStatus, string> = {
-  "on-request": "Available on request",
-  "coming-soon": "Coming soon",
-};
-
-/** The trust pages, for the footer and the sitemap. */
+/**
+ * The core's trust pages, for the public footer. The modules' trust pages (the slot `trustPages`) follow them
+ * (`trustPages()` in module-slots.ts); every public page, a module's too, is in the sitemap (`SITE_PAGES`).
+ */
 export const TRUST_PAGES: { href: string; label: string }[] = [
   { href: "/security", label: "Security" },
-  { href: "/sub-processors", label: "Sub-processors" },
   { href: "/privacy/collected", label: "What Tempa collects" },
-  { href: "/legal", label: "Legal" },
 ];

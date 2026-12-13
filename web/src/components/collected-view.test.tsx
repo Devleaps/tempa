@@ -124,6 +124,23 @@ describe("What Tempa collects (TEMPA-292)", () => {
     expect(SITE_PAGES).toContain(COLLECTED_HREF);
   });
 
+  it("links the other trust pages it is given, and none it is not (a module's come through its slot)", () => {
+    expect(render()).not.toContain("See also");
+    const html = renderToStaticMarkup(
+      <CollectedView
+        contact={CONTACT}
+        related={[
+          { href: "/security", label: "Security" },
+          { href: "/terms", label: "Terms" },
+        ]}
+      />,
+    );
+    // `text` puts a space where a tag was.
+    expect(text(html)).toMatch(/See also Security and Terms \./);
+    expect(html).toContain('href="/terms"');
+    expect(html).not.toContain('href="/sub-processors"');
+  });
+
   it("reads no tenant's data: no session, no API call, no viewer", () => {
     for (const file of ["web/src/app/privacy/collected/page.tsx", "web/src/components/collected-view.tsx"]) {
       const source = readFileSync(new URL(file, REPO), "utf8");

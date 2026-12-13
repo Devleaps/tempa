@@ -250,6 +250,7 @@ core reads the slots on the server only; every slot is optional:
 | `publicAction` | the call to action of the core's public pages | an async function: `{ href, label, external }`, or null for the core's "Apply for access"; a failure counts as null |
 | `loginErrorPages` | the sign-in callback | the sign-in refusals tempa-api returns that a page of the module explains, by reason; the callback sends them there with `?error=<reason>` instead of to `/login` |
 | `signupPage` | the sign-in start (`/api/auth/provider`) | the public page whose form starts a sign-in to create an organisation (`signup=1`); a start that cannot be made goes back there with `?error=not_configured` instead of to `/login` |
+| `trustPages` | the public footer, and the "See also" of the core's What Tempa collects page | `{ href, label }` of the module's own public trust pages, after the core's (`trustPages()`); the cloud module's sub-processors and legal pages |
 
 A link (`operatorLinks`, `settingsLinks`) with a `feature` shows only where the installation has it
 (`hasFeature`); a component checks the viewer itself, like a module's page. A slot file imports what it renders

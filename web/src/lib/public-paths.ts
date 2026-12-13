@@ -31,9 +31,7 @@ const PUBLIC_EXACT = new Set([
   "/why",
   "/docs",
   "/security",
-  "/sub-processors",
   "/privacy/collected", // what Tempa collects (TEMPA-292): no tenant data
-  "/legal",
   "/contact", // the contact form and its post (TEMPA-109)
   "/api/contact",
   "/api/csp-report", // Content-Security-Policy violation reports from any visitor's browser (TEMPA-175)

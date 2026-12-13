@@ -160,13 +160,12 @@ export const SITE_PAGES: readonly string[] = [
   "/",
   "/why",
   "/docs",
-  // The public pages the build's modules bring, but the home page, which is "/" to a visitor.
+  // The public pages the build's modules bring (a hosted service's sub-processors and legal pages among them), but
+  // the home page, which is "/" to a visitor.
   ...MODULE_PUBLIC_PAGES.filter((path) => path !== "/home"),
   "/status",
   "/security", // the trust pages (TEMPA-107)
-  "/sub-processors",
   "/privacy/collected", // what Tempa collects (TEMPA-292)
-  "/legal",
   "/contact", // contact and demo requests (TEMPA-109)
 ];
 

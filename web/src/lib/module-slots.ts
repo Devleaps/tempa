@@ -13,6 +13,7 @@ import { MODULE_SLOTS } from "@/generated/module-slots";
 import type { Me, OperatorTenantDetail } from "./api-types";
 import { APPLY_ACTION, type Action } from "./home";
 import { hasFeature, type Installation } from "./nav";
+import { TRUST_PAGES } from "./trust";
 
 /** A tab a module adds to a core page's tab bar: shown where the installation has `feature` (none: always). */
 export interface ModuleLink {
@@ -47,6 +48,17 @@ export interface ModuleSlots {
    * made (`not_configured`) goes back there instead of to /login.
    */
   signupPage?: string;
+  /**
+   * The module's own public trust pages (such as a hosted service's sub-processors and legal documents): linked in
+   * the public footer and from the core's trust pages, after the core's own.
+   */
+  trustPages?: readonly PageLink[];
+}
+
+/** A link to a public page. */
+export interface PageLink {
+  href: string;
+  label: string;
 }
 
 type ComponentSlot = "operatorTenants" | "operatorTenant" | "people";
@@ -94,6 +106,11 @@ export function loginErrorPage(
     if (pages && Object.hasOwn(pages, reason)) return pages[reason] ?? null;
   }
   return null;
+}
+
+/** The trust pages this build serves: the core's (`TRUST_PAGES`), then every module's, in the order of the ids. */
+export function trustPages(slots: readonly ModuleSlots[] = MODULE_SLOTS): PageLink[] {
+  return [...TRUST_PAGES, ...slots.flatMap((s) => s.trustPages ?? [])];
 }
 
 /** Where a sign-in to create an organisation that cannot start goes back to: a module's page, else /login. */

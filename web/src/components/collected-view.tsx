@@ -74,7 +74,34 @@ function Group({ group }: { group: FieldGroup }) {
   );
 }
 
-export function CollectedView({ contact }: { contact: string }) {
+/** "See also A, B and C.": the other trust pages this build serves, or nothing without any. */
+function SeeAlso({ pages }: { pages: readonly { href: string; label: string }[] }) {
+  if (!pages.length) return null;
+  return (
+    <>
+      {" "}
+      See also{" "}
+      {pages.map((page, i) => (
+        <span key={page.href}>
+          {i === 0 ? "" : i === pages.length - 1 ? " and " : ", "}
+          <Link href={page.href} className="text-fg underline underline-offset-2">
+            {page.label}
+          </Link>
+        </span>
+      ))}
+      .
+    </>
+  );
+}
+
+/** `related`: the other trust pages, the core's and the modules' (`trustPages()` without this one). */
+export function CollectedView({
+  contact,
+  related = [],
+}: {
+  contact: string;
+  related?: readonly { href: string; label: string }[];
+}) {
   return (
     <article className="mx-auto w-full max-w-4xl px-4 py-12 md:py-16">
       <p className="tempa-eyebrow">Trust</p>
@@ -157,15 +184,8 @@ export function CollectedView({ contact }: { contact: string }) {
 
       <p className="mt-12 max-w-3xl text-sm text-fg-muted">
         Your organisation&apos;s own switches per team, and its retention, are on the Privacy page in Tempa,
-        for its platform owners and auditors. See also{" "}
-        <Link href="/security" className="text-fg underline underline-offset-2">
-          Security
-        </Link>{" "}
-        and{" "}
-        <Link href="/sub-processors" className="text-fg underline underline-offset-2">
-          Sub-processors
-        </Link>
-        . Questions?{" "}
+        for its platform owners and auditors.
+        <SeeAlso pages={related} /> Questions?{" "}
         <a href={contact} className="text-fg underline underline-offset-2">
           Contact Devleaps
         </a>

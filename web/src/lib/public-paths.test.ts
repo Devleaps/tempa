@@ -17,9 +17,7 @@ describe("paths without a session", () => {
       "/docs", // the public docs (TEMPA-104)
       "/docs/install",
       "/security", // the trust pages (TEMPA-107)
-      "/sub-processors",
       "/privacy/collected", // what Tempa collects (TEMPA-292), without signing in
-      "/legal",
       "/contact", // the contact form (TEMPA-109)
       "/api/contact",
       "/api/branding/client-a/logo-dark", // a client's logo on its sign-in page (#676)
@@ -29,6 +27,11 @@ describe("paths without a session", () => {
   });
 
   it("lets the public pages of the build's modules through, exactly", () => {
+    // A hosted service's trust pages are a module's (TEMPA-107): public only when the build has them.
+    expect(isPublicPath("/sub-processors", ["/sub-processors", "/legal"])).toBe(true);
+    expect(isPublicPath("/legal", ["/sub-processors", "/legal"])).toBe(true);
+    expect(isPublicPath("/sub-processors", [])).toBe(false);
+    expect(isPublicPath("/legal", [])).toBe(false);
     expect(isPublicPath("/offers", ["/offers"])).toBe(true);
     expect(isPublicPath("/offers", [])).toBe(false);
     expect(isPublicPath("/offers/x", ["/offers"])).toBe(false);
