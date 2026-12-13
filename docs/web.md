@@ -417,7 +417,7 @@ settings do, never by their prices or roadmap.
 `/docs/<page>` renders a file of this folder, read at request time, so the docs have one source. Only the
 allowlist in `web/src/lib/docs.ts` (`DOC_GROUPS`) is public: `install`, `cli`, `config`, `profiles`, `library`,
 `policies`, `hooks`, `mcp-proxy`, `mcp-server` and `mcp-clients`. Everything else here (operations and runbooks,
-`auth.md`, `telemetry.md`, `mcp.md`, `web.md`, the backlog, spikes, the pilot, security) stays
+`auth.md`, `telemetry.md`, `mcp.md`, `web.md`, the backlog, the pilot, security) stays
 internal. To publish another page, add it to `DOC_GROUPS` and to the `!docs/<file>` exceptions in
 `.dockerignore`; a test fails while the two lists differ, and checks that every page renders with one `h1`,
 only safe links and anchors that exist. Before adding a page, read it as a stranger would: no internal hosts

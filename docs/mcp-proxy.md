@@ -176,8 +176,7 @@ TEMPA-155, from Gemini's [extensions](https://geminicli.com/docs/extensions/refe
 ## Antigravity
 
 TEMPA-181, from Antigravity's [MCP](https://antigravity.google/docs/mcp/), [plugin](https://antigravity.google/docs/build-plugins/)
-and [permissions](https://antigravity.google/docs/permissions/) docs (read 2026-11-05; the
-[TEMPA-176 spike](spikes/TEMPA-176-antigravity.md)).
+and [permissions](https://antigravity.google/docs/permissions/) docs (read 2026-11-05).
 
 - **Declared by the plugin.** The plugin's root `mcp_config.json` runs `node ${PLUGIN_ROOT}/bin/tempa-launch.mjs mcp
   --harness antigravity` (`${PLUGIN_ROOT}` is expanded in `args`), so the proxy asks `/v1/mcp/session` for

@@ -1,7 +1,7 @@
 /**
  * The public docs site (TEMPA-104): which files in `docs/` are public, under which name, and how their links
  * become links of the site. Pure; reading the files is `docs-source.ts`. Only the allowlist below is served:
- * operations, runbooks, auth internals, telemetry internals, Devleaps' own gateway setup, the backlog, spikes,
+ * operations, runbooks, auth internals, telemetry internals, Devleaps' own gateway setup, the backlog,
  * the pilot and security reviews stay internal. A test keeps this list, `.dockerignore` (which
  * puts exactly these files into the image) and the files in step.
  */

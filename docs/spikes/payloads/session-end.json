@@ -1,8 +1,0 @@
-{
-  "session_id": "648de171-c7ef-41fa-b92d-69dbac186473",
-  "transcript_path": "/home/dev/.claude/projects/-home-dev-project/648de171-c7ef-41fa-b92d-69dbac186473.jsonl",
-  "cwd": "/home/dev/project",
-  "prompt_id": "272f78b7-9a99-482b-80fe-446afe93ef6d",
-  "hook_event_name": "SessionEnd",
-  "reason": "other"
-}

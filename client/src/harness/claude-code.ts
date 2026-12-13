@@ -1,5 +1,5 @@
 // Claude Code hook payloads in, Tempa events out, and back to Claude Code's hook output formats.
-// Shapes from the TEMPA-004 spike (docs/spikes/claude-code-hooks-otel.md, Claude Code 2.1.302).
+// Shapes from Claude Code's hooks reference, checked against Claude Code 2.1.302 (TEMPA-004).
 import type { Decision, TempaEvent } from "../generated/index.js";
 import type { EventContext, HookOutput } from "./adapter.js";
 import { degradeDecision } from "./degrade.js";

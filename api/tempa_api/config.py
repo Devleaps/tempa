@@ -475,8 +475,11 @@ class Settings(BaseSettings):
     Entra. Empty (the default): no demo mode, and the /v1/demo routes answer 404."""
     demo_key: SecretStr | None = None
     """The demo orchestrator's bearer token for /v1/demo; from the environment's secret store."""
-    production_hosts: list[str] = ["tempa.devleaps.nl"]
-    """Public hosts that refuse to start with demo mode on."""
+    production_hosts: list[str] = []
+    """The installation's production hosts (for example `["tempa.example.com"]`). On one of them tempa-api
+    refuses demo mode and the console e-mail sign-in, does not start without `secrets_kek`, and requires
+    proven MFA of operators unless `operator_mfa` says otherwise. Empty (the default): no host is production;
+    the Helm chart, the Compose production install and the Terraform install set it to their own host."""
 
     readyz_details: bool = False
     """Local stacks and CI only (TEMPA-232): `/readyz` also says `rls` and `db_role`. Off, the public probe

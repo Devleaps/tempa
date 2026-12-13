@@ -8,7 +8,7 @@
 #
 # Secrets come from the `tempa-otel-collector` Secret:
 #   TEMPA_COLLECTOR_TOKEN   same value as TEMPA_OTEL_COLLECTOR_TOKEN on tempa-api
-#   CLICKHOUSE_ENDPOINT     Scaleway Data Warehouse for ClickHouse, native TLS: tcp://<host>:9440?secure=true
+#   CLICKHOUSE_ENDPOINT     a managed ClickHouse, native TLS: tcp://<host>:9440?secure=true
 #   CLICKHOUSE_USERNAME, CLICKHOUSE_PASSWORD
 
 mode: deployment

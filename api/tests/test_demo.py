@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from tempa_api.config import DemoUser, Settings
 from tempa_api.db.models import AuditLog, ConfigVersion, Device, Member, User
-from tests.auth_helpers import PROD_KEK, auth, entra_token
+from tests.auth_helpers import PROD_HOST, PROD_KEK, auth, entra_token
 
 SECRET = "test-token-secret-0123456789abcdef-xyz"
 KEY = "demo-key-0123456789abcdef-0123456789"
@@ -108,10 +108,22 @@ def test_revoke_ends_every_demo_device_and_only_those(
     assert client.post("/v1/demo/revoke", headers={"Authorization": f"Bearer {KEY}"}).json() == {"revoked": 0}
 
 
-@pytest.mark.parametrize("url", ["https://tempa.devleaps.nl", "https://TEMPA.devleaps.nl/"])
+@pytest.mark.parametrize("url", [f"https://{PROD_HOST}", f"https://{PROD_HOST.upper()}/"])
 def test_demo_mode_refuses_the_production_host(url: str) -> None:
     with pytest.raises(ValidationError, match="dev only"):
-        Settings(public_url=url, demo_users=[DemoUser(id="anna", name="Anna", team="demo-dev")])
+        Settings(
+            public_url=url,
+            production_hosts=[PROD_HOST],
+            demo_users=[DemoUser(id="anna", name="Anna", team="demo-dev")],
+        )
+
+
+def test_no_host_is_a_production_host_by_default() -> None:
+    """An installation names its own production host (the Helm chart, Compose and Terraform installs do)."""
+    assert Settings().production_hosts == []
+    settings = Settings(public_url=f"https://{PROD_HOST}", demo_users=[DemoUser(id="a", name="A", team="t")])
+    assert not settings.on_production_host()
+    assert not settings.operator_mfa_required()
 
 
 def test_demo_mode_is_fine_on_dev() -> None:
@@ -120,4 +132,9 @@ def test_demo_mode_is_fine_on_dev() -> None:
         demo_users=[DemoUser(id="anna", name="A", team="demo-dev")],
     )
     assert settings.demo_users[0].id == "anna"
-    assert Settings(public_url="https://tempa.devleaps.nl", secrets_kek=PROD_KEK).demo_users == []
+    assert (
+        Settings(
+            public_url=f"https://{PROD_HOST}", production_hosts=[PROD_HOST], secrets_kek=PROD_KEK
+        ).demo_users
+        == []
+    )

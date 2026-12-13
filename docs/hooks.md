@@ -2,8 +2,8 @@
 
 The plugin calls `tempa hook --harness claude-code` for every hook event. The CLI reads the hook JSON from
 stdin, maps it to the Tempa event model (`schema/event.json`, adapter in `client/src/harness/claude-code.ts`)
-and prints Claude Code's output format. Shapes and failure semantics come from the
-[TEMPA-004 spike](spikes/claude-code-hooks-otel.md).
+and prints Claude Code's output format. Shapes and failure semantics come from Claude Code's
+[hooks reference](https://code.claude.com/docs/en/hooks), checked against a real Claude Code (TEMPA-004).
 
 `--harness` is looked up in the harness registry. Claude Code, GitHub Copilot, Codex, Gemini CLI and Antigravity are
 implemented (the others are described [below](#github-copilot)); a harness that is known but planned would fail
@@ -439,7 +439,7 @@ Events Tempa does not handle (`BeforeModel`, `AfterModel`, `BeforeToolSelection`
 get no output.
 
 Read from the hooks reference and the source (`packages/core/src/hooks/types.ts`, `hookRunner.ts`,
-`hookAggregator.ts`, `scheduler/hook-utils.ts`, 2026-11-04; the [TEMPA-150 spike](spikes/TEMPA-150-gemini-target.md)):
+`hookAggregator.ts`, `scheduler/hook-utils.ts`, 2026-11-04; TEMPA-150):
 
 | Gemini event | Tempa event | Output |
 |--------------|-------------|--------|
@@ -518,8 +518,7 @@ the same handler answers it with Antigravity's tool table (`run_command` with `C
 `write_file`, `edit_file`, `call_mcp_tool`, the docs' `view_file` and `replace_file_content`, ...;
 [tool vocabulary](harnesses.md#tool-vocabulary)).
 
-Read from the hooks reference (antigravity.google/docs/hooks, 2026-11-05) and the
-[TEMPA-176 spike](spikes/TEMPA-176-antigravity.md), and checked against a real `agy -p` 1.5.2 on macOS (TEMPA-185,
+Read from the hooks reference (antigravity.google/docs/hooks, 2026-11-05; TEMPA-176), and checked against a real `agy -p` 1.5.2 on macOS (TEMPA-185,
 the recorded fixtures in `client/test/fixtures/antigravity/`):
 
 | Antigravity event | Tempa event | Output (always JSON, exit 0) |

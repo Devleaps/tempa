@@ -47,7 +47,7 @@ from tempa_api.mail import MailError, OutgoingMail, SmtpTransport, get_mail_tran
 from tempa_api.main import create_app
 from tempa_api.routes.device import DEVICE_GRANT
 from tests import auth_helpers
-from tests.auth_helpers import PROD_KEK, auth, confirm_device
+from tests.auth_helpers import PROD_HOST, PROD_KEK, auth, confirm_device
 from tests.conftest import publish_config
 from tests.test_google_github_login import (
     DOMAIN,
@@ -197,9 +197,10 @@ def test_the_listing_shows_email_after_the_redirect_providers(https: TestClient,
 
 
 def test_the_dev_console_mode_is_refused_on_a_production_host() -> None:
-    with pytest.raises(ValidationError, match="TEMPA_EMAIL_LOGIN_DEV must not be set on tempa.devleaps.nl"):
+    with pytest.raises(ValidationError, match=f"TEMPA_EMAIL_LOGIN_DEV must not be set on {PROD_HOST}"):
         Settings(
-            public_url="https://tempa.devleaps.nl",
+            public_url=f"https://{PROD_HOST}",
+            production_hosts=[PROD_HOST],
             secrets_kek=PROD_KEK,
             email_login_dev=True,
             mail_transport="console",
@@ -213,7 +214,8 @@ def test_the_dev_console_mode_is_refused_on_a_production_host() -> None:
     assert dev.email_login_on()
     # SMTP is fine in production; the console never offers the sign-in there.
     prd = Settings(
-        public_url="https://tempa.devleaps.nl",
+        public_url=f"https://{PROD_HOST}",
+        production_hosts=[PROD_HOST],
         secrets_kek=PROD_KEK,
         mail_transport="smtp",
         smtp_host="smtp.test",
@@ -221,7 +223,10 @@ def test_the_dev_console_mode_is_refused_on_a_production_host() -> None:
     )
     assert prd.email_login_on()
     assert not Settings(
-        public_url="https://tempa.devleaps.nl", secrets_kek=PROD_KEK, mail_transport="console"
+        public_url=f"https://{PROD_HOST}",
+        production_hosts=[PROD_HOST],
+        secrets_kek=PROD_KEK,
+        mail_transport="console",
     ).email_login_on()
 
 

@@ -339,7 +339,7 @@ would expire, so Tempa writes none.
 ### Antigravity (TEMPA-182)
 
 Antigravity exports no OpenTelemetry: the request for Gemini CLI-compatible OTLP is open (antigravity-cli#366),
-and the `OTEL_*` variables do nothing ([TEMPA-176 spike](spikes/TEMPA-176-antigravity.md#telemetry)). So Tempa's
+and the `OTEL_*` variables do nothing (checked 2026-11-05, TEMPA-176). So Tempa's
 own hook is its telemetry (degrade rule `telemetry-from-hook`, `client/src/telemetry/from-hook.ts`):
 
 - **What the hook reports.** The adapter that answers an event (once, also when the plugin's hook and a user-level

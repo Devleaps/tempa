@@ -41,7 +41,14 @@ from tempa_api.secret_store import (
 from tempa_api.secret_store import __main__ as cli
 from tempa_api.services import tenant_secrets as ts
 from tests import test_mcp_server as mcp
-from tests.auth_helpers import ACME_ENTRA_TENANT, ENTRA_TENANT, DirectoriesVerifier, auth, entra_token
+from tests.auth_helpers import (
+    ACME_ENTRA_TENANT,
+    ENTRA_TENANT,
+    PROD_HOST,
+    DirectoriesVerifier,
+    auth,
+    entra_token,
+)
 from tests.conftest import CONFIG_FIXTURE, publish_config
 from tests.test_tenant_isolation import SIDES, acme_config
 
@@ -135,8 +142,8 @@ def test_kek_rotation_keeps_old_values_readable_and_rewraps_them() -> None:
 @pytest.mark.parametrize("kek", [None, "", "   "])
 def test_a_production_host_does_not_start_without_a_kek(kek: str | None) -> None:
     """TEMPA-235: without it the secret store was silently off on prd."""
-    with pytest.raises(ValidationError, match="TEMPA_SECRETS_KEK is required on tempa.devleaps.nl"):
-        Settings(public_url="https://tempa.devleaps.nl", secrets_kek=kek)
+    with pytest.raises(ValidationError, match=f"TEMPA_SECRETS_KEK is required on {PROD_HOST}"):
+        Settings(public_url=f"https://{PROD_HOST}", production_hosts=[PROD_HOST], secrets_kek=kek)
     assert Settings(public_url="https://tempa.dev.example.com", secrets_kek=kek).public_url
 
 

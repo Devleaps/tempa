@@ -22,7 +22,7 @@ Devleaps' maintainers plan their work in `docs/backlog/`, which only their inter
 | `schema/`  | JSON Schemas shared by api, client and web; types are generated from them                  |
 | `library/` | The starter library: packs of standards, skills and policies                               |
 | `deploy/`  | Helm chart, Docker Compose and Terraform installs, OTEL Collector config, ClickHouse views |
-| `docs/`    | How each part works, install and operations docs, spikes                                   |
+| `docs/`    | How each part works, install and operations docs                                           |
 
 Enterprise modules plug into the core through `tempa_api.modules` ([docs/modules.md](docs/modules.md)); the core
 runs and passes its tests without any.
