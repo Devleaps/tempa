@@ -8,6 +8,6 @@
   },
   "homepage": "https://tempa.devleaps.nl/docs/install",
   "repository": "https://github.com/Devleaps/tempa-claude-code",
-  "license": "UNLICENSED",
+  "license": "EUPL-1.2",
   "keywords": ["devleaps", "tempa", "guardrails", "standards"]
 }

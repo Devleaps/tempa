@@ -35,7 +35,8 @@
 # fix/windows-tempa-command: scripts/tempa.cmd added and commands/install-cli.md changed on purpose: on Windows
 # /tempa:install-cli also installs tempa.cmd, so `tempa` works in PowerShell and cmd, not only in Git Bash.
 # 0.1.11: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.11.
-100644 cb9d96be98217ed7b4d39facf2b0627d37ee619d .claude-plugin/plugin.json
+# EUPL: .claude-plugin/plugin.json changed on purpose: "license" is EUPL-1.2 (was UNLICENSED), as the repository.
+100644 b78a493dffec2482198516e3539f94db36351a21 .claude-plugin/plugin.json
 100644 98536441e46dc35a6c2f217d57e8101d7cc2b1ed .mcp.json
 100755 c7ecddc914673496a1596dfa40535c6fbd69f4b8 bin/tempa-launch
 100644 56fb5828175d824f7361dc57227a5257b394a723 bin/tempa-launch.cmd

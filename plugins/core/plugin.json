@@ -7,6 +7,6 @@
   },
   "homepage": "https://tempa.devleaps.nl/docs/install",
   "repository": "https://github.com/Devleaps/tempa",
-  "license": "UNLICENSED",
+  "license": "EUPL-1.2",
   "keywords": ["devleaps", "tempa", "guardrails", "standards"]
 }
