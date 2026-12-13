@@ -87,18 +87,18 @@ describe("work board", () => {
     expect(personLabel(row())).toBe("Someone in team-platform");
     expect(personLabel(row({ team: null }))).toBe("Someone");
     expect(personLabel(row({ person: { name: "Dev", you: false } }))).toBe("Dev");
-    expect(personLabel(row({ person: { name: "Joost", you: true } }))).toBe("Joost (you)");
+    expect(personLabel(row({ person: { name: "Alex", you: true } }))).toBe("Alex (you)");
   });
 
   it("labels items, durations and people", () => {
-    expect(itemLabel({ key: "BRIDGE-7", url: null, title: "Fix login", tracker: "key" })).toBe(
-      "BRIDGE-7 · Fix login",
+    expect(itemLabel({ key: "SHOP-7", url: null, title: "Fix login", tracker: "key" })).toBe(
+      "SHOP-7 · Fix login",
     );
-    expect(itemLabel({ key: "BRIDGE-7", url: null, title: null, tracker: "key" })).toBe("BRIDGE-7");
+    expect(itemLabel({ key: "SHOP-7", url: null, title: null, tracker: "key" })).toBe("SHOP-7");
     expect(
       [30, 59 * 60, 3 * 3600, 3 * 3600 + 20 * 60, 2 * 86400, 2 * 86400 + 4 * 3600].map(formatDuration),
     ).toEqual(["<1m", "59m", "3h", "3h 20m", "2d", "2d 4h"]);
-    expect(peopleLabel({ people: ["Dev", "Joost"], others: 0 })).toBe("Dev, Joost");
+    expect(peopleLabel({ people: ["Dev", "Alex"], others: 0 })).toBe("Dev, Alex");
     expect(peopleLabel({ people: ["Dev"], others: 1 })).toBe("Dev + 1 other");
     expect(peopleLabel({ people: [], others: 2 })).toBe("2 others");
     expect(peopleLabel({ people: [], others: 0 })).toBe("—");
@@ -116,9 +116,9 @@ describe("work board", () => {
 
   it("exports the delivered list as CSV, quoting where needed, without pseudonyms", () => {
     const delivered: WorkDeliveredRow = {
-      item: { key: "BRIDGE-7", url: "https://x.test/7", title: 'Fix "login", again', tracker: "jira" },
+      item: { key: "SHOP-7", url: "https://x.test/7", title: 'Fix "login", again', tracker: "jira" },
       team: "team-platform",
-      people: ["Dev", "Joost"],
+      people: ["Dev", "Alex"],
       others: 1,
       first_at: "2026-10-17T09:00:00+00:00",
       delivered_at: "2026-10-17T15:00:00+00:00",
@@ -137,7 +137,7 @@ describe("work board", () => {
       "key,title,url,tracker,team,people,others,first_seen,delivered,hours_to_deliver,refine_hours,design_hours,develop_hours,review_hours,deliver_hours,sessions,tokens,cost_usd,harnesses",
     );
     expect(line).toBe(
-      'BRIDGE-7,"Fix ""login"", again",https://x.test/7,jira,team-platform,Dev; Joost,1,2026-10-17T09:00:00+00:00,2026-10-17T15:00:00+00:00,6,0,0,4,2,0,2,1500,1.75,claude-code; copilot',
+      'SHOP-7,"Fix ""login"", again",https://x.test/7,jira,team-platform,Dev; Alex,1,2026-10-17T09:00:00+00:00,2026-10-17T15:00:00+00:00,6,0,0,4,2,0,2,1500,1.75,claude-code; copilot',
     );
     expect(stepShares(delivered.steps).map((s) => s.share)).toEqual([4 / 6, 2 / 6]);
   });
@@ -455,7 +455,7 @@ describe("work item log", () => {
     expect(eventPerson({ person: { name: "Anna (demo)", you: false }, team: "demo-dev" })).toBe(
       "Anna (demo)",
     );
-    expect(eventPerson({ person: { name: "Joost", you: true }, team: null })).toBe("Joost (you)");
+    expect(eventPerson({ person: { name: "Alex", you: true }, team: null })).toBe("Alex (you)");
     expect(eventPerson({ person: null, team: null })).toBe("Someone");
   });
 });

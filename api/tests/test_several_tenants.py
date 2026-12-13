@@ -312,7 +312,7 @@ def entra(app: FastAPI, settings: Settings) -> FakeEntra:
 def device_page(client: TestClient, tenant: str) -> tuple[dict[str, Any], Any]:
     """`tempa login --tenant`: the code names the tenant (TEMPA-113), the person signs in and confirms it on
     the page; the code and the page the sign-in ends on."""
-    form = {"device_name": "joost-mbp", "os": "darwin", "tenant": tenant}
+    form = {"device_name": "alex-mbp", "os": "darwin", "tenant": tenant}
     code: dict[str, Any] = client.post("/v1/device/code", data=form).json()
     entered = client.post(
         "/device", data={"user_code": code["user_code"], "provider": "entra"}, follow_redirects=False

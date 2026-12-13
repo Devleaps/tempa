@@ -70,7 +70,7 @@ def entra(app: FastAPI, settings: Settings) -> FakeEntra:
 
 
 def start(client: TestClient) -> dict[str, Any]:
-    response = client.post("/v1/device/code", data={"device_name": "joost-mbp", "os": "darwin"})
+    response = client.post("/v1/device/code", data={"device_name": "alex-mbp", "os": "darwin"})
     assert response.status_code == 200
     return response.json()
 
@@ -123,7 +123,7 @@ def test_full_flow(client: TestClient, entra: FakeEntra, published: ConfigVersio
     code = start(client)
     assert poll(client, code["device_code"])["error"] == "authorization_pending"
     page = approve(client, code["user_code"])
-    assert "joost-mbp is now signed in as <strong>dev@example.com</strong>" in page
+    assert "alex-mbp is now signed in as <strong>dev@example.com</strong>" in page
     assert entra.seen[0]["redirect_uri"] == "https://tempa.test/device/callback"
 
     tokens = poll(client, code["device_code"])
@@ -135,7 +135,7 @@ def test_full_flow(client: TestClient, entra: FakeEntra, published: ConfigVersio
     assert me["email"] == "dev@example.com"
     assert me["default_node"] == "team-platform"
     device = db.get(Device, __import__("uuid").UUID(tokens["device_id"]))
-    assert device is not None and (device.name, device.os) == ("joost-mbp", "darwin")
+    assert device is not None and (device.name, device.os) == ("alex-mbp", "darwin")
     assert db.scalar(select(AuditLog.action).where(AuditLog.action == "device.login")) == "device.login"
 
     # the device code is single use

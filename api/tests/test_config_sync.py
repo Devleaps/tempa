@@ -107,7 +107,7 @@ def push(
     client: TestClient, sha: str, *, repo: str = REPO, ref: str = "refs/heads/main", secret: str = SECRET
 ) -> httpx2.Response:
     body = json.dumps(
-        {"ref": ref, "after": sha, "repository": {"full_name": repo}, "pusher": {"name": "joost"}}
+        {"ref": ref, "after": sha, "repository": {"full_name": repo}, "pusher": {"name": "alex"}}
     ).encode()
     signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     response: httpx2.Response = client.post(
@@ -193,7 +193,7 @@ def test_valid_push_is_published(client: TestClient, github: FakeGitHub, db: Ses
     assert audit_actions(db) == ["config.publish"]
     entry = db.scalar(select(AuditLog).where(AuditLog.action == "config.publish"))
     assert entry is not None and (entry.actor, entry.target, entry.channel) == (
-        "github:joost",
+        "github:alex",
         "good1",
         "webhook",
     )

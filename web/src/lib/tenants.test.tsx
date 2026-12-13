@@ -20,7 +20,7 @@ import {
 const SECRET = "x".repeat(40);
 const session: Session = {
   sub: "oid",
-  name: "Joost",
+  name: "Alex",
   email: "consultant@example.com",
   accessExpiresAt: 1,
   via: "entra",

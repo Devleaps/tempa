@@ -90,7 +90,7 @@ def accept(client: TestClient, token: str, invite_token: str) -> None:
 
 
 def start(client: TestClient, tenant: str | None = None) -> dict[str, Any]:
-    data = {"device_name": "joost-mbp", "os": "darwin"} | ({"tenant": tenant} if tenant else {})
+    data = {"device_name": "alex-mbp", "os": "darwin"} | ({"tenant": tenant} if tenant else {})
     response = client.post("/v1/device/code", data=data)
     assert response.status_code == 200, response.text
     return dict(response.json())
@@ -148,13 +148,13 @@ def test_the_page_names_the_tenant_id_and_nothing_else(
     """TEMPA-235: the id the code asked for, never the tenant's name (a name oracle before sign-in)."""
     known = enter_code(https, start(https, "acme")["user_code"])
     assert known.status_code == 200
-    assert "Connecting <strong>joost-mbp</strong> to <strong>acme</strong>." in known.text
+    assert "Connecting <strong>alex-mbp</strong> to <strong>acme</strong>." in known.text
     assert "Acme" not in known.text
     assert 'name="provider" value="entra"' in known.text and entra.seen == []  # no sign-in yet
     # An unknown tenant reads the same way: the page never says whether it exists.
     unknown = enter_code(https, start(https, "initech")["user_code"])
     assert unknown.status_code == 200
-    assert "Connecting <strong>joost-mbp</strong> to <strong>initech</strong>." in unknown.text
+    assert "Connecting <strong>alex-mbp</strong> to <strong>initech</strong>." in unknown.text
 
     def without(text: str, name: str) -> str:
         return text.replace(name, "<TENANT>").split("user_code")[0]

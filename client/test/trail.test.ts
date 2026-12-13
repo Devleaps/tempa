@@ -159,7 +159,7 @@ function setup() {
   };
   ctx.fetch = cp.fetch;
   seedLogin(ctx, cp);
-  const dir = gitRepo(tempDir("tempa-bridge-"), { origin: "https://github.com/Devleaps/shop.git" });
+  const dir = gitRepo(tempDir("tempa-shop-"), { origin: "https://github.com/Devleaps/shop.git" });
   execFileSync("git", ["-C", dir, "commit", "-q", "--allow-empty", "-m", "start"]);
   execFileSync("git", ["-C", dir, "checkout", "-q", "-b", "45-invoice-total"]);
   const repo = repoContext(dir);

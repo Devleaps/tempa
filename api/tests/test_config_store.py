@@ -259,8 +259,8 @@ def test_github_versions_go_through_the_store(client: TestClient, gh: FakeGitHub
     push(client, "good2")
     versions = {v.source_ref: v for v in db.scalars(select(ConfigVersion))}
     assert {(v.source, v.git_sha, v.created_by) for v in versions.values()} == {
-        ("github", "good1", "github:joost"),
-        ("github", "good2", "github:joost"),
+        ("github", "good1", "github:alex"),
+        ("github", "good2", "github:alex"),
     }
     assert versions["good1"].bundle_id == bundle_from_dir(FIXTURES / "valid").id
     assert versions["good2"].bundle_id == bundle_from_dir(gh.trees["good2"]).id

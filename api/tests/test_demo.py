@@ -77,7 +77,7 @@ def test_wrong_or_missing_key(client: TestClient, demo: Settings) -> None:
 
 
 def test_unknown_user_or_team_is_refused(client: TestClient, demo: Settings) -> None:
-    assert login(client, "joost").status_code == 422
+    assert login(client, "alex").status_code == 422
     missing = login(client, "ghost")
     assert missing.status_code == 409 and "no-such-team" in missing.json()["detail"]
 
