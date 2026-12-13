@@ -32,8 +32,8 @@ before the public disclosure, under embargo. The whole process, from triage to a
 [docs/security/advisories.md](docs/security/advisories.md).
 
 We credit reporters who want to be credited once the fix is out. We do not take legal action against good-faith
-research that follows this policy and the rules in [docs/security/pen-test-scope.md](docs/security/pen-test-scope.md)
-(no production disruption, no data of others, no social engineering).
+research that follows this policy: no disruption of a production installation, no data of others, no social
+engineering, and testing an installation you do not run only with its operator's written go-ahead.
 
 ## Scope
 
@@ -63,4 +63,3 @@ LTS lines, how long each gets which fixes, and which channel to run: the
 - How a report becomes a fix and an advisory: [docs/security/advisories.md](docs/security/advisories.md), with the
   [advisory template](docs/security/advisory-template.md)
 - How Tempa keeps tenants apart, threat by threat: [docs/security/threat-model.md](docs/security/threat-model.md)
-- Pen-test scope and rules of engagement: [docs/security/pen-test-scope.md](docs/security/pen-test-scope.md)
