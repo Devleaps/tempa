@@ -1,7 +1,7 @@
 # Tempa's own ClickHouse store (TEMPA_TELEMETRY_STORE=clickhouse): forward.yaml plus this file is config.yaml.
 #
 # Environment:
-#   CLICKHOUSE_ENDPOINT     tcp://clickhouse:9000 in dev, the Scaleway Data Warehouse endpoint in prod
+#   CLICKHOUSE_ENDPOINT     tcp://clickhouse:9000 in dev, a managed ClickHouse endpoint in production
 #   CLICKHOUSE_DATABASE     default tempa
 #   CLICKHOUSE_USERNAME, CLICKHOUSE_PASSWORD
 

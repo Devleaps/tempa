@@ -118,9 +118,7 @@ verified again when each epic starts ([E14](backlog/EPIC-E14.md), [E15](backlog/
   `ask-as-deny` from the adapter, which knows the version); the Policy Engine has `ask_user`; extension `mcpServers`; OTLP telemetry with `logPrompts` on by default (Tempa turns it off), no
   cost field; system settings and admin policies (`tempa lockdown gemini`, TEMPA-157) a developer can bypass with
   `GEMINI_CLI_SYSTEM_SETTINGS_PATH` (the settings, not the admin policies).
-  Hooks fail open on a timeout, exit 1 or no answer; exit 2 with a reason blocks (TEMPA-152). The
-  [TEMPA-150 spike](spikes/TEMPA-150-gemini-target.md) picked Gemini CLI over the Antigravity CLI, and corrects
-  some of this research.
+  Hooks fail open on a timeout, exit 1 or no answer; exit 2 with a reason blocks (TEMPA-152).
 - **GitHub Copilot**: `.github/instructions/*.instructions.md` with `applyTo` and `AGENTS.md`; `.github/skills`;
   `.github/agents/*.agent.md`; preToolUse `allow`/`deny`/`ask` (ask becomes deny in autopilot and the cloud
   agent); `~/.copilot/mcp-config.json` and `.vscode/mcp.json`; OTLP over HTTP with AIU cost units, and
@@ -130,7 +128,7 @@ verified again when each epic starts ([E14](backlog/EPIC-E14.md), [E15](backlog/
   profile's policy module, the same for every harness ([policies.md](policies.md#local-evaluation-tempa-123),
   TEMPA-123b). The Copilot CLI
   has no command files but invokes a skill as `/<name>`, so commands are rendered as skills (TEMPA-162).
-- **Antigravity** ([TEMPA-176 spike](spikes/TEMPA-176-antigravity.md)): the `agy` CLI, the App, the IDE and its
+- **Antigravity** (TEMPA-176): the `agy` CLI, the App, the IDE and its
   editor extensions read one `~/.gemini/config/` folder and share one hooks contract. `.agents/rules` with a
   `trigger`, `.agents/skills` (Codex renders the same folder), `.agents/agents` (rendered at session start,
   TEMPA-180); plugins carry no commands, so commands become skills the CLI offers as `/<name>`; PreToolUse `deny`,
@@ -232,8 +230,7 @@ Sources (2026-10-31, Codex 2026-11-02, Gemini 2026-11-04):
   off with `COPILOT_OFFLINE`), `ask_user` is not offered in `-p`, and `powershell` is Windows-only: those three
   stay marked.
 - **Antigravity** (2026-11-05): the [hooks reference](https://antigravity.google/docs/hooks) and the
-  [subagents docs](https://antigravity.google/docs/subagents), in the
-  [TEMPA-176 spike](spikes/TEMPA-176-antigravity.md); checked against `agy -p` 1.5.2 with Gemini 3.8 Flash
+  [subagents docs](https://antigravity.google/docs/subagents) (TEMPA-176); checked against `agy -p` 1.5.2 with Gemini 3.8 Flash
   (TEMPA-185, the fixtures in `client/test/fixtures/antigravity/`). The model did not get the docs' file tools
   (`view_file`, `write_to_file`, `replace_file_content`, which are still in the CLI's own `stream-json` tool list
   and stay mapped for the IDE and other models) but `read_file` (`Path`), `write_file` (`Content`, `Path`) and
@@ -534,7 +531,7 @@ SessionStart, and `tempa sync --harness antigravity` does the same from a termin
 path is the same, a copy Antigravity rendered earlier goes into `RenderPlan.handedOver`, and apply drops it from
 Antigravity's manifest without deleting it. When Codex's `AGENTS.md` or Gemini's `GEMINI.md` (or `AGENTS.md`)
 carries the standards, no rules are written. With both, Antigravity reads the standards twice, which the render
-reports. Where the files come from: the [TEMPA-176 spike](spikes/TEMPA-176-antigravity.md#what-tempa-renders);
+reports. Where the files come from: Antigravity's docs, read 2026-11-05 (TEMPA-176);
 what only a real `agy` can confirm is in TEMPA-185.
 
 ### Shared building blocks
@@ -853,7 +850,7 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
 
 - **One plugin for the CLI, the App and the IDE.** Antigravity installs a plugin folder into
   `~/.gemini/config/plugins/<name>/`, which the `agy` CLI, the App and the standalone IDE all read
-  ([spike](spikes/TEMPA-176-antigravity.md)). There is no marketplace file to read: `agy plugin install
+  (TEMPA-176). There is no marketplace file to read: `agy plugin install
   https://github.com/Devleaps/tempa/tree/plugin-release-antigravity` (a GitHub subpath with the release branch), or
   `agy plugin install <folder>` from a clone. `tempa setup` and `tempa doctor` look for
   `~/.gemini/config/plugins/tempa/plugin.json` (under `GEMINI_HOME` when it is set) and doctor starts the plugin's

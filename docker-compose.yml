@@ -142,7 +142,7 @@ services:
         until [ "$$(ch --query 'EXISTS TABLE otel_logs')" = 1 ] && [ "$$(ch --query 'EXISTS TABLE otel_metrics_sum')" = 1 ] && [ "$$(ch --query 'EXISTS TABLE otel_traces')" = 1 ]; do
           echo "waiting for the collector to create its tables"; sleep 2
         done
-        # The read-only KPI user, which Terraform creates next to the writer in Scaleway; views.sql grants it SELECT.
+        # The read-only KPI user, which a managed setup creates next to the writer; views.sql grants it SELECT.
         ch --query "CREATE USER IF NOT EXISTS tempa_reader IDENTIFIED BY 'tempa'"
         ch --queries-file /sql/views.sql
         echo "views and retention applied"

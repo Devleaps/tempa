@@ -16,6 +16,8 @@ ENTRA_TENANT = "11111111-2222-3333-4444-555555555555"
 AUDIENCE = "api://tempa-test"
 PROD_KEK = "A" * 43 + "="
 """A key-encryption key (32 zero bytes) for Settings on a production host, which needs one (TEMPA-235)."""
+PROD_HOST = "tempa.example.com"
+"""A production host for Settings: it is in `production_hosts` only when a test puts it there (no default)."""
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 

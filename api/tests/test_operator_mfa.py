@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tempa_api.config import Settings
-from tests.auth_helpers import PROD_KEK, auth, entra_token
+from tests.auth_helpers import PROD_HOST, PROD_KEK, auth, entra_token
 from tests.test_lifecycle import (
     OPERATOR,
     OPERATOR_EMAIL,
@@ -39,12 +39,18 @@ def lifecycle(request: pytest.FixtureRequest, settings: Settings) -> dict[str, A
 
 def test_mfa_is_required_on_the_production_hosts_unless_switched_off() -> None:
     assert (
-        Settings(public_url="https://tempa.devleaps.nl", secrets_kek=PROD_KEK).operator_mfa_required() is True
+        Settings(
+            public_url=f"https://{PROD_HOST}", production_hosts=[PROD_HOST], secrets_kek=PROD_KEK
+        ).operator_mfa_required()
+        is True
     )
     assert Settings(public_url="https://tempa.dev.example.com").operator_mfa_required() is False
     assert Settings(public_url="https://tempa.dev.example.com", operator_mfa=True).operator_mfa_required()
     assert not Settings(
-        public_url="https://tempa.devleaps.nl", secrets_kek=PROD_KEK, operator_mfa=False
+        public_url=f"https://{PROD_HOST}",
+        production_hosts=[PROD_HOST],
+        secrets_kek=PROD_KEK,
+        operator_mfa=False,
     ).operator_mfa_required()
 
 

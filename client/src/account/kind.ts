@@ -1,5 +1,5 @@
 // Which kind of Claude account a session uses (TEMPA-132), from documented, non-secret signals only.
-// Pure: the signals come in as arguments. See docs/spikes/claude-account-type.md for each signal's source and
+// Pure: the signals come in as arguments. See docs/accounts.md for each signal's source and
 // confidence. Never reads a credential store, and never the value of a variable that holds a secret.
 
 export const ACCOUNT_KINDS = ["api_key", "cloud", "team_or_enterprise", "personal", "unknown"] as const;

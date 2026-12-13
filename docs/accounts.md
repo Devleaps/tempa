@@ -1,9 +1,8 @@
 # Claude accounts: which one you use matters
 
 Tempa helps a company see and steer which kind of Claude account its developers use in Claude Code
-(TEMPA-132). This page explains why, what Tempa can and cannot see, and how to switch. The research behind it,
-with the source and confidence of every signal, is in
-[spikes/claude-account-type.md](spikes/claude-account-type.md).
+(TEMPA-132). This page explains why, what Tempa can and cannot see, with the source and confidence of every
+signal, and how to switch.
 
 ## Why it matters
 
@@ -41,6 +40,42 @@ address.
 
 So **a claude.ai subscription login is `unknown` unless the company pins its organisation**. Tempa says so
 instead of guessing.
+
+### The signals, their source and their confidence
+
+Claude Code's documented credential precedence ([authentication](https://code.claude.com/docs/en/authentication#authentication-precedence)):
+cloud provider variables, then `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `apiKeyHelper`,
+`CLAUDE_CODE_OAUTH_TOKEN`, Anthropic profiles, and last the subscription OAuth login from `/login` ("the
+default for Claude Pro, Max, Ultra, Team, and Enterprise users"). A signed-in Claude apps gateway outranks all
+of them.
+
+| Signal | What it says | Documented | Secret? | Confidence | Tempa uses it |
+|--------|--------------|------------|---------|------------|---------------|
+| `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_ANTHROPIC_AWS` set to `1`/`true` | the session runs on a cloud provider (commercial terms) | [authentication](https://code.claude.com/docs/en/authentication#authentication-precedence), [data usage](https://code.claude.com/docs/en/data-usage#default-behaviors-by-api-provider) | no | **high**: first in the precedence | value compared with `1`/`true` → `cloud` |
+| `claude auth status` → `authMethod` | one of `none`, `claude.ai`, `oauth_token`, `api_key`, `api_key_helper`, `third_party` | [CLI reference](https://code.claude.com/docs/en/cli-reference#cli-commands) | no (status JSON; Tempa keeps only `authMethod`) | **high** for the credential kind; says nothing about the plan | `api_key`, `api_key_helper` → `api_key`; `third_party` → `cloud`; `claude.ai`, `oauth_token` → a subscription login; `none` → `unknown` |
+| `ANTHROPIC_AUTH_TOKEN` present | a bearer token for an LLM gateway or proxy | [authentication](https://code.claude.com/docs/en/authentication#authentication-precedence) | the value is; Tempa checks presence only | **medium**: a company gateway in front of the API or a cloud provider; the account behind it is not visible | presence → `api_key` (signal `gateway_token`), only when `claude auth status` gave no answer |
+| `ANTHROPIC_API_KEY` present | a Console API key | same | the value is; presence only | **medium**: in an interactive session the developer may have declined the key and use the subscription; `claude auth status` settles it | presence → `api_key`, only when `claude auth status` gave no answer |
+| `CLAUDE_CODE_OAUTH_TOKEN` present | a long-lived token from `claude setup-token`; "requires a Pro, Max, Ultra, Team, or Enterprise plan" | same | the value is; presence only | **high** that it is a subscription; the plan is not visible | presence → subscription login |
+| Managed settings file `forceLoginOrgUUID` (and `forceLoginMethod`) | claude.ai logins must belong to the listed organisations; Claude Code exits at startup otherwise. The organisation ID is shown "in claude.ai admin settings for Claude for Teams or Enterprise organizations" | [authentication](https://code.claude.com/docs/en/authentication#restrict-login-to-your-organization), [managed settings](https://code.claude.com/docs/en/managed-settings) (paths: macOS `/Library/Application Support/ClaudeCode/managed-settings.json`, Linux and WSL `/etc/claude-code/managed-settings.json`, Windows `C:\Program Files\ClaudeCode\managed-settings.json`) | no (policy, not a credential); Tempa keeps only whether an organisation is pinned and the login method | **medium-high**: enforced by Claude Code for `claude.ai` logins; `claude setup-token` tokens are not checked against it, and someone with admin rights on the laptop can write the file | pinned + `claude.ai` login → `team_or_enterprise`; pinned + `forceLoginMethod: "claudeai"` when `claude auth status` gave no answer → `team_or_enterprise` |
+| `/status` in Claude Code (Login method, Organization, Email) | the plan and organisation | [authentication](https://code.claude.com/docs/en/authentication) | contains an e-mail address | n/a | **no**: interactive only, and personal data |
+| OTEL standard attributes `organization.id`, `user.account_uuid`, `user.email` | the Anthropic organisation and account of the login | [monitoring](https://code.claude.com/docs/en/monitoring-usage#standard-attributes) | pseudonymous IDs and an e-mail address | low for the plan: every account, personal too, has an organisation | **no** |
+| Hook input (SessionStart and others) | session, transcript, cwd, permission mode, model | [hooks](https://code.claude.com/docs/en/hooks) | no | no account field at all | no |
+| `~/.claude.json` account fields, Keychain, `.credentials.json` | the login, its organisation and plan | **not documented** (the credential files hold tokens) | yes / personal data | n/a | **never** |
+
+Caveats, all documented:
+
+- **Environment scrubbing.** Hooks inherit Claude Code's environment, except that `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`
+  strips variables and the HIPAA configuration removes Anthropic credentials from the hook's environment
+  ([hooks](https://code.claude.com/docs/en/hooks)). Presence checks can then miss an API key; `claude auth status`,
+  run from the hook, sees the same scrubbed environment.
+- **`claude` on the PATH.** The VS Code extension and the desktop app can run Claude Code without a `claude`
+  command on the PATH. Then `claude auth status` gives no answer and Tempa falls back to the environment and
+  the managed settings file.
+- **MDM and server-managed settings.** Tempa reads only the documented managed settings *file*. A company that
+  pins its organisation through an MDM profile, the Windows registry or server-managed settings from the
+  claude.ai console is not seen; such logins stay `unknown`.
+- **Claude apps gateway.** A gateway sign-in uses the company's cloud provider; `claude auth status` is expected
+  to report it as `third_party` (not verified against a gateway deployment).
 
 **The model-training setting is not visible to Tempa** (it lives in your claude.ai privacy settings). When
 your company requires it, you confirm it yourself with `tempa attest --no-training`: a statement, recorded on

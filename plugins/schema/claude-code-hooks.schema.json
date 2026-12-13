@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Claude Code plugin hooks/hooks.json",
-  "x-source": "https://code.claude.com/docs/en/hooks; exec form (`args`) and `onFailure` were proven in the TEMPA-004 spike (docs/spikes/claude-code-hooks-otel.md), Claude Code 2.1.295 or later.",
+  "x-source": "https://code.claude.com/docs/en/hooks; exec form (`args`) and `onFailure` were proven against a real Claude Code (TEMPA-004), Claude Code 2.1.295 or later.",
   "type": "object",
   "required": ["hooks"],
   "additionalProperties": false,

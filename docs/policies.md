@@ -326,8 +326,7 @@ test panel can be kept in `samples.yaml` with what the draft decided as its expe
 
 ## Local evaluation (TEMPA-123)
 
-The CLI decides shell calls on the laptop from WebAssembly, with `/v1/decide` as the fallback (spike:
-[local-policy-evaluation.md](spikes/local-policy-evaluation.md)). On the server (TEMPA-123a):
+The CLI decides shell calls on the laptop from WebAssembly, with `/v1/decide` as the fallback. On the server (TEMPA-123a):
 
 - **One module per set of policy sources.** When a config version is published, tempa-api compiles all its
   bundles to one `policy.wasm` with `opa build -t wasm` (`tempa_config/wasm.py`), with one entrypoint per

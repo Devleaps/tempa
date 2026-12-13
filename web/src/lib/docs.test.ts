@@ -82,7 +82,7 @@ describe("links in the docs", () => {
 
   it("shows links to internal pages and repository files as text", () => {
     expect(docHref("operations.md#the-github-app-tempa-080")).toBeNull();
-    expect(docHref("spikes/claude-code-hooks-otel.md")).toBeNull();
+    expect(docHref("telemetry.md")).toBeNull();
     expect(docHref("../api/policy/NOTICE.md")).toBeNull();
     expect(docHref("/etc/passwd")).toBeNull();
     expect(docHref(null)).toBeNull();
