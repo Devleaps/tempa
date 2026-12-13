@@ -1,0 +1,7 @@
+# Local Terraform files: never commit state (it holds the generated secrets), plans or your own values.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.plan
+*.tfplan
+terraform.tfvars

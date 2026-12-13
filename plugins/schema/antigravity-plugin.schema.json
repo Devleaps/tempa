@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity plugin.json",
+  "x-source": "https://antigravity.google/schemas/v1/plugin.json and https://antigravity.google/docs/build-plugins/ (read 2026-11-05, TEMPA-176 spike). `additionalProperties: false`: Antigravity ignores an unknown key and `agy plugin validate` reports it; a recognized key with the wrong type stops the plugin loading. `.antigravity-plugin/plugin.json` wins over a root `plugin.json`. The deprecated `source`, `sourcePath` and `source_path` are left out on purpose.",
+  "x-unverified": "That `agy plugin validate --strict` passes on the assembled plugin, and that the `$schema` key is accepted without a warning (TEMPA-185). `suggestedPrompts` holds at most 3 entries (not checked here).",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+    "displayName": { "type": "string" },
+    "display_name": { "type": "string" },
+    "description": { "type": "string" },
+    "version": { "type": "string" },
+    "disabled": { "type": "boolean" },
+    "logo": { "type": "string" },
+    "suggestedPrompts": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "suggested_prompts": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "skills": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+    "author": {
+      "anyOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "email": { "type": "string" },
+            "url": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "homepage": { "type": "string" },
+    "repository": { "type": "string" },
+    "license": { "type": "string" },
+    "keywords": { "type": "array", "items": { "type": "string" } },
+    "extensions": { "type": "object", "additionalProperties": { "type": "object" } }
+  }
+}

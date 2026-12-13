@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tempa.devleaps.nl/schema/pack.json",
+  "title": "Pack",
+  "description": "pack.yaml: the manifest of a Tempa library pack (TEMPA-117), a versioned set of standards, skills, commands, agents, policy bundles and MCP templates. See docs/library.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "changelog"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$",
+      "description": "The pack's slug, unique on the installation, for example python-fastapi"
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 2000, "default": "" },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+      "default": "tempa",
+      "description": "tempa for the installation's own packs, else the publishing tenant's id"
+    },
+    "version": { "$ref": "#/$defs/Semver" },
+    "changelog": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ChangelogEntry" },
+      "description": "Newest first; the first entry is this version"
+    },
+    "requires": { "$ref": "#/$defs/PackRequires" },
+    "contents": { "$ref": "#/$defs/PackContents" },
+    "defaults": {
+      "anyOf": [{ "$ref": "#/$defs/PackDefaults" }, { "type": "null" }]
+    }
+  },
+  "$defs": {
+    "Semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$",
+      "maxLength": 64,
+      "description": "A semantic version without build metadata, for example 1.2.0 or 2.0.0-rc.1"
+    },
+    "ChangelogEntry": {
+      "title": "ChangelogEntry",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "changes"],
+      "properties": {
+        "version": { "$ref": "#/$defs/Semver" },
+        "date": { "type": ["string", "null"], "format": "date" },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      }
+    },
+    "PackRequires": {
+      "title": "PackRequires",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tempa": {
+          "anyOf": [{ "$ref": "#/$defs/Semver" }, { "type": "null" }],
+          "description": "The oldest Tempa version the pack works with"
+        }
+      }
+    },
+    "AssetName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "PackContents": {
+      "title": "PackContents",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The pack's assets by kind; must match its files exactly",
+      "properties": {
+        "standards": { "type": "array", "items": { "$ref": "#/$defs/AssetName" } },
+        "skills": { "type": "array", "items": { "$ref": "#/$defs/AssetName" } },
+        "commands": { "type": "array", "items": { "$ref": "#/$defs/AssetName" } },
+        "agents": { "type": "array", "items": { "$ref": "#/$defs/AssetName" } },
+        "policies": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+          "description": "Policy bundles: Rego packages, so underscores are allowed"
+        },
+        "mcp": { "type": "array", "items": { "$ref": "#/$defs/AssetName" } }
+      }
+    },
+    "PackDefaults": {
+      "title": "PackDefaults",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "settings": {
+          "type": "object",
+          "additionalProperties": { "type": "object" },
+          "description": "Settings with modes, as in a node.yaml, that a subscriber can adopt; they name only the pack's assets"
+        }
+      }
+    }
+  }
+}

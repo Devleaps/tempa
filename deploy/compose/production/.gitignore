@@ -1,0 +1,6 @@
+# install.sh writes the installation's settings and secrets here; never commit them.
+.env
+.env.*
+# This installation's own files: the enterprise licence and the compose override that mounts it (README.md).
+licence/
+compose.override.yaml

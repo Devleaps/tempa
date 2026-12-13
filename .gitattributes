@@ -1,0 +1,6 @@
+# LF everywhere, also in a Windows checkout (TEMPA-115): golden files and the git blob hashes of the plugin files
+# must be byte for byte the same on every platform. The Windows launcher (.cmd without labels, .ps1) runs with LF.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.wasm binary

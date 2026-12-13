@@ -1,0 +1,84 @@
+# Values for one customer installation (deploy/customer-template, TEMPA-345). Every key below is the Tempa chart's
+# (deploy/helm/tempa/values.yaml and README.md explain them); they sit under `tempa:` because Chart.yaml takes the
+# chart as a dependency. Replace every <placeholder>. No secret belongs in this file: the secrets come from the
+# customer's secret store through External Secrets.
+
+tempa:
+  # The customer's public host and organisation id.
+  host: tempa.<customer-domain>
+  tenant:
+    id: <customer-id>
+    mode: single
+
+  api:
+    image:
+      # The edition is the image (docs/releases.md "Images"): ghcr.io/devleaps/tempa-enterprise-api and
+      # tempa-enterprise-web for an Enterprise customer, with the licence (README.md "Editions").
+      repository: ghcr.io/devleaps/tempa-api
+      # Renovate bumps this with the chart and tempa-web, in one pull request. Always the same release as the
+      # chart's version in Chart.yaml (with a `v`).
+      tag: v0.51.1
+    replicas: 2
+    env:
+      TEMPA_CSP_MODE: enforce
+      TEMPA_CONFIG_REPO: ""
+      # The installation's operators (Devleaps under Operate), signed in through the customer's directory.
+      TEMPA_OPERATORS: '["<operator>@devleaps.nl"]'
+      # Opt-in status report to Devleaps (docs/operations.md "Status report"), only under an Operate contract;
+      # the token is a secret (TEMPA_STATUS_REPORT_TOKEN in the api Secret below). Remove both to switch it off.
+      TEMPA_STATUS_REPORT_URL: https://tempa.devleaps.nl/v1/fleet/status-reports
+
+  web:
+    image:
+      repository: ghcr.io/devleaps/tempa-web
+      tag: v0.51.1
+    replicas: 2
+
+  migrate:
+    mode: initContainer
+    appRole: tempa_app
+
+  # The customer's managed Postgres 16 or later; its URLs are in the Secrets.
+  postgresql:
+    bundled:
+      enabled: false
+
+  telemetry:
+    # postgres: no ClickHouse to run. clickhouse for a large installation (docs/telemetry.md).
+    store: postgres
+
+  # The secrets, from the customer's secret store (`tempa-admin init-secrets` makes the values once).
+  externalSecrets:
+    enabled: true
+    secretStoreRef:
+      name: <customer-secret-store>
+      kind: ClusterSecretStore
+    api:
+      # One secret per variable, named as in the store; add the login and mail credentials the customer uses.
+      dataFrom:
+        - extract:
+            key: tempa-api
+    migrate:
+      dataFrom:
+        - extract:
+            key: tempa-migrate
+    web:
+      dataFrom:
+        - extract:
+            key: tempa-web
+
+  ingress:
+    enabled: true
+    className: <ingress-class>
+    annotations:
+      cert-manager.io/cluster-issuer: <issuer>
+    tls:
+      enabled: true
+      secretName: tempa-tls
+
+  networkPolicy:
+    enabled: true
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: <ingress-namespace>

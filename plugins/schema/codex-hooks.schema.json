@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Codex hooks.json",
+  "x-source": "https://learn.chatgpt.com/docs/hooks (read 2026-11-01). Plugin hooks get PLUGIN_ROOT and PLUGIN_DATA (and CLAUDE_PLUGIN_ROOT for compatibility) in their environment, and run only once the developer trusts them by hash (/hooks).",
+  "x-verified": "Codex CLI 0.157.1 (TEMPA-149): `command` runs through a shell, so the quoted \"$PLUGIN_ROOT/...\" form expands; Codex also replaces ${PLUGIN_ROOT} itself. A top-level `description` is accepted.",
+  "type": "object",
+  "required": ["hooks"],
+  "additionalProperties": false,
+  "properties": {
+    "description": { "type": "string" },
+    "hooks": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "SessionStart",
+          "SessionEnd",
+          "PreToolUse",
+          "PermissionRequest",
+          "PostToolUse",
+          "PreCompact",
+          "PostCompact",
+          "UserPromptSubmit",
+          "SubagentStart",
+          "SubagentStop",
+          "Stop",
+          "Interrupt"
+        ]
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["hooks"],
+          "additionalProperties": false,
+          "properties": {
+            "matcher": { "type": "string" },
+            "hooks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/handler" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "handler": {
+      "type": "object",
+      "required": ["type", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "command" },
+        "command": { "type": "string", "minLength": 1 },
+        "commandWindows": { "type": "string" },
+        "timeout": {
+          "description": "Seconds; SessionEnd and Interrupt allow at most 3.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "statusMessage": { "type": "string" },
+        "async": { "type": "boolean" }
+      }
+    }
+  }
+}

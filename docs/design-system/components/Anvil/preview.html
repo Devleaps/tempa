@@ -1,0 +1,20 @@
+<!-- @dsCard group="Patterns" height=460 subtitle="Hero policy console" width=1040 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<div class="tp-root" style="padding: 24px">
+  <div class="tp-anvil">
+    <div class="tp-anvil__head"><span>THE ANVIL · every agent action is checked before it runs</span><span>profile acme / delivery / platform</span></div>
+    <div class="tp-anvil__body">
+      <div class="tp-anvil__list">
+        <button type="button" class="tp-row" aria-pressed="true" style="--row-verdict: var(--verdict-deny)"><span class="tp-row__tool">BASH</span><span class="tp-row__cmd">pip install requests</span></button>
+        <button type="button" class="tp-row" aria-pressed="false"><span class="tp-row__tool">BASH</span><span class="tp-row__cmd">git push --force origin main</span></button>
+        <button type="button" class="tp-row" aria-pressed="false"><span class="tp-row__tool">BASH</span><span class="tp-row__cmd">uv run pytest -q</span></button>
+      </div>
+      <div class="tp-anvil__stage">
+        <span class="tp-meta">$ pip install requests</span>
+        <span class="tp-verdict tp-v-deny">DENIED</span>
+        <p style="margin: 0; font-size: 19px; line-height: 1.45">This team uses uv, so the agent is told to run "uv add requests" instead and simply carries on.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px"><span class="tp-chip">policy python_uv</span><span class="tp-chip">bundle 3f2c1a9</span><span class="tp-chip">written to audit</span></div>
+      </div>
+    </div>
+  </div>
+</div>

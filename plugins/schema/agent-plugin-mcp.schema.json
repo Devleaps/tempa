@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Plugins 1.0 mcp.json (root MCP declaration, read by Codex and GitHub Copilot)",
+  "x-source": "https://agent-plugins.org specification 1.0.0 (read 2026-11-01); Copilot's CLI plugin reference requires its $schema version to match plugin.json's.",
+  "type": "object",
+  "required": ["$schema", "mcpServers"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "const": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json" },
+    "mcpServers": {
+      "type": "object",
+      "additionalProperties": { "anyOf": [{ "$ref": "#/$defs/stdio" }, { "$ref": "#/$defs/http" }] }
+    }
+  },
+  "$defs": {
+    "stdio": {
+      "type": "object",
+      "required": ["type", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "stdio" },
+        "command": {
+          "description": "One executable token: a bare name or a ./ path relative to the plugin root. ${PLUGIN_ROOT} is not expanded here.",
+          "type": "string",
+          "pattern": "^(\\./[^\\s$]+|[^/\\s$]+)$"
+        },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cwd": { "type": "string", "pattern": "^(\\./|\\$\\{PLUGIN_ROOT\\}|\\$\\{PLUGIN_DATA\\})" }
+      }
+    },
+    "http": {
+      "type": "object",
+      "required": ["type", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["streamable-http", "sse"] },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    }
+  }
+}

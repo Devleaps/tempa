@@ -1,0 +1,30 @@
+# Elastic (Elasticsearch or Elastic Cloud; contrib's `elasticsearch` exporter, OTel-native mapping into the
+# logs-*, metrics-* and traces-* data streams). docs/telemetry.md, "Sending telemetry to your own OTEL product".
+#
+# Environment:
+#   ELASTICSEARCH_ENDPOINT   https://<deployment>.es.<region>.cloud.es.io:443 or your cluster's URL
+#   ELASTICSEARCH_API_KEY    an API key that may write those data streams (a secret)
+
+exporters:
+  elasticsearch:
+    endpoint: ${env:ELASTICSEARCH_ENDPOINT}
+    api_key: ${env:ELASTICSEARCH_API_KEY}
+    mapping:
+      mode: otel
+    retry:
+      enabled: true
+
+service:
+  pipelines:
+    logs/elasticsearch:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [elasticsearch]
+    metrics/elasticsearch:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [elasticsearch]
+    traces/elasticsearch:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [elasticsearch]

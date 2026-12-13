@@ -1,0 +1,6 @@
+# Sample events for python_uv (TEMPA-087).
+samples:
+- name: pip is refused
+  command: pip install requests
+  expect: deny
+  reason: uv

@@ -1,0 +1,8 @@
+name: status-page
+description: Incidents and components of the team's status page
+url: "https://{{status_host}}/mcp"
+auth: none
+placeholders:
+  status_host:
+    description: Your status page host
+    example: status.example.com

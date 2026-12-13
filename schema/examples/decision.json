@@ -1,0 +1,7 @@
+{
+  "decision": "deny",
+  "reason": "Force push is not allowed",
+  "guidance": null,
+  "policy_ids": ["universal/git"],
+  "bundle_version": "3f2c1a9"
+}

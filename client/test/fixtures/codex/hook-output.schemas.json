@@ -1,0 +1,101 @@
+{
+  "$comment": "Codex's hook output schemas per event, transcribed from github.com/openai/codex codex-rs/hooks/schema/generated/<event>.command.output.schema.json (read 2026-11-02): `allOf: [{$ref}]` written as `$ref`, `#/definitions` as `#/$defs`, defaults left out, for client/plugins/json-schema.ts. Every object is additionalProperties false: Codex rejects an answer with a key it does not know.",
+  "PreToolUse": {
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "specific": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hookEventName"],
+        "properties": {
+          "hookEventName": { "type": "string", "const": "PreToolUse" },
+          "permissionDecision": { "type": "string", "enum": ["allow", "deny", "ask"] },
+          "permissionDecisionReason": { "type": "string" },
+          "additionalContext": { "type": "string" },
+          "updatedInput": {}
+        }
+      }
+    },
+    "properties": {
+      "continue": { "type": "boolean" },
+      "decision": { "type": "string", "enum": ["approve", "block"] },
+      "hookSpecificOutput": { "$ref": "#/$defs/specific" },
+      "reason": { "type": "string" },
+      "stopReason": { "type": "string" },
+      "suppressOutput": { "type": "boolean" },
+      "systemMessage": { "type": "string" }
+    }
+  },
+  "PostToolUse": {
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "specific": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hookEventName"],
+        "properties": {
+          "hookEventName": { "type": "string", "const": "PostToolUse" },
+          "additionalContext": { "type": "string" },
+          "updatedMCPToolOutput": {}
+        }
+      }
+    },
+    "properties": {
+      "continue": { "type": "boolean" },
+      "decision": { "type": "string", "enum": ["block"] },
+      "hookSpecificOutput": { "$ref": "#/$defs/specific" },
+      "reason": { "type": "string" },
+      "stopReason": { "type": "string" },
+      "suppressOutput": { "type": "boolean" },
+      "systemMessage": { "type": "string" }
+    }
+  },
+  "SessionStart": {
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "specific": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hookEventName"],
+        "properties": {
+          "hookEventName": { "type": "string", "const": "SessionStart" },
+          "additionalContext": { "type": "string" }
+        }
+      }
+    },
+    "properties": {
+      "continue": { "type": "boolean" },
+      "hookSpecificOutput": { "$ref": "#/$defs/specific" },
+      "stopReason": { "type": "string" },
+      "suppressOutput": { "type": "boolean" },
+      "systemMessage": { "type": "string" }
+    }
+  },
+  "UserPromptSubmit": {
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "specific": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hookEventName"],
+        "properties": {
+          "hookEventName": { "type": "string", "const": "UserPromptSubmit" },
+          "additionalContext": { "type": "string" }
+        }
+      }
+    },
+    "properties": {
+      "continue": { "type": "boolean" },
+      "decision": { "type": "string", "enum": ["block"] },
+      "hookSpecificOutput": { "$ref": "#/$defs/specific" },
+      "reason": { "type": "string" },
+      "stopReason": { "type": "string" },
+      "suppressOutput": { "type": "boolean" },
+      "systemMessage": { "type": "string" }
+    }
+  }
+}

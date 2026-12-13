@@ -1,0 +1,25 @@
+id: web-basics
+name: Web basics
+description: A web standard, a UI review skill, a lint command, a reviewer, a guardrail and a status page MCP.
+publisher: tempa
+version: 1.0.0
+changelog:
+  - version: 1.0.0
+    date: 2026-10-20
+    changes:
+      - First release
+requires:
+  tempa: 0.1.0
+contents:
+  standards: [web-style]
+  skills: [ui-review]
+  commands: [lint-web]
+  agents: [web-reviewer]
+  policies: [web_guard]
+  mcp: [status-page]
+defaults:
+  settings:
+    standards: { mode: locked, add: [web-style] }
+    policies: { mode: locked, bundles: [web_guard] }
+    mcp: { mode: open, add: [status-page] }
+    permissions: { mode: extendable, deny: ["Bash(npm publish:*)"] }

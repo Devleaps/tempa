@@ -1,0 +1,21 @@
+id: typescript-nextjs
+name: TypeScript and Next.js
+description: >-
+  Standards for TypeScript front ends and Node services: strict TypeScript with ESLint, Prettier and schema
+  validation at every boundary; Next.js with the App Router, server components and a backend-for-frontend
+  that keeps tokens out of the browser; React components, state and accessibility; and testing with vitest,
+  Testing Library and a real database.
+publisher: tempa
+version: 1.0.0
+changelog:
+  - version: 1.0.0
+    date: 2026-11-01
+    changes:
+      - "First release: TypeScript, Next.js App Router, React and vitest standards"
+requires:
+  tempa: 0.1.0
+contents:
+  standards: [ts-nextjs, ts-react, ts-typescript, ts-vitest]
+defaults:
+  settings:
+    standards: { mode: extendable, add: [ts-nextjs, ts-react, ts-typescript, ts-vitest] }

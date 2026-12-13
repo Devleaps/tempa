@@ -1,0 +1,15 @@
+kind: team
+id: team-platform
+name: Platform
+repos: [github.com/Devleaps/shop, github.com/Devleaps/billing-api]
+groups:
+  - { id: grp-platform, role: developer, default: true }
+  - { id: grp-platform-leads, role: team_lead }
+settings:
+  standards: { mode: extendable, add: [python-fastapi] }
+  skills: { mode: extendable, remove: [tdd-workflow] }
+  policies: { mode: locked, bundles: [python_uv] }
+  commands: { mode: open, add: [review] }
+  agents: { mode: open, add: [reviewer] }
+  permissions: { mode: open, ask: ["Bash(git push:*)"] }
+  sync_interval: { mode: open, value: 15m }

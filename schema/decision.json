@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tempa.devleaps.nl/schema/decision.json",
+  "title": "Decision",
+  "description": "The combined policy decision for one event. Strictest wins: deny > ask > guidance > allow > defer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decision", "policy_ids", "bundle_version"],
+  "properties": {
+    "decision": { "$ref": "#/$defs/DecisionKind" },
+    "reason": { "type": ["string", "null"], "description": "Shown to the developer and the agent" },
+    "guidance": {
+      "type": ["string", "null"],
+      "description": "Correction for the agent; returned as additional context"
+    },
+    "policy_ids": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Ids of the policies that produced this decision, for example universal/git"
+    },
+    "bundle_version": { "type": "string", "description": "Config version of the bundles that were evaluated" }
+  },
+  "$defs": {
+    "DecisionKind": {
+      "type": "string",
+      "description": "defer: no policy has an opinion, the harness's own permission system decides",
+      "enum": ["allow", "deny", "ask", "guidance", "defer"]
+    }
+  }
+}

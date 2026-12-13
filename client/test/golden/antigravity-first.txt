@@ -1,0 +1,128 @@
+=== .agents/agents/tempa-reviewer.md
+---
+name: tempa-reviewer
+subagent: true
+mainAgent: false
+description: "Reviews: code"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:reviewer. tempa sync overwrites changes. -->
+
+Review code.
+
+=== .agents/agents/tempa-test-planner.md
+---
+name: tempa-test-planner
+description: Plans tests
+tools: ["view_file","grep_search","run_command"]
+subagent: true
+mainAgent: false
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:test-planner. tempa sync overwrites changes. -->
+
+Plan the tests.
+
+=== .agents/rules/tempa-python-fastapi.md
+---
+trigger: always_on
+description: "Café & naïve: «quotes» \"double\" \\ back"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:0b1d. tempa sync overwrites changes. -->
+
+# Python and FastAPI
+
+Use uv.
+
+=== .agents/rules/tempa-python.md
+---
+trigger: glob
+description: "Python: uv, ruff"
+globs: "**/*.py,pyproject.toml"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:python. tempa sync overwrites changes. -->
+
+# Python
+
+Use uv.
+
+=== .agents/rules/tempa-security.md
+---
+trigger: always_on
+description: Security basics
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:security. tempa sync overwrites changes. -->
+
+# Security
+
+No secrets.
+
+=== .agents/skills/tempa-release/SKILL.md
+---
+name: tempa-release
+description: "Cut a release: tag, notes"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:release. tempa sync overwrites changes. -->
+
+Release steps.
+
+=== .agents/skills/tempa-release/scripts/release.sh
+#!/bin/sh
+echo release
+
+=== .agents/skills/tempa-review/SKILL.md
+---
+name: tempa-review
+description: Review. Use when the developer asks for the review command.
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:review. tempa sync overwrites changes. -->
+
+Arguments: <branch>. `$ARGUMENTS` below stands for what the developer wrote after the command name; `$1`, `$2` for its first, second word.
+
+Review the diff for $ARGUMENTS.
+
+=== .agents/skills/tempa-tdd-workflow/SKILL.md
+---
+name: tempa-tdd-workflow
+description: Test first
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+
+Write the test first.
+
+=== .agents/skills/tempa-tdd-workflow/checklist.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+- red
+- green
+- refactor
+
+=== .git/info/exclude
+*.swp
+
+# >>> tempa (managed by tempa sync; do not edit this block)
+/.claude/agents/tempa-reviewer.md
+/.claude/agents/tempa-test-planner.md
+/.claude/commands/tempa-release.md
+/.claude/commands/tempa-review.md
+/.claude/rules/tempa-python-fastapi.md
+/.claude/rules/tempa-python.md
+/.claude/rules/tempa-security.md
+/.claude/skills/tempa-release/SKILL.md
+/.claude/skills/tempa-release/scripts/release.sh
+/.claude/skills/tempa-tdd-workflow/SKILL.md
+/.claude/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa
+
+# >>> tempa:antigravity (managed by tempa sync; do not edit this block)
+/.agents/agents/tempa-reviewer.md
+/.agents/agents/tempa-test-planner.md
+/.agents/rules/tempa-python-fastapi.md
+/.agents/rules/tempa-python.md
+/.agents/rules/tempa-security.md
+/.agents/skills/tempa-release/SKILL.md
+/.agents/skills/tempa-release/scripts/release.sh
+/.agents/skills/tempa-review/SKILL.md
+/.agents/skills/tempa-tdd-workflow/SKILL.md
+/.agents/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa:antigravity
+

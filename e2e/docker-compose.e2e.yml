@@ -1,0 +1,30 @@
+# End-to-end overrides on top of ../docker-compose.yml (TEMPA-029). Test-only values: the well-known TEST
+# signing key from schema/examples/signing-test-key.json and throwaway token secrets.
+#   docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml ...
+# The database URLs come from ../docker-compose.yml: `migrate` runs as the owner and grants the app role, `api`
+# connects as the app role (TEMPA-172).
+x-e2e-env: &e2e-env
+  TEMPA_DEVTOOLS: "1"
+  TEMPA_PUBLIC_URL: http://localhost:8000
+  TEMPA_OTEL_ENDPOINT: http://localhost:8000/v1/otlp
+  TEMPA_TOKEN_SECRET: e2e-device-token-secret-0123456789abcdef
+  TEMPA_SIGNING_KEY_ID: test-key
+  TEMPA_SIGNING_PRIVATE_KEY: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 # gitleaks:allow (throwaway e2e key: bytes 0 to 31)
+  TEMPA_CLICKHOUSE_URL: http://clickhouse:8123
+  TEMPA_CLICKHOUSE_USER: tempa
+  TEMPA_CLICKHOUSE_PASSWORD: tempa
+  TEMPA_OTEL_COLLECTOR_URL: http://otel-collector:4318
+  TEMPA_OTEL_COLLECTOR_TOKEN: dev-collector-token
+  TEMPA_TELEMETRY_TOKEN_SECRET: dev-telemetry-token-secret-change-me-000000
+  TEMPA_TELEMETRY_PSEUDONYM_SECRET: dev-pseudonym-secret-change-me-000000
+
+services:
+  migrate:
+    environment: *e2e-env
+    volumes:
+      - ./e2e/.work/config:/e2e/config:ro
+
+  api:
+    environment: *e2e-env
+    volumes:
+      - ./e2e/.work/config:/e2e/config:ro

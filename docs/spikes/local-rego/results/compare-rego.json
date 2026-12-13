@@ -1,0 +1,21 @@
+{
+ "summary": {
+  "node": "v20.20.2",
+  "wasm_bytes": 460818,
+  "load_ms": 12.2,
+  "queries": 2158,
+  "identical": 2158,
+  "mismatches": 0,
+  "per_query_ms": {
+   "p50": "0.012",
+   "p95": "0.043",
+   "p99": "0.345",
+   "max": "3.493"
+  },
+  "builtins_needed_from_host": [
+   "regex.find_n",
+   "sprintf"
+  ]
+ },
+ "mismatches": []
+}

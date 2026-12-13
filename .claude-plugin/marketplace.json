@@ -1,0 +1,21 @@
+{
+  "name": "devleaps",
+  "owner": {
+    "name": "Devleaps"
+  },
+  "metadata": {
+    "description": "Tempa for Claude Code, from Devleaps (built from source; the public release is Devleaps/tempa-claude-code)"
+  },
+  "plugins": [
+    {
+      "name": "tempa",
+      "source": {
+        "source": "github",
+        "repo": "Devleaps/tempa-claude-code",
+        "ref": "main"
+      },
+      "description": "Devleaps Tempa: standards, skills, guardrails and shared context from the Tempa control plane",
+      "category": "productivity"
+    }
+  ]
+}

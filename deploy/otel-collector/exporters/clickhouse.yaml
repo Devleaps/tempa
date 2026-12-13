@@ -1,0 +1,39 @@
+# Tempa's own ClickHouse store (TEMPA_TELEMETRY_STORE=clickhouse): forward.yaml plus this file is config.yaml.
+#
+# Environment:
+#   CLICKHOUSE_ENDPOINT     tcp://clickhouse:9000 in dev, the Scaleway Data Warehouse endpoint in prod
+#   CLICKHOUSE_DATABASE     default tempa
+#   CLICKHOUSE_USERNAME, CLICKHOUSE_PASSWORD
+
+exporters:
+  clickhouse:
+    endpoint: ${env:CLICKHOUSE_ENDPOINT}
+    database: ${env:CLICKHOUSE_DATABASE:-tempa}
+    username: ${env:CLICKHOUSE_USERNAME}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    # The exporter owns the otel_* tables; deploy/clickhouse/views.sql adds retention and the Tempa views.
+    create_schema: true
+    async_insert: true
+    timeout: 10s
+    sending_queue:
+      batch:
+        flush_timeout: 5s
+        min_size: 5000
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [clickhouse]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [clickhouse]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [clickhouse]

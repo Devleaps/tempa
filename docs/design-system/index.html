@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="orange">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempa Design System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components/bundle.css">
+<style>
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body)}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 16px 96px;display:flex;flex-direction:column;gap:40px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px}
+.sc{border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.sc-h{margin:0;padding:14px 24px;border-bottom:1px solid var(--line);font:500 11px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-subtle)}
+</style>
+</head>
+<body class="tp-root">
+<div class="wrap">
+<div class="top"><h1 class="tp-headline" style="font-size:48px">Tempa Design System</h1>
+<div class="tp-seg" role="group" aria-label="Theme" id="themes">
+<button type="button" data-t="orange" aria-pressed="true">Forge orange</button>
+<button type="button" data-t="temper" aria-pressed="false">Temper blue</button>
+<button type="button" data-t="red" aria-pressed="false">Devleaps red</button>
+</div></div>
+<section class="sc"><h2 class="sc-h">NavBar</h2><div class="tp-root" style="padding: 24px 16px">
+  <div class="tp-nav">
+    <a class="tp-nav__brand" href="#">
+      <svg viewBox="0 0 100 70" width="30" height="21" aria-hidden="true"><g class="tp-mark"><rect x="0" y="0" width="100" height="10"/><rect x="30" y="15" width="70" height="10"/><rect x="55" y="30" width="20" height="10"/><rect x="45" y="45" width="40" height="10"/><rect x="30" y="60" width="70" height="10"/></g></svg>
+      TEMPA
+    </a>
+    <nav class="tp-nav__links" aria-label="Main">
+      <a href="#">Federation</a><a href="#">Profiles</a><a href="#">Guardrails</a><a href="#">Insight</a>
+      <a class="tp-btn tp-btn--primary tp-btn--sm" href="#" style="margin-left: 8px">Join the pilot</a>
+    </nav>
+  </div>
+</div>
+</section><section class="sc"><h2 class="sc-h">Button</h2><div class="tp-root" style="padding: 28px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+  <button type="button" class="tp-btn tp-btn--primary">Join the pilot</button>
+  <button type="button" class="tp-btn tp-btn--ghost">See how it works</button>
+  <button type="button" class="tp-btn tp-btn--primary tp-btn--sm">Request a pilot seat</button>
+  <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm">Open the control plane</button>
+  <button type="button" class="tp-btn tp-btn--ghost tp-btn--sm" disabled>Disabled</button>
+</div>
+</section><section class="sc"><h2 class="sc-h">Segmented</h2><div class="tp-root" style="padding: 28px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center">
+  <div class="tp-seg" role="group" aria-label="Compare">
+    <button type="button" aria-pressed="false">Without Tempa</button>
+    <button type="button" aria-pressed="true">With Tempa</button>
+  </div>
+  <div class="tp-seg tp-seg--mono" role="group" aria-label="Period">
+    <button type="button" aria-pressed="false">7d</button>
+    <button type="button" aria-pressed="true">28d</button>
+    <button type="button" aria-pressed="false">90d</button>
+  </div>
+</div>
+</section><section class="sc"><h2 class="sc-h">Chip</h2><div class="tp-root" style="padding: 28px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+  <span class="tp-chip">policy python_uv</span>
+  <span class="tp-chip">bundle 3f2c1a9</span>
+  <span class="tp-chip tp-chip--live">Tempa is Indonesian for forge</span>
+  <span class="tp-chip tp-chip--solid">available</span>
+</div>
+</section><section class="sc"><h2 class="sc-h">Verdict</h2><div class="tp-root" style="padding: 28px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline">
+    <span class="tp-verdict tp-v-deny" style="font-size: 56px">DENIED</span>
+    <span class="tp-verdict tp-v-ask" style="font-size: 56px">ASK FIRST</span>
+    <span class="tp-verdict tp-v-guidance" style="font-size: 56px">GUIDED</span>
+    <span class="tp-verdict tp-v-allow" style="font-size: 56px">ALLOWED</span>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 18px">
+    <span class="tp-verdict-tag tp-v-deny">DENY</span>
+    <span class="tp-verdict-tag tp-v-ask">ASK</span>
+    <span class="tp-verdict-tag tp-v-guidance">GUIDANCE</span>
+    <span class="tp-verdict-tag tp-v-allow">ALLOW</span>
+    <span class="tp-verdict-tag tp-v-defer">DEFER</span>
+  </div>
+</div>
+</section><section class="sc"><h2 class="sc-h">Card</h2><div class="tp-root" style="padding: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+  <div class="tp-card tp-card--interactive">
+    <span class="tp-eyebrow">Shared context</span>
+    <h3 class="tp-title" style="font-size: 24px">Your second brain, in every session.</h3>
+    <p>One MCP endpoint, configured once and pushed to every harness.</p>
+  </div>
+  <div class="tp-card tp-card--hot">
+    <span class="tp-eyebrow">Federated</span>
+    <h3 class="tp-title" style="font-size: 24px">Tempa, the federated factory</h3>
+    <p>Developers keep their speed; the company keeps one way of working.</p>
+  </div>
+</div>
+</section><section class="sc"><h2 class="sc-h">Field</h2><div class="tp-root" style="padding: 28px">
+  <form style="max-width: 420px; background: var(--plate-surface); border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 16px" onsubmit="return false">
+    <div class="tp-field">
+      <label class="tp-label" for="pv-name">Your name</label>
+      <input class="tp-input" id="pv-name" type="text" autocomplete="name">
+    </div>
+    <div class="tp-field">
+      <label class="tp-label" for="pv-email">Work email</label>
+      <input class="tp-input" id="pv-email" type="email" placeholder="you@company.com" aria-invalid="true" aria-describedby="pv-email-help">
+      <p class="tp-help" id="pv-email-help">Use your work address so we can match your company.</p>
+    </div>
+  </form>
+</div>
+</section><section class="sc"><h2 class="sc-h">Anvil</h2><div class="tp-root" style="padding: 24px">
+  <div class="tp-anvil">
+    <div class="tp-anvil__head"><span>THE ANVIL · every agent action is checked before it runs</span><span>profile acme / delivery / platform</span></div>
+    <div class="tp-anvil__body">
+      <div class="tp-anvil__list">
+        <button type="button" class="tp-row" aria-pressed="true" style="--row-verdict: var(--verdict-deny)"><span class="tp-row__tool">BASH</span><span class="tp-row__cmd">pip install requests</span></button>
+        <button type="button" class="tp-row" aria-pressed="false"><span class="tp-row__tool">BASH</span><span class="tp-row__cmd">git push --force origin main</span></button>
+        <button type="button" class="tp-row" aria-pressed="false"><span class="tp-row__tool">BASH</span><span class="tp-row__cmd">uv run pytest -q</span></button>
+      </div>
+      <div class="tp-anvil__stage">
+        <span class="tp-meta">$ pip install requests</span>
+        <span class="tp-verdict tp-v-deny">DENIED</span>
+        <p style="margin: 0; font-size: 19px; line-height: 1.45">This team uses uv, so the agent is told to run "uv add requests" instead and simply carries on.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px"><span class="tp-chip">policy python_uv</span><span class="tp-chip">bundle 3f2c1a9</span><span class="tp-chip">written to audit</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</section><section class="sc"><h2 class="sc-h">HeatScale</h2><div class="tp-root" style="padding: 24px">
+  <div class="tp-heat" style="max-width: 560px">
+    <div class="tp-heat__bar" aria-hidden="true"></div>
+    <div class="tp-heat__list">
+      <div class="tp-heat__item"><span class="tp-title tp-v-deny" style="font-stretch: 125%">DENY</span><p>Blocked, and the agent is told why and what to do instead.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-ask" style="font-stretch: 125%">ASK</span><p>A human confirms first.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-guidance" style="font-stretch: 125%">GUIDANCE</span><p>Allowed, with your standard as context.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-allow" style="font-stretch: 125%">ALLOW</span><p>Known safe work goes ahead.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-defer" style="font-stretch: 125%">DEFER</span><p>The harness's own permissions decide.</p></div>
+    </div>
+  </div>
+</div>
+</section>
+</div>
+<script>
+document.getElementById('themes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;document.documentElement.setAttribute('data-theme',b.dataset.t);this.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')})});
+</script>
+</body>
+</html>

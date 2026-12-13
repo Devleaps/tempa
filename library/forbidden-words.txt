@@ -1,0 +1,10 @@
+devleaps
+bridge
+atlas
+scaleway
+kapsule
+odoo
+orq
+dl-agents
+recruitee
+amsterdam

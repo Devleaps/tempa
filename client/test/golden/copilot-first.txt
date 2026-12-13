@@ -1,0 +1,144 @@
+=== .github/agents/tempa-planner.agent.md
+---
+name: tempa-planner
+description: Plans work
+tools: Read, Grep
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:planner. tempa sync overwrites changes. -->
+
+Plan.
+
+=== .github/agents/tempa-reviewer.agent.md
+---
+name: tempa-reviewer
+description: "Reviews: code"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:reviewer. tempa sync overwrites changes. -->
+
+Review code.
+
+=== .github/instructions/tempa-python-fastapi.instructions.md
+---
+applyTo: "**"
+description: "Café & naïve: «quotes» \"double\" \\ back\nslash\ttab"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:0b1d. tempa sync overwrites changes. -->
+
+# Python and FastAPI
+
+Use uv.
+
+=== .github/instructions/tempa-python.instructions.md
+---
+applyTo: "**/*.py,api/**"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:python. tempa sync overwrites changes. -->
+
+# Python
+
+=== .github/instructions/tempa-security.instructions.md
+---
+applyTo: "src/**"
+description: Security basics
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:security. tempa sync overwrites changes. -->
+
+# Security
+
+No secrets.
+
+=== .github/instructions/tempa-web.instructions.md
+---
+applyTo: 'web/**'
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:web. tempa sync overwrites changes. -->
+
+# Web
+
+=== .github/instructions/tempa-windows.instructions.md
+---
+applyTo: "**"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:windows. tempa sync overwrites changes. -->
+
+Line one
+Line two
+
+=== .github/skills/tempa-release/SKILL.md
+---
+name: tempa-release
+description: "Cut a release: tag, notes"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:release. tempa sync overwrites changes. -->
+
+Release steps.
+
+=== .github/skills/tempa-release/scripts/release.sh
+#!/bin/sh
+echo release
+
+=== .github/skills/tempa-review/SKILL.md
+---
+name: tempa-review
+description: Review. Use when the developer asks for the review command.
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:review. tempa sync overwrites changes. -->
+
+`$ARGUMENTS` below stands for what the developer wrote after the command name; `$1`, `$2` for its first, second word.
+
+Review the diff for $ARGUMENTS.
+
+=== .github/skills/tempa-tdd-workflow/SKILL.md
+---
+name: tempa-tdd-workflow
+description: Test first
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+
+Write the test first.
+
+=== .github/skills/tempa-tdd-workflow/checklist.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+- red
+- green
+- refactor
+
+=== .github/workflows/ci.yml
+on: push
+
+=== .git/info/exclude
+*.swp
+
+# >>> tempa (managed by tempa sync; do not edit this block)
+/.claude/agents/tempa-planner.md
+/.claude/agents/tempa-reviewer.md
+/.claude/commands/tempa-release.md
+/.claude/commands/tempa-review.md
+/.claude/rules/tempa-python-fastapi.md
+/.claude/rules/tempa-python.md
+/.claude/rules/tempa-security.md
+/.claude/rules/tempa-web.md
+/.claude/rules/tempa-windows.md
+/.claude/skills/tempa-release/SKILL.md
+/.claude/skills/tempa-release/scripts/release.sh
+/.claude/skills/tempa-tdd-workflow/SKILL.md
+/.claude/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa
+
+# >>> tempa:copilot (managed by tempa sync; do not edit this block)
+/.github/agents/tempa-planner.agent.md
+/.github/agents/tempa-reviewer.agent.md
+/.github/instructions/tempa-python-fastapi.instructions.md
+/.github/instructions/tempa-python.instructions.md
+/.github/instructions/tempa-security.instructions.md
+/.github/instructions/tempa-web.instructions.md
+/.github/instructions/tempa-windows.instructions.md
+/.github/skills/tempa-release/SKILL.md
+/.github/skills/tempa-release/scripts/release.sh
+/.github/skills/tempa-review/SKILL.md
+/.github/skills/tempa-tdd-workflow/SKILL.md
+/.github/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa:copilot
+

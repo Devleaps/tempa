@@ -1,0 +1,6 @@
+steps:
+  - id: develop
+    sub_steps: [build, test]
+  - id: review
+rules:
+  - { step: develop.lint, tool: Bash, command: "ruff" }

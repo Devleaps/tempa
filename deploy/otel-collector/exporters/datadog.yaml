@@ -1,0 +1,32 @@
+# Datadog (contrib's `datadog` exporter: logs, metrics and traces, straight to Datadog's intake).
+# docs/telemetry.md, "Sending telemetry to your own OTEL product".
+#
+# Environment:
+#   DD_API_KEY   a Datadog API key (a secret)
+#   DD_SITE      your Datadog site, default datadoghq.com (datadoghq.eu, us3.datadoghq.com, ...)
+
+exporters:
+  datadog:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE:-datadoghq.com}
+    sending_queue:
+      enabled: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
+
+service:
+  pipelines:
+    logs/datadog:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [datadog]
+    metrics/datadog:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [datadog]
+    traces/datadog:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [datadog]

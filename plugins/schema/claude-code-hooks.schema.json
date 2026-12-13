@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude Code plugin hooks/hooks.json",
+  "x-source": "https://code.claude.com/docs/en/hooks; exec form (`args`) and `onFailure` were proven in the TEMPA-004 spike (docs/spikes/claude-code-hooks-otel.md), Claude Code 2.1.295 or later.",
+  "type": "object",
+  "required": ["hooks"],
+  "additionalProperties": false,
+  "properties": {
+    "description": { "type": "string" },
+    "hooks": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "SessionStart",
+          "SessionEnd",
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PostToolUse",
+          "PermissionRequest",
+          "Notification",
+          "Stop",
+          "SubagentStart",
+          "SubagentStop",
+          "PreCompact"
+        ]
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["hooks"],
+          "additionalProperties": false,
+          "properties": {
+            "matcher": { "type": "string" },
+            "hooks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/handler" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "handler": {
+      "type": "object",
+      "required": ["type", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "command" },
+        "command": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "timeout": { "description": "Seconds.", "type": "integer", "minimum": 1 },
+        "onFailure": { "enum": ["block"] }
+      }
+    }
+  }
+}

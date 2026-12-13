@@ -1,0 +1,47 @@
+# Copyright and licence of every file, for the REUSE specification (https://reuse.software/spec-3.3/).
+# `uvx reuse lint` checks it in CI.
+#
+# One annotation for the whole tree instead of a header in every file. A file's own SPDX header wins over the
+# first annotation (precedence "closest"); later annotations override it for files with another licence.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "Devleaps B.V."
+SPDX-License-Identifier = "EUPL-1.2"
+
+# Self-hosted web fonts (web/src/app/fonts.ts), each with its licence file next to it.
+[[annotations]]
+path = ["web/src/fonts/Archivo-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["web/src/fonts/HankenGrotesk-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["web/src/fonts/MartianMono-*"]
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)"
+SPDX-License-Identifier = "OFL-1.1"
+
+# The Contributor Covenant 2.1, with our contact filled in (TEMPA-316).
+[[annotations]]
+path = ["CODE_OF_CONDUCT.md"]
+precedence = "override"
+SPDX-FileCopyrightText = "Contributor Covenant contributors (https://www.contributor-covenant.org)"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# The closed modules (Tempa Enterprise and Tempa Cloud, docs/modules.md) are proprietary, not EUPL: all rights
+# reserved. Neither they nor this licence text are in the public snapshot (scripts/public-exclude.txt).
+[[annotations]]
+path = ["modules/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Devleaps B.V."
+SPDX-License-Identifier = "LicenseRef-Devleaps-Proprietary"
+

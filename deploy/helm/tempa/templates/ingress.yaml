@@ -1,0 +1,134 @@
+{{- if .Values.ingress.enabled }}
+{{- $host := include "tempa.host" . -}}
+{{- $api := include "tempa.name" (dict "root" . "component" "api") -}}
+{{- $web := include "tempa.name" (dict "root" . "component" "web") -}}
+{{- $i := .Values.ingress -}}
+{{- /* tempa-api owns the machine paths (the CLI, OTLP ingest, discovery, the device page, MCP, health); tempa-web
+everything else, its own /api/ routes and /.well-known/security.txt included. Exact for the bare paths and Prefix
+only with a trailing slash, so /device never catches a page such as /devices. Three Ingresses, so a controller
+that ranks routers by priority (Traefik) can be given one per Ingress. */}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $api }}
+  labels:
+    {{- include "tempa.componentLabels" (dict "root" . "component" "api") | nindent 4 }}
+  {{- with merge (deepCopy $i.apiAnnotations) $i.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $i.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          {{- range $p := list (list "/v1/" "Prefix") (list "/.well-known/" "Prefix") (list "/device" "Exact") (list "/device/" "Prefix") (list "/mcp" "Exact") (list "/mcp/" "Prefix") (list "/healthz" "Exact") (list "/readyz" "Exact") }}
+          - path: {{ index $p 0 }}
+            pathType: {{ index $p 1 }}
+            backend:
+              service: { name: {{ $api }}, port: { name: http } }
+          {{- end }}
+  {{- include "tempa.ingressTls" . | nindent 2 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $web }}
+  labels:
+    {{- include "tempa.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
+  {{- with merge (deepCopy $i.webAnnotations) $i.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $i.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: {{ $web }}, port: { name: http } }
+  {{- include "tempa.ingressTls" . | nindent 2 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $web }}-security-txt
+  labels:
+    {{- include "tempa.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
+  {{- with merge (deepCopy $i.securityTxtAnnotations) $i.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $i.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /.well-known/security.txt
+            pathType: Exact
+            backend:
+              service: { name: {{ $web }}, port: { name: http } }
+  {{- include "tempa.ingressTls" . | nindent 2 }}
+{{- end }}
+{{- if .Values.traefikIngressRoute.enabled }}
+{{- $host := include "tempa.host" . -}}
+{{- $api := include "tempa.name" (dict "root" . "component" "api") -}}
+{{- $web := include "tempa.name" (dict "root" . "component" "web") -}}
+{{- $r := .Values.traefikIngressRoute }}
+---
+# Traefik orders routers by priority only (rule length is just the default): tempa-api's paths at 1000 beat the
+# web catch-all, security.txt at 1100 beats tempa-api's /.well-known/.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "tempa.fullname" . }}
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml $r.entryPoints | nindent 4 }}
+  routes:
+    - kind: Rule
+      match: Host(`{{ $host }}`) && Path(`/.well-known/security.txt`)
+      priority: 1100
+      services:
+        - { name: {{ $web }}, port: http }
+      {{- with $r.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    - kind: Rule
+      match: Host(`{{ $host }}`) && (PathPrefix(`/v1/`) || PathPrefix(`/.well-known/`) || Path(`/device`) || PathPrefix(`/device/`) || Path(`/mcp`) || PathPrefix(`/mcp/`) || Path(`/healthz`) || Path(`/readyz`))
+      priority: 1000
+      services:
+        - { name: {{ $api }}, port: http }
+      {{- with $r.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    - kind: Rule
+      match: Host(`{{ $host }}`)
+      services:
+        - { name: {{ $web }}, port: http }
+      {{- with $r.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  tls:
+    {{- if $r.tls.certResolver }}
+    certResolver: {{ $r.tls.certResolver }}
+    {{- else }}
+    secretName: {{ $r.tls.secretName }}
+    {{- end }}
+{{- end }}

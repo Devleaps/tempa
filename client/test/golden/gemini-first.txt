@@ -1,0 +1,115 @@
+=== GEMINI.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:425c32963191. tempa sync overwrites changes. -->
+
+# Company standards (Tempa)
+
+Your company's standards for this repository, from Tempa. Follow them in everything you do here.
+
+## security (locked)
+
+# Security
+
+No secrets.
+
+## python-fastapi
+
+# Python and FastAPI
+
+Use uv.
+
+=== .gemini/agents/tempa-reviewer.md
+---
+name: tempa-reviewer
+description: "Reviews: code"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:reviewer. tempa sync overwrites changes. -->
+
+Review code.
+
+=== .gemini/agents/tempa-test-planner.md
+---
+name: tempa-test-planner
+description: Plans tests
+tools: ["read_file","grep_search"]
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:test-planner. tempa sync overwrites changes. -->
+
+Plan the tests.
+
+=== .gemini/commands/tempa-compare.toml
+# tempa: managed by Tempa, profile golden-1, content sha256:compare. tempa sync overwrites changes.
+description = 'compare'
+prompt = '''
+`$1`, `$2` below stand for the first, second word the developer wrote after the command. The developer wrote: {{args}}
+
+Compare $1 with $2.
+'''
+
+=== .gemini/commands/tempa-review.toml
+# tempa: managed by Tempa, profile golden-1, content sha256:review. tempa sync overwrites changes.
+description = 'Review'
+prompt = '''
+Arguments: <branch>.
+
+Review the diff for {{args}}.
+'''
+
+=== .gemini/skills/tempa-release/SKILL.md
+---
+name: tempa-release
+description: "Cut a release: tag, notes"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:release. tempa sync overwrites changes. -->
+
+Release steps.
+
+=== .gemini/skills/tempa-release/scripts/release.sh
+#!/bin/sh
+echo release
+
+=== .gemini/skills/tempa-tdd-workflow/SKILL.md
+---
+name: tempa-tdd-workflow
+description: Test first
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+
+Write the test first.
+
+=== .gemini/skills/tempa-tdd-workflow/checklist.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+- red
+- green
+- refactor
+
+=== .git/info/exclude
+*.swp
+
+# >>> tempa (managed by tempa sync; do not edit this block)
+/.claude/agents/tempa-reviewer.md
+/.claude/agents/tempa-test-planner.md
+/.claude/commands/tempa-compare.md
+/.claude/commands/tempa-release.md
+/.claude/commands/tempa-review.md
+/.claude/rules/tempa-python-fastapi.md
+/.claude/rules/tempa-security.md
+/.claude/skills/tempa-release/SKILL.md
+/.claude/skills/tempa-release/scripts/release.sh
+/.claude/skills/tempa-tdd-workflow/SKILL.md
+/.claude/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa
+
+# >>> tempa:gemini-cli (managed by tempa sync; do not edit this block)
+/.gemini/agents/tempa-reviewer.md
+/.gemini/agents/tempa-test-planner.md
+/.gemini/commands/tempa-compare.toml
+/.gemini/commands/tempa-review.toml
+/.gemini/skills/tempa-release/SKILL.md
+/.gemini/skills/tempa-release/scripts/release.sh
+/.gemini/skills/tempa-tdd-workflow/SKILL.md
+/.gemini/skills/tempa-tdd-workflow/checklist.md
+/GEMINI.md
+# <<< tempa:gemini-cli
+

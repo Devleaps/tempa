@@ -1,0 +1,61 @@
+# Copy to terraform.tfvars and fill in. Every value here is an example; no secret belongs in this file: pass
+# secrets as TF_VAR_* environment variables from your pipeline's secret store.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "westeurope"
+name            = "tempaprd"
+# resource_group_name = "rg-tempa-prd"   # an existing resource group; empty: the module creates <name>-rg
+
+tempa_version = "v0.47.0"
+# Images mirrored into your Azure Container Registry, pulled with the apps' managed identity (README):
+# image_registry     = "myacr.azurecr.io/devleaps"
+# container_registry = { login_server = "myacr.azurecr.io", id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared/providers/Microsoft.ContainerRegistry/registries/myacr" }
+host          = "tempa.example.com"
+tenant_id     = "acme"
+
+vnet_address_space = "10.40.0.0/16"
+subnets = {
+  container_apps    = "10.40.0.0/23"
+  private_endpoints = "10.40.2.0/24"
+  app_gateway       = "10.40.3.0/24"
+}
+
+# front_door (Front Door Premium, managed certificate) or application_gateway (WAF_v2, your certificate).
+ingress  = "front_door"
+waf_mode = "Prevention"
+# app_gateway_certificate_secret_id = "https://<vault>.vault.azure.net/secrets/tempa-tls"
+
+# The module registers the Entra app; or bring your own: { create = false, client_id = "..." } and
+# TF_VAR_entra_client_secret.
+entra = { create = true }
+
+# Your own OIDC provider instead of, or next to, Entra (secret: TF_VAR_oidc_client_secret).
+# oidc = { issuer = "https://sso.example.com/realms/acme", client_id = "tempa" }
+
+# Mail for invites and sign-in links (secret: TF_VAR_smtp_password).
+smtp = {
+  host     = "smtp.example.com"
+  port     = 587
+  security = "starttls"
+  username = "tempa@example.com"
+  from     = "Tempa <tempa@example.com>"
+}
+
+postgres = {
+  sku_name              = "GP_Standard_D2ds_v5"
+  storage_mb            = 65536
+  backup_retention_days = 14
+  high_availability     = false
+}
+
+telemetry_store = "postgres"
+azure_monitor   = true
+
+# The enterprise licence for enterprise modules, never in this file: TF_VAR_licence="$(cat example.licence)".
+
+# Where Terraform runs (it writes the secrets into Key Vault).
+key_vault_allowed_ips = ["203.0.113.10/32"]
+
+tags = {
+  environment = "production"
+}

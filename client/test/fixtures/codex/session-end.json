@@ -1,0 +1,7 @@
+{
+  "session_id": "019a3c1e-7b2d-7c40-9f1e-000000000003",
+  "transcript_path": "/Users/example/.codex/sessions/2026/11/05/rollout-2026-11-05T08-43-32-019a3c1e-7b2d-7c40-9f1e-000000000003.jsonl",
+  "cwd": "/Users/example/code/project",
+  "hook_event_name": "SessionEnd",
+  "reason": "other"
+}

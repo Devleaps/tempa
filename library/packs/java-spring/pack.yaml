@@ -1,0 +1,21 @@
+id: java-spring
+name: Java and Spring Boot
+description: >-
+  Standards for Java 21 and Spring Boot 3 services: records, sealed types and null-safe APIs; thin
+  controllers, problem details, migrations and Spring Security; JUnit 5 with Testcontainers instead of
+  embedded stand-ins; and Maven and Gradle hygiene with wrappers, pinned versions and builds CI can
+  reproduce.
+publisher: tempa
+version: 1.0.0
+changelog:
+  - version: 1.0.0
+    date: 2026-11-01
+    changes:
+      - "First release: Java 21, Spring Boot 3, testing and build standards"
+requires:
+  tempa: 0.1.0
+contents:
+  standards: [java-21, java-build, java-spring-boot, java-testing]
+defaults:
+  settings:
+    standards: { mode: extendable, add: [java-21, java-build, java-spring-boot, java-testing] }

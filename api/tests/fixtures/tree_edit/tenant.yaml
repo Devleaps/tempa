@@ -1,0 +1,17 @@
+id: devleaps
+name: Devleaps
+default_node: team-platform
+profile_ttl: 7d
+groups:
+  - {id: grp-platform-owners, role: platform_owner}
+settings:
+  standards: {mode: extendable, add: [git-and-pr]}
+  skills: {mode: open, add: [tdd-workflow]}
+  mcp: {mode: extendable, add: [company-docs]}
+  policies: {mode: locked, bundles: [universal]}
+  permissions: {mode: extendable, deny: ['Bash(terraform apply:*)']}
+  sync_interval: {mode: open, value: 30m}
+  default_decision: {mode: locked, value: ask}
+  telemetry: {mode: locked, value: true}
+  log_prompts: {mode: open, value: false}
+  work_board: {mode: locked, value: {visibility: team}}

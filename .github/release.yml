@@ -1,0 +1,22 @@
+# Groups GitHub's generated release notes (release.yml's `gh release create --generate-notes`; TEMPA-339,
+# docs/releases.md). A pull request lands in the first category whose label it has; the rest under "Other changes".
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Breaking changes
+      labels:
+        - breaking-change
+    - title: Security
+      labels:
+        - security
+    - title: Features
+      labels:
+        - enhancement
+    - title: Fixes
+      labels:
+        - bug
+    - title: Other changes
+      labels:
+        - "*"

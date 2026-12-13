@@ -1,0 +1,15 @@
+<!-- @dsCard group="Forms" height=300 subtitle="On the light pilot card" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<div class="tp-root" style="padding: 28px">
+  <form style="max-width: 420px; background: var(--plate-surface); border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 16px" onsubmit="return false">
+    <div class="tp-field">
+      <label class="tp-label" for="pv-name">Your name</label>
+      <input class="tp-input" id="pv-name" type="text" autocomplete="name">
+    </div>
+    <div class="tp-field">
+      <label class="tp-label" for="pv-email">Work email</label>
+      <input class="tp-input" id="pv-email" type="email" placeholder="you@company.com" aria-invalid="true" aria-describedby="pv-email-help">
+      <p class="tp-help" id="pv-email-help">Use your work address so we can match your company.</p>
+    </div>
+  </form>
+</div>

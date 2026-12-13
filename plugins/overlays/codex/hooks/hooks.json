@@ -1,0 +1,77 @@
+{
+  "description": "Tempa: every hook event goes to `tempa hook --harness codex` through the plugin's launcher. Codex hooks have no onFailure; the hook answers exit 2 to block (see docs/harnesses.md#plugin-packaging).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$PLUGIN_ROOT/bin/tempa-launch\" hook --harness codex",
+            "commandWindows": "& \"$env:PLUGIN_ROOT\\bin\\tempa-launch.cmd\" hook --harness codex; exit $LASTEXITCODE",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$PLUGIN_ROOT/bin/tempa-launch\" hook --harness codex",
+            "commandWindows": "& \"$env:PLUGIN_ROOT\\bin\\tempa-launch.cmd\" hook --harness codex; exit $LASTEXITCODE",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$PLUGIN_ROOT/bin/tempa-launch\" hook --harness codex",
+            "commandWindows": "& \"$env:PLUGIN_ROOT\\bin\\tempa-launch.cmd\" hook --harness codex; exit $LASTEXITCODE",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$PLUGIN_ROOT/bin/tempa-launch\" hook --harness codex",
+            "commandWindows": "& \"$env:PLUGIN_ROOT\\bin\\tempa-launch.cmd\" hook --harness codex; exit $LASTEXITCODE",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$PLUGIN_ROOT/bin/tempa-launch\" hook --harness codex",
+            "commandWindows": "& \"$env:PLUGIN_ROOT\\bin\\tempa-launch.cmd\" hook --harness codex; exit $LASTEXITCODE",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$PLUGIN_ROOT/bin/tempa-launch\" hook --harness codex",
+            "commandWindows": "& \"$env:PLUGIN_ROOT\\bin\\tempa-launch.cmd\" hook --harness codex; exit $LASTEXITCODE",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

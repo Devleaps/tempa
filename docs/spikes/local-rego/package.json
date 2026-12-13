@@ -1,0 +1,19 @@
+{
+  "name": "tempa-spike-local-rego",
+  "private": true,
+  "description": "TEMPA-122 throwaway harness: Rego through WASM and Node shell parsers. Not part of the pnpm workspace.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@open-policy-agent/opa-wasm": "1.10.0",
+    "bash-parser": "0.5.0",
+    "esbuild": "0.28.2",
+    "mvdan-sh": "0.10.1",
+    "sh-syntax": "0.7.0",
+    "shell-quote": "1.12.0",
+    "tree-sitter-bash": "0.25.1",
+    "web-tree-sitter": "0.27.1"
+  }
+}

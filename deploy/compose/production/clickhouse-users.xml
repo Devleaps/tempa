@@ -1,0 +1,39 @@
+<!-- ClickHouse users for the optional ClickHouse (compose.yaml, profile clickhouse), passwords from the
+     environment. tempa_reader is created in SQL by clickhouse-init so views.sql can grant it SELECT. The image's
+     passwordless default user is removed.
+       tempa_admin    clickhouse-init only: the database, the reader, views.sql
+       tempa_writer   the collector: creates its otel_* tables and inserts; nothing outside `tempa`
+       tempa_deleter  tempa-api's deletes (a deleted tenant, retention): ALTER DELETE on otel_* and rollup_* -->
+<clickhouse>
+    <users>
+        <default remove="remove"/>
+        <tempa_admin>
+            <password from_env="CLICKHOUSE_ADMIN_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>1</access_management>
+        </tempa_admin>
+        <tempa_writer>
+            <password from_env="CLICKHOUSE_WRITER_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>0</access_management>
+            <grants>
+                <query>GRANT CREATE DATABASE, CREATE TABLE, CREATE VIEW, INSERT, SELECT ON tempa.*</query>
+            </grants>
+        </tempa_writer>
+        <tempa_deleter>
+            <password from_env="CLICKHOUSE_DELETER_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>0</access_management>
+            <grants>
+                <query>GRANT ALTER DELETE ON tempa.otel_*</query>
+                <query>GRANT ALTER DELETE ON tempa.rollup_*</query>
+            </grants>
+        </tempa_deleter>
+    </users>
+</clickhouse>

@@ -1,0 +1,53 @@
+{{- if .Values.tests.enabled }}
+{{- $c := dict "root" . "component" "test" -}}
+{{- $api := include "tempa.name" (dict "root" . "component" "api") -}}
+{{- $web := include "tempa.name" (dict "root" . "component" "web") -}}
+# `helm test <release>`: tempa-api is ready (its database answers), discovery names this installation, and
+# tempa-web answers. Runs with the tempa-api image's Python, so it needs no other image.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: smoke
+      image: {{ include "tempa.image" (dict "root" . "image" .Values.api.image) }}
+      imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+      command:
+        - python
+        - -c
+        - |
+          import json, sys, urllib.request
+
+          def get(url):
+              with urllib.request.urlopen(url, timeout=10) as answer:
+                  return answer.status, answer.read()
+
+          api = "http://{{ $api }}:{{ .Values.api.service.port }}"
+          status, _ = get(api + "/readyz")
+          print("tempa-api /readyz", status)
+          status, body = get(api + "/.well-known/tempa.json")
+          discovery = json.loads(body)
+          print("discovery", status, discovery.get("api_url") or discovery.get("public_url") or "")
+          status, _ = get("http://{{ $web }}:{{ .Values.web.service.port }}/api/health")
+          print("tempa-web /api/health", status)
+          sys.exit(0)
+      securityContext:
+        {{- toYaml .Values.containerSecurityContext | nindent 8 }}
+      resources:
+        requests: { cpu: 10m, memory: 64Mi }
+        limits: { memory: 128Mi }
+{{- end }}

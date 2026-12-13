@@ -1,0 +1,135 @@
+/* Tempa Design System, generated from tokens.json. Set <html data-theme="orange|temper|red">; no attribute = orange. */
+
+:root, [data-theme="orange"] {
+  color-scheme: dark;
+  --bg: #0C0B0A;
+  --surface: #141210;
+  --surface-raised: #1C1916;
+  --surface-selected: #221F1B;
+  --line: #2E2A26;
+  --line-strong: #4A4540;
+  --ink: #F3EEE7;
+  --ink-muted: #C9C1B6;
+  --ink-subtle: #A39A8F;
+  --ink-faint: #8E857B;
+  --accent: #FF7A1A;
+  --accent-hover: #FF9440;
+  --on-accent: #160A02;
+  --accent-2: #FFB547;
+  --glow: rgba(255,122,26,0.35);
+  --focus: #FFB547;
+  --verdict-deny: #FF5A1F;
+  --verdict-ask: #FFB547;
+  --verdict-guidance: #F3EEE7;
+  --verdict-allow: #8FA3B3;
+  --verdict-defer: #8E857B;
+  --plate: #EEF0F2;
+  --plate-surface: #FFFFFF;
+  --plate-line: #D5D9DE;
+  --plate-ink: #15171A;
+  --plate-ink-muted: #3D434A;
+  --plate-accent-ink: #B4470A;
+  --plate-accent-tint: #FFF3EA;
+  --shadow-ember: 0 0 10px #FF7A1A;
+}
+
+[data-theme="temper"] {
+  color-scheme: dark;
+  --bg: #0B0D12;
+  --surface: #12151C;
+  --surface-raised: #181C25;
+  --surface-selected: #1E2430;
+  --line: #262B36;
+  --line-strong: #3A4252;
+  --ink: #EEF1F6;
+  --ink-muted: #B7BFCC;
+  --ink-subtle: #9AA3B2;
+  --ink-faint: #8A93A3;
+  --accent: #5B8CFF;
+  --accent-hover: #7AA2FF;
+  --on-accent: #070B16;
+  --accent-2: #E8C36A;
+  --glow: rgba(91,140,255,0.36);
+  --focus: #E8C36A;
+  --verdict-deny: #E07A4F;
+  --verdict-ask: #E8C36A;
+  --verdict-guidance: #A68BEB;
+  --verdict-allow: #5B8CFF;
+  --verdict-defer: #8A93A3;
+  --plate: #EEF0F2;
+  --plate-surface: #FFFFFF;
+  --plate-line: #D5D9DE;
+  --plate-ink: #15171A;
+  --plate-ink-muted: #3D434A;
+  --plate-accent-ink: #2F5BD3;
+  --plate-accent-tint: #EEF3FF;
+  --shadow-ember: 0 0 10px #5B8CFF;
+}
+
+[data-theme="red"] {
+  color-scheme: dark;
+  --bg: #0C0B0A;
+  --surface: #141210;
+  --surface-raised: #1C1916;
+  --surface-selected: #221F1B;
+  --line: #2E2A26;
+  --line-strong: #4A4540;
+  --ink: #F3EEE7;
+  --ink-muted: #C9C1B6;
+  --ink-subtle: #A39A8F;
+  --ink-faint: #8E857B;
+  --accent: #FF4648;
+  --accent-hover: #FF6466;
+  --on-accent: #160606;
+  --accent-2: #FFB547;
+  --glow: rgba(255,70,72,0.38);
+  --focus: #FFB547;
+  --verdict-deny: #FF4648;
+  --verdict-ask: #FFB547;
+  --verdict-guidance: #F3EEE7;
+  --verdict-allow: #8FA3B3;
+  --verdict-defer: #8E857B;
+  --plate: #EEF0F2;
+  --plate-surface: #FFFFFF;
+  --plate-line: #D5D9DE;
+  --plate-ink: #15171A;
+  --plate-ink-muted: #3D434A;
+  --plate-accent-ink: #C8282B;
+  --plate-accent-tint: #FFF0F0;
+  --shadow-ember: 0 0 10px #FF4648;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 22px;
+  --space-6: 28px;
+  --space-7: 40px;
+  --space-8: 56px;
+  --space-9: 96px;
+  --space-10: 160px;
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 22px;
+  --radius-xl: 36px;
+  --radius-pill: 999px;
+  --font-display: "Archivo", "Arial Black", system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.display-xl { font-family: var(--font-display); font-size: 112px; line-height: 0.94; font-weight: 850; letter-spacing: -0.035em; font-stretch: 118%; }
+.display-l { font-family: var(--font-display); font-size: 64px; line-height: 0.98; font-weight: 800; letter-spacing: -0.03em; font-stretch: 112%; }
+.display-m { font-family: var(--font-display); font-size: 36px; line-height: 1.04; font-weight: 800; letter-spacing: -0.02em; font-stretch: 112%; }
+.display-s { font-family: var(--font-display); font-size: 22px; line-height: 1.1; font-weight: 750; letter-spacing: -0.01em; font-stretch: 112%; }
+.verdict { font-family: var(--font-display); font-size: 96px; line-height: 0.9; font-weight: 900; letter-spacing: -0.02em; font-stretch: 125%; }
+.lead { font-family: var(--font-body); font-size: 21px; line-height: 1.55; font-weight: 400; }
+.body-l { font-family: var(--font-body); font-size: 18px; line-height: 1.55; font-weight: 400; }
+.body { font-family: var(--font-body); font-size: 17px; line-height: 1.55; font-weight: 400; }
+.body-s { font-family: var(--font-body); font-size: 15px; line-height: 1.5; font-weight: 400; }
+.label { font-family: var(--font-body); font-size: 14px; line-height: 1.4; font-weight: 600; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; line-height: 1.4; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+.code { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; font-weight: 400; }
+.meta { font-family: var(--font-mono); font-size: 12px; line-height: 1.5; font-weight: 400; }

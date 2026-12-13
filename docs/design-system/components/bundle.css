@@ -1,0 +1,105 @@
+/* Tempa components. Loaded after tokens.css; every colour comes from a token, so
+   switching <html data-theme="orange|temper|red"> reskins everything. */
+
+.tp-root { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.55; }
+.tp-root *, .tp-root *::before, .tp-root *::after { box-sizing: border-box; }
+
+/* Type helpers: the width axis cannot live in tokens.json, so it lives here */
+.tp-display { font-family: var(--font-display); font-stretch: 118%; font-weight: 850; letter-spacing: -0.035em; line-height: 0.94; text-wrap: balance; margin: 0; }
+.tp-headline { font-family: var(--font-display); font-stretch: 112%; font-weight: 800; letter-spacing: -0.03em; line-height: 0.98; text-wrap: balance; margin: 0; }
+.tp-title { font-family: var(--font-display); font-stretch: 112%; font-weight: 750; letter-spacing: -0.01em; line-height: 1.1; margin: 0; }
+.tp-hot { color: var(--accent); }
+.tp-eyebrow { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.tp-meta { font-family: var(--font-mono); font-size: 12px; color: var(--ink-subtle); }
+.tp-lead { font-size: 21px; line-height: 1.55; color: var(--ink-muted); max-width: 720px; text-wrap: pretty; margin: 0; }
+
+/* Focus, shared */
+.tp-btn:focus-visible, .tp-chip:focus-visible, .tp-seg button:focus-visible, .tp-input:focus-visible,
+.tp-row:focus-visible, .tp-nav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+/* Button */
+.tp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 26px;
+  border-radius: 999px; border: 1px solid transparent; font: 600 17px/1 var(--font-body); text-decoration: none; cursor: pointer;
+  transition: background 180ms ease, transform 180ms ease, border-color 180ms ease; }
+.tp-btn:hover { transform: translateY(-1px); }
+.tp-btn:active { transform: translateY(0); }
+.tp-btn--primary { background: var(--accent); color: var(--on-accent); }
+.tp-btn--primary:hover { background: var(--accent-hover); }
+.tp-btn--ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.tp-btn--ghost:hover { background: var(--surface-raised); }
+.tp-btn--sm { min-height: 40px; padding: 0 18px; font-size: 15px; }
+.tp-btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
+@media (prefers-reduced-motion: reduce) { .tp-btn, .tp-card { transition: none; } .tp-btn:hover, .tp-card:hover { transform: none; } }
+
+/* Chip: meta pills and status tags */
+.tp-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: transparent; color: var(--ink-muted); font: 400 11px/1.4 var(--font-mono); }
+.tp-chip--live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: var(--shadow-ember); }
+.tp-chip--solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Verdict */
+.tp-verdict { font-family: var(--font-display); font-stretch: 125%; font-weight: 900; letter-spacing: -0.02em; line-height: 0.9; font-size: clamp(48px, 7vw, 96px); }
+.tp-verdict-tag { font-family: var(--font-display); font-stretch: 125%; font-weight: 800; font-size: 12px; letter-spacing: 0.02em; }
+.tp-v-deny { color: var(--verdict-deny); }
+.tp-v-ask { color: var(--verdict-ask); }
+.tp-v-guidance { color: var(--verdict-guidance); }
+.tp-v-allow { color: var(--verdict-allow); }
+.tp-v-defer { color: var(--verdict-defer); }
+
+/* Card */
+.tp-card { border-radius: 22px; border: 1px solid var(--line); background: var(--surface); padding: 28px; display: flex; flex-direction: column; gap: 14px;
+  transition: border-color 200ms ease, transform 200ms ease; }
+.tp-card--interactive:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.tp-card--hot { border-color: var(--accent); background: radial-gradient(circle at 50% 110%, var(--glow), transparent 65%), var(--surface); }
+.tp-card p { margin: 0; color: var(--ink-muted); line-height: 1.55; }
+
+/* Segmented control */
+.tp-seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 999px; background: var(--surface-raised); border: 1px solid var(--line); }
+.tp-seg button { min-height: 42px; padding: 0 18px; border: none; border-radius: 999px; background: transparent; color: var(--ink-muted); font: 600 15px/1 var(--font-body); cursor: pointer; }
+.tp-seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.tp-seg--mono button { font: 400 12px/1 var(--font-mono); min-width: 64px; }
+
+/* Field (sits on the light pilot card or on plate) */
+.tp-field { display: flex; flex-direction: column; gap: 6px; }
+.tp-label { font: 600 14px/1.4 var(--font-body); color: var(--plate-ink); }
+.tp-input { min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--ink-faint); background: var(--plate-surface); color: var(--plate-ink); font: 400 16px/1.4 var(--font-body); }
+.tp-input::placeholder { color: var(--plate-ink-muted); }
+.tp-input[aria-invalid="true"] { border-color: var(--plate-accent-ink); }
+.tp-help { font-size: 13px; color: var(--plate-ink-muted); margin: 0; }
+
+/* Nav bar: a floating pill */
+.tp-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 20px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.tp-nav__brand { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font-family: var(--font-display); font-stretch: 125%; font-weight: 800; font-size: 18px; letter-spacing: 0.06em; }
+.tp-nav__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tp-nav__links a:not(.tp-btn) { color: var(--ink-muted); text-decoration: none; padding: 8px 12px; border-radius: 999px; font: 500 15px/1.2 var(--font-body); }
+.tp-nav__links a:not(.tp-btn):hover { color: var(--ink); background: var(--surface-raised); }
+.tp-mark { fill: var(--accent); }
+
+/* Anvil: the signature console */
+.tp-anvil { border-radius: 22px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.tp-anvil__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line);
+  font: 400 11px/1.4 var(--font-mono); letter-spacing: 0.04em; color: var(--ink-subtle); }
+.tp-anvil__body { display: flex; flex-wrap: wrap; }
+.tp-anvil__list { flex: 1 1 300px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--line); }
+.tp-anvil__stage { flex: 2 1 420px; min-width: 0; padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 20px;
+  background: radial-gradient(ellipse 70% 80% at 30% 110%, var(--glow), transparent 70%); }
+.tp-row { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-height: 56px; border-radius: 12px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+.tp-row:hover { border-color: var(--line-strong); }
+.tp-row[aria-pressed="true"] { background: var(--surface-selected); border-color: var(--row-verdict, var(--accent)); }
+.tp-row[aria-pressed="true"] .tp-row__tool { color: var(--row-verdict, var(--accent)); }
+.tp-row__tool { font: 400 10px/1.2 var(--font-mono); letter-spacing: 0.08em; color: var(--ink-faint); }
+.tp-row__cmd { font: 400 13px/1.4 var(--font-mono); color: var(--ink); }
+
+/* Heat scale: the five verdicts, hottest first */
+.tp-heat { display: flex; gap: 22px; }
+.tp-heat__bar { flex: none; width: 14px; border-radius: 999px;
+  background: linear-gradient(180deg, var(--verdict-deny), var(--verdict-ask) 30%, var(--verdict-guidance) 52%, var(--verdict-allow) 75%, var(--line-strong)); }
+.tp-heat__list { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.tp-heat__item { padding: 18px 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.tp-heat__item p { margin: 0; color: var(--ink-muted); }
+
+/* Plate: the one light section */
+.tp-plate { background: var(--plate); color: var(--plate-ink); border-radius: 36px 36px 0 0; }
+.tp-plate .tp-eyebrow { color: var(--plate-accent-ink); }

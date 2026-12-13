@@ -1,0 +1,44 @@
+{
+  "name": "@devleaps/tempa",
+  "version": "0.1.11",
+  "description": "Tempa CLI: login, sync, hook handler and MCP proxy for coding harnesses",
+  "type": "module",
+  "license": "EUPL-1.2",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Devleaps/tempa.git",
+    "directory": "client"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "bin": {
+    "tempa": "dist/tempa.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:plugins": "node build-plugins.mjs",
+    "build:binary": "node build-sea.mjs build",
+    "lint": "eslint src test plugins sea",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@types/node": "^20.17.0",
+    "esbuild": "^0.25.0",
+    "vitest": "^3.2.4",
+    "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "@open-policy-agent/opa-wasm": "1.10.0",
+    "tree-sitter-bash": "0.25.1",
+    "web-tree-sitter": "0.27.1"
+  }
+}

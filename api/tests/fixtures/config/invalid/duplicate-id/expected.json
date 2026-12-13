@@ -1,0 +1,5 @@
+{
+  "file": "nodes/opco-sr/team-data/node.yaml",
+  "line": 2,
+  "message": "node id 'team-data' is already used"
+}

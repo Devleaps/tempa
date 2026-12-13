@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Agent Plugins 1.0 plugin.json (root manifest, read by Codex and GitHub Copilot)",
+  "x-source": "https://agent-plugins.org specification 1.0.0, status Published (read 2026-11-01). The spec reports unknown top-level fields and ignores them; Tempa's build is stricter and rejects them.",
+  "type": "object",
+  "required": ["$schema", "name"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "const": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json" },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^(?!.*(--|\\.\\.))[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+    },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+    "description": { "type": "string" },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "homepage": { "type": "string" },
+    "repository": { "type": "string" },
+    "license": { "type": "string" },
+    "keywords": { "type": "array", "items": { "type": "string" } },
+    "extensions": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$" },
+      "properties": {
+        "com.openai": { "$ref": "codex-extension.schema.json" }
+      },
+      "additionalProperties": { "type": "object" }
+    }
+  }
+}

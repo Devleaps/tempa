@@ -1,0 +1,17 @@
+id: devleaps
+name: Devleaps
+default_node: team-platform
+profile_ttl: 7d
+groups:
+  - { id: grp-platform-owners, role: platform_owner }
+  - { id: grp-auditors, role: auditor }
+settings:
+  standards: { mode: extendable, add: [git-and-pr] }
+  skills: { mode: open, add: [tdd-workflow] }
+  policies: { mode: locked, bundles: [universal] }
+  mcp: { mode: extendable, add: [company-docs] }
+  permissions: { mode: extendable, deny: ["Bash(terraform apply:*)"] }
+  default_decision: { mode: locked, value: ask }
+  telemetry: { mode: locked, value: true }
+  log_prompts: { mode: open, value: false }
+  sync_interval: { mode: open, value: 30m }

@@ -1,0 +1,27 @@
+name: Validate Tempa config
+description: >-
+  Runs the same validation as tempa-api on a Tempa config repo (schema, unique ids, references, Rego
+  compile, the WebAssembly build of the policy bundles and mode rules) and annotates the pull request with
+  every problem.
+inputs:
+  path:
+    description: Path of the config repo inside the workspace
+    default: "."
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      with:
+        python-version: "3.12"
+    # The bundles must also build to WebAssembly, which the CLI evaluates locally (TEMPA-123).
+    - uses: open-policy-agent/setup-opa@b2b258e089860efaadaaf71bf6e3aecb4a3eeff1 # v2.4.0
+      with:
+        version: 1.22.0
+    - name: Validate
+      shell: bash
+      env:
+        TEMPA_API_DIR: ${{ github.action_path }}/../../../api
+        CONFIG_PATH: ${{ inputs.path }}
+      run: |
+        cd "$CONFIG_PATH"
+        uv run --project "$TEMPA_API_DIR" --frozen --no-dev python -m tempa_config validate .
