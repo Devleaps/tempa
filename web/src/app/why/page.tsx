@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PositioningView } from "@/components/positioning";
 import { PublicPage } from "@/components/public-shell";
-import { publicAction } from "@/lib/module-slots";
+import { publicAction, whyPages } from "@/lib/module-slots";
 import { WHY_HUB } from "@/lib/positioning";
 
 export const metadata: Metadata = { title: WHY_HUB.title, description: WHY_HUB.lead };
@@ -12,7 +12,7 @@ export default async function WhyPage() {
   const action = await publicAction();
   return (
     <PublicPage action={action} current="/why">
-      <PositioningView page={WHY_HUB} action={action} />
+      <PositioningView page={WHY_HUB} action={action} pages={whyPages()} />
     </PublicPage>
   );
 }

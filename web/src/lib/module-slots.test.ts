@@ -6,8 +6,10 @@ import {
   signupStartPage,
   slotComponents,
   trustPages,
+  whyPages,
   type ModuleSlots,
 } from "./module-slots";
+import { WHY_PAGES, type WhyPage } from "./positioning";
 import { TRUST_PAGES } from "./trust";
 
 // Explicit slots throughout: the build's own (MODULE_SLOTS) depend on the modules the overlay brought.
@@ -77,5 +79,12 @@ describe("module slots", () => {
     expect(core).toEqual(TRUST_PAGES);
     const terms = { href: "/terms", label: "Terms" };
     expect(trustPages([REPORTS, { trustPages: [terms] }])).toEqual([...TRUST_PAGES, terms]);
+  });
+
+  it("list the core's positioning pages, then each module's, never replacing a core page", () => {
+    expect(whyPages([])).toEqual(WHY_PAGES);
+    const page = (slug: string): WhyPage => ({ slug, label: slug, title: slug, lead: "", sections: [] });
+    const hosted = page("hosted");
+    expect(whyPages([REPORTS, { whyPages: [hosted, page("security")] }])).toEqual([...WHY_PAGES, hosted]);
   });
 });

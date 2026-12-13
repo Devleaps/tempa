@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTENT_CLI_SUMMARY } from "./collected";
-import { SUPPORTED_HARNESSES, WHY_HUB, WHY_PAGES, WHY_PATHS, whyPage, type WhyPage } from "./positioning";
+import { SUPPORTED_HARNESSES, WHY_HUB, WHY_PAGES, whyPage, whyPaths, type WhyPage } from "./positioning";
 import { HARNESSES } from "./product";
 
 /** Every string a page shows. */
@@ -21,18 +21,40 @@ function texts(page: WhyPage): string[] {
 const ALL = [WHY_HUB, ...WHY_PAGES];
 
 describe("the positioning pages (TEMPA-103)", () => {
-  it("has the vendor-settings, persona and EU pages, each with its own slug and title", () => {
+  it("has the vendor-settings and persona pages, each with its own slug and title", () => {
     expect(WHY_PAGES.map((p) => p.slug)).toEqual([
       "vendor-settings",
       "engineering-leads",
       "platform-teams",
       "security",
-      "eu",
     ]);
     expect(new Set(ALL.map((p) => p.title)).size).toBe(ALL.length);
     expect(whyPage("security")?.title).toContain("security");
     expect(whyPage("nope")).toBeUndefined();
-    expect(WHY_PATHS).toEqual(["/why", ...WHY_PAGES.map((p) => `/why/${p.slug}`)]);
+    expect(whyPaths()).toEqual(["/why", ...WHY_PAGES.map((p) => `/why/${p.slug}`)]);
+  });
+
+  it("finds a module's page in the pages it is given", () => {
+    const hosted: WhyPage = {
+      slug: "hosted",
+      label: "Hosted",
+      title: "Hosted by us",
+      lead: "Where.",
+      sections: [],
+    };
+    expect(whyPage("hosted")).toBeUndefined();
+    expect(whyPage("hosted", [...WHY_PAGES, hosted])).toBe(hosted);
+    expect(whyPaths([hosted])).toEqual(["/why", "/why/hosted"]);
+  });
+
+  it("holds for any installation: no hosting provider or operator named", () => {
+    // A hosted service's own page (where it runs, who runs it) comes from its module, the slot `whyPages`. The
+    // makers may be named (early-access plugins need their grant); who hosts or runs it may not.
+    for (const page of ALL) {
+      for (const text of texts(page)) {
+        expect(text, page.slug).not.toMatch(/Scaleway|EU-hosted|(run|hosted|operated) by Devleaps/i);
+      }
+    }
   });
 
   it("names the supported harnesses from the capability list", () => {
@@ -73,11 +95,5 @@ describe("the positioning pages (TEMPA-103)", () => {
     const comparison = whyPage("vendor-settings")!.comparison!;
     expect(comparison.columns).toHaveLength(3);
     for (const row of comparison.rows) expect(row).toHaveLength(comparison.columns.length);
-  });
-
-  it("words AI Act and NIS2 as evidence on the EU page", () => {
-    const eu = texts(whyPage("eu")!).join(" ");
-    expect(eu).toContain("evidence of controlled, documented use");
-    expect(eu).toContain("does not make you compliant");
   });
 });
