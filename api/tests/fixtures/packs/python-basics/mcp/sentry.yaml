@@ -1,0 +1,10 @@
+name: sentry
+description: Sentry issues and events for the team's projects
+url: "https://{{sentry_host}}/mcp"
+auth: none
+placeholders:
+  sentry_host:
+    description: Your Sentry host
+    example: sentry.io
+credential:
+  description: A Sentry user auth token with the project:read scope, sent as a bearer token

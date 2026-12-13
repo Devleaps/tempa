@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GitHub Copilot hooks.json (com.github.copilot/hooks/hooks.json in an Agent Plugins 1.0 plugin)",
+  "x-source": "https://docs.github.com/en/copilot/reference/hooks-configuration and https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference (read 2026-11-01). camelCase event names get Copilot's camelCase payload; preToolUse command hooks fail closed on exit 2 and crashes, open on a timeout.",
+  "x-unverified": "VS Code: its agent plugin reference (read 2026-11-01) expands ${PLUGIN_ROOT} in an Agent Plugins 1.0 plugin's hook commands and sets it in the environment, and shows only `command`, not `bash`: Tempa's `command` line is for VS Code, unverified. The Copilot CLI 1.0.105 runs `bash` in the plugin's folder with PLUGIN_ROOT, COPILOT_PLUGIN_ROOT and CLAUDE_PLUGIN_ROOT set (recorded in TEMPA-167); the docs do not name them for hooks, so Tempa's `bash` line still falls back to the install path (~/.copilot/installed-plugins/devleaps/tempa).",
+  "type": "object",
+  "required": ["version", "hooks"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "disableAllHooks": { "type": "boolean" },
+    "hooks": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "sessionStart",
+          "sessionEnd",
+          "userPromptSubmitted",
+          "userPromptTransformed",
+          "preToolUse",
+          "postToolUse",
+          "postToolUseFailure",
+          "agentStop",
+          "subagentStart",
+          "subagentStop",
+          "errorOccurred",
+          "preCompact",
+          "permissionRequest",
+          "notification"
+        ]
+      },
+      "additionalProperties": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/handler" } }
+    }
+  },
+  "$defs": {
+    "handler": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "anyOf": [{ "required": ["bash"] }, { "required": ["command"] }],
+      "properties": {
+        "type": { "const": "command" },
+        "bash": { "type": "string", "minLength": 1 },
+        "powershell": { "type": "string" },
+        "command": { "type": "string", "minLength": 1 },
+        "cwd": { "type": "string" },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "timeoutSec": { "type": "integer", "minimum": 1 },
+        "matcher": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# One customer installation of Tempa on Kubernetes (deploy/customer-template, TEMPA-345): the published Tempa
+# chart as a dependency, its values in values.yaml under `tempa:`. Renovate bumps the version below together with
+# the image tags in values.yaml, in one pull request (renovate.json).
+apiVersion: v2
+name: tempa-installation
+description: Tempa for <customer> (<environment>), operated by Devleaps.
+type: application
+version: 1.0.0
+dependencies:
+  - name: tempa
+    # The chart is published with every Tempa release; its version is the release without the `v`
+    # (deploy/helm/tempa/README.md). Keep it equal to the image tags in values.yaml.
+    version: 0.51.1
+    repository: oci://ghcr.io/devleaps/charts

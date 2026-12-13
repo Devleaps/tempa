@@ -1,0 +1,12 @@
+api/
+docs/
+pnpm-lock.yaml
+**/dist/
+**/.next/
+**/generated/
+demo/templates/
+# Helm templates are Go templates, not YAML; the chart's copies of other files stay byte for byte (CI compares them).
+deploy/helm/tempa/templates/
+deploy/helm/tempa/files/
+# Library packs are published byte for byte (TEMPA-119): reformatting would change a published version
+library/packs/

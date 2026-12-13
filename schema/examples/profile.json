@@ -1,0 +1,54 @@
+{
+  "version": "3f2c1a9",
+  "issued_at": "2026-10-17T12:00:00Z",
+  "expires_at": "2026-10-24T12:00:00Z",
+  "tenant": { "id": "devleaps", "name": "Devleaps" },
+  "node": { "id": "team-platform", "path": "devleaps.opco-nl.team-platform", "kind": "team" },
+  "repo": "github.com/Devleaps/shop",
+  "user": "u-123",
+  "standards": [
+    {
+      "name": "python-fastapi",
+      "description": "How we build FastAPI services",
+      "content": "# Python and FastAPI\n\nUse uv.\n",
+      "content_hash": "sha256:0b1d",
+      "why": { "node": "devleaps.opco-nl.team-platform", "mode": "extendable", "version": "3f2c1a9" }
+    }
+  ],
+  "skills": [
+    {
+      "name": "tdd-workflow",
+      "content": "---\nname: tdd-workflow\ndescription: Test first\n---\n\nWrite the test first.\n",
+      "files": { "checklist.md": "- red\n- green\n- refactor\n" },
+      "content_hash": "sha256:77aa",
+      "why": { "node": "devleaps", "mode": "extendable", "version": "3f2c1a9" }
+    }
+  ],
+  "commands": [],
+  "agents": [],
+  "policies": {
+    "bundles": [
+      { "name": "universal", "why": { "node": "devleaps", "mode": "locked", "version": "3f2c1a9" } }
+    ],
+    "default_decision": "ask"
+  },
+  "mcp": [
+    {
+      "name": "company-docs",
+      "url": "https://mcp.orq.ai/v1/devleaps/company-docs",
+      "auth": "tempa-device",
+      "tools": null,
+      "why": { "node": "devleaps", "mode": "extendable", "version": "3f2c1a9" }
+    }
+  ],
+  "permissions": { "allow": [], "ask": ["Bash(git push:*)"], "deny": ["Bash(terraform apply:*)"] },
+  "settings": {
+    "sync_interval": {
+      "value": "15m",
+      "why": { "node": "devleaps.opco-nl.team-platform", "mode": "open", "version": "3f2c1a9" }
+    }
+  },
+  "telemetry": { "enabled": true, "log_prompts": false, "log_tool_details": false },
+  "offline": { "allow_tools": ["Read", "Glob", "Grep"], "default_decision": "ask" },
+  "signature": { "alg": "Ed25519", "key_id": "tempa-2026-10", "value": "c2lnbmF0dXJl" }
+}

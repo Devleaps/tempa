@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # GitHub-hosted runners newer than the actionlint CI pins (1.7.7) knows; not self-hosted.
+  labels:
+    - macos-15-intel

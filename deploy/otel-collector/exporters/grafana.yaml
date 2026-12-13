@@ -1,0 +1,33 @@
+# Grafana Cloud (or any OTLP/HTTP endpoint that takes a basic or bearer Authorization header: Grafana Alloy,
+# Honeycomb, New Relic, ...) with the core `otlphttp` exporter. docs/telemetry.md, "Sending telemetry to your own
+# OTEL product".
+#
+# Environment:
+#   GRAFANA_OTLP_ENDPOINT        https://otlp-gateway-<zone>.grafana.net/otlp (the stack's OTLP endpoint)
+#   GRAFANA_OTLP_AUTHORIZATION   "Basic <base64 of instance id:access policy token>" (a secret)
+
+exporters:
+  otlphttp/grafana:
+    endpoint: ${env:GRAFANA_OTLP_ENDPOINT}
+    headers:
+      Authorization: ${env:GRAFANA_OTLP_AUTHORIZATION}
+    sending_queue:
+      enabled: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
+
+service:
+  pipelines:
+    logs/grafana:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [otlphttp/grafana]
+    metrics/grafana:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [otlphttp/grafana]
+    traces/grafana:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [otlphttp/grafana]

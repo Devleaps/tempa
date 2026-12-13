@@ -1,0 +1,5 @@
+{
+  "file": "tenant.yaml",
+  "line": 3,
+  "message": "default_node 'team-nope' is not a node"
+}

@@ -1,0 +1,6 @@
+kind: team
+id: team-data
+name: Data
+repos: [github.com/Devleaps/analytics]
+groups:
+  - { id: grp-data, role: developer, default: true }

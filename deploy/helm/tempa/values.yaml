@@ -1,0 +1,339 @@
+# Values for the Tempa chart. README.md in this folder explains each part; values.schema.json checks them.
+#
+# The least you set: `host`, `tenant.id`, and the secrets (`secrets.*`, see README.md "Secrets"). Everything
+# else has a production default: two replicas of tempa-api and tempa-web, the migrations in an init container,
+# telemetry in Postgres, no collector, no ClickHouse, an Ingress, NetworkPolicies and PodDisruptionBudgets.
+
+# -- The public host name. tempa-web and tempa-api share it: the ingress sends the machine paths (/v1/,
+# /.well-known/, /device, /mcp, /healthz, /readyz) to tempa-api and everything else to tempa-web.
+host: ""
+# -- The public base URL; empty: https://<host>. Discovery hands it to every CLI and browser.
+publicUrl: ""
+
+tenant:
+  # -- The tenant id of this installation (lowercase letters, digits, `.`, `_`, `-`), for example `acme`.
+  id: ""
+  # -- TEMPA_MODE: `single` serves this one tenant (no signup, no second tenant); `multi` serves many and needs an
+  # image with the multi-tenant module (Tempa Cloud), whose home tenant is `id`; empty: tempa-api decides (multi
+  # when that module is active, else single).
+  mode: single
+
+imagePullSecrets: []
+#  - name: ghcr-credentials
+
+# -- Pod and container security for tempa-api, tempa-web, the migrations, the collector and the tests: non-root
+# (the images' uid 10001), no privilege escalation, every capability dropped, a read-only root filesystem.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+api:
+  image:
+    # -- The edition is the image (README.md "Editions"): ghcr.io/devleaps/tempa-enterprise-api for Enterprise,
+    # with `web.image.repository` on the same edition.
+    repository: ghcr.io/devleaps/tempa-api
+    # -- Empty: the chart's appVersion. tempa-api and tempa-web always run the same release.
+    tag: ""
+    pullPolicy: IfNotPresent
+  replicas: 2
+  # -- Plain settings (TEMPA_*), docs/operations.md and the self-hosting guide list them. Secrets go in
+  # `secrets.api`, never here.
+  env:
+    # Managed in drafts until you point the tenant at a config repository (docs/config.md).
+    TEMPA_CONFIG_REPO: ""
+    TEMPA_CSP_MODE: enforce
+  # -- Extra env entries as Kubernetes writes them (valueFrom and the like).
+  extraEnv: []
+  # -- uvicorn's FORWARDED_ALLOW_IPS: whose X-Forwarded-* it trusts. "*" is safe while the NetworkPolicy only lets
+  # the ingress controller and tempa-web in; every URL tempa-api hands out comes from the public URL anyway.
+  forwardedAllowIps: "*"
+  resources:
+    # Policy compilation on a config publish is the peak.
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  # -- /tmp holds config ingest, policy builds and Git checkouts (git writes no file above 128 MiB).
+  tmpSizeLimit: 256Mi
+  readinessProbe:
+    httpGet: { path: /readyz, port: http }
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  livenessProbe:
+    httpGet: { path: /healthz, port: http }
+    initialDelaySeconds: 20
+    periodSeconds: 15
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # -- Spread the replicas over nodes, so a node going away leaves one serving.
+  topologySpread: true
+  extraVolumes: []
+  extraVolumeMounts: []
+  service:
+    type: ClusterIP
+    port: 8000
+
+migrate:
+  # -- How the migrations run (`tempa-admin migrate`, as the schema owner):
+  #   initContainer  in every new tempa-api pod before it serves (one at a time on an advisory lock); a failed
+  #                  migration keeps the old pods serving.
+  #   job            a Helm pre-install and pre-upgrade hook Job (not with the bundled Postgres, which the hook
+  #                  would run before).
+  #   none           you run them yourself.
+  mode: initContainer
+  # -- The login tempa-api connects as (TEMPA_DB_APP_ROLE): every migration ends by granting it rows only, so
+  # tempa-api cannot change the schema or switch off row-level security. Empty: tempa-api connects as the owner.
+  appRole: tempa_app
+  extraEnv: []
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+web:
+  image:
+    repository: ghcr.io/devleaps/tempa-web
+    tag: ""
+    pullPolicy: IfNotPresent
+  replicas: 2
+  # -- Plain settings (TEMPA_WEB_*, docs/web.md "Settings"). Secrets go in `secrets.web`.
+  env:
+    TEMPA_WEB_CSP_MODE: enforce
+  extraEnv: []
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  readinessProbe:
+    httpGet: { path: /api/health, port: http }
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  # A TCP check, so an outage of tempa-api that makes pages fail never restarts tempa-web.
+  livenessProbe:
+    tcpSocket: { port: http }
+    initialDelaySeconds: 20
+    periodSeconds: 15
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpread: true
+  extraVolumes: []
+  extraVolumeMounts: []
+  service:
+    type: ClusterIP
+    port: 3100
+
+# -- Secrets reach the containers as environment variables: each Secret's keys are the variable names
+# (TEMPA_TOKEN_SECRET, ...), exactly what `tempa-admin init-secrets` prints. Bring your own Secrets
+# (`existingSecret`), let External Secrets make them (`externalSecrets`), or, for a test, let the chart make them
+# from `values` (`create`; the values then live in the Helm release).
+secrets:
+  # -- Make the Secrets below from their `values`. Off in production: use `existingSecret` or `externalSecrets`.
+  create: false
+  api:
+    # -- tempa-api's Secret: TEMPA_DATABASE_URL (the app role), TEMPA_TOKEN_SECRET, TEMPA_SIGNING_KEY_ID,
+    # TEMPA_SIGNING_PRIVATE_KEY, TEMPA_TELEMETRY_TOKEN_SECRET, TEMPA_TELEMETRY_PSEUDONYM_SECRET,
+    # TEMPA_OTEL_COLLECTOR_TOKEN, TEMPA_SECRETS_KEK, and the login and mail credentials you use.
+    existingSecret: ""
+    values: {}
+  migrate:
+    # -- The migrations' Secret: TEMPA_DATABASE_URL as the schema owner. Loaded after tempa-api's, so its keys win.
+    # Empty: the migrations use tempa-api's TEMPA_DATABASE_URL (then leave `migrate.appRole` empty).
+    existingSecret: ""
+    values: {}
+  web:
+    # -- tempa-web's Secret: TEMPA_WEB_SESSION_SECRET, and TEMPA_WEB_ENTRA_CLIENT_SECRET for a Microsoft sign-in.
+    existingSecret: ""
+    values: {}
+
+# -- The enterprise licence from Devleaps (docs/licence.md), for enterprise modules; Community needs none. A Secret
+# you make with the licence file under `key`, mounted read-only in tempa-api and read through TEMPA_LICENCE_FILE.
+# tempa-api reads it again every day (TEMPA_LICENCE_CHECK_HOURS), so a renewed licence in the same Secret applies
+# without a restart. Empty: no licence.
+#   kubectl -n tempa create secret generic tempa-licence --from-file=licence=example.licence
+licence:
+  existingSecret: ""
+  key: licence
+
+# -- ExternalSecrets (external-secrets.io/v1) that make the three Secrets above from your secret store. Each
+# takes `data`, `dataFrom` and `template` exactly as an ExternalSecret's spec does; the target is the Secret the
+# chart reads. Takes precedence over `secrets.*.existingSecret`.
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreRef:
+    name: ""
+    kind: ClusterSecretStore
+  api:
+    data: []
+    dataFrom: []
+    template: {}
+  migrate:
+    data: []
+    dataFrom: []
+    template: {}
+  web:
+    data: []
+    dataFrom: []
+    template: {}
+
+telemetry:
+  # -- Where Tempa's own screens read telemetry from (TEMPA_TELEMETRY_STORE):
+  #   postgres    tempa-api writes it into its own database; no collector or ClickHouse needed.
+  #   clickhouse  the collector writes ClickHouse (`clickhouse.*`), tempa-api reads it. For large installations.
+  #   none        Tempa stores nothing and forwards to the collector (`collector.config` names the exporters).
+  store: postgres
+
+collector:
+  # -- The OpenTelemetry Collector that tempa-api forwards telemetry to, internal only. Needed for `clickhouse`
+  # and `none`; with `postgres` optional, to send the same telemetry to another product as well.
+  enabled: false
+  image:
+    repository: otel/opentelemetry-collector-contrib
+    tag: "0.162.0"
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # -- The collector's whole configuration. Empty with `clickhouse`: the pipeline Tempa ships
+  # (deploy/otel-collector/config.yaml). For other exporters write your own; keep its `bearertokenauth` on the
+  # OTLP receiver (token: ${env:TEMPA_COLLECTOR_TOKEN}) so only tempa-api can send.
+  config: {}
+  # -- Credentials for your exporters, as Secrets loaded with envFrom.
+  envFromSecrets: []
+  extraEnv: []
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+clickhouse:
+  # -- A ClickHouse server in the release (one replica, its own volume). Off: `clickhouse.external`.
+  bundled:
+    enabled: false
+    image:
+      repository: clickhouse/clickhouse-server
+      tag: "26.8.28.14"
+      pullPolicy: IfNotPresent
+    persistence:
+      size: 10Gi
+      storageClass: ""
+    resources:
+      requests: { cpu: 500m, memory: 1Gi }
+      limits: { memory: 3Gi }
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+  external:
+    # -- tempa-api's reads, HTTP(S): https://<host>:8443.
+    httpUrl: ""
+    # -- The collector's writes, native protocol: tcp://<host>:9440?secure=true.
+    nativeEndpoint: ""
+  # The database is `tempa` (deploy/clickhouse/views.sql names it). On an external server apply views.sql
+  # yourself, as its administrator, once the collector has created its tables (docs/telemetry.md).
+  auth:
+    # -- A Secret with the keys `writer`, `reader` and `deleter` (and `admin` for the bundled server). Empty: the
+    # chart makes one with random passwords, kept across upgrades (not with `helm template`: set one for GitOps).
+    existingSecret: ""
+    writerUser: tempa_writer
+    readerUser: tempa_reader
+    deleterUser: tempa_deleter
+
+postgresql:
+  # -- FOR EVALUATION ONLY: a single Postgres pod without backups, high availability or tuning. Production uses a
+  # managed Postgres 16 or later: put its URLs in the Secrets (`secrets.api`, `secrets.migrate`).
+  bundled:
+    enabled: false
+    image:
+      repository: postgres
+      tag: "16-alpine"
+      pullPolicy: IfNotPresent
+    database: tempa
+    persistence:
+      size: 8Gi
+      storageClass: ""
+    # -- A Secret with the keys `postgres-password`, `owner-password` and `app-password`. Empty: the chart makes one
+    # with random passwords, kept across upgrades.
+    existingSecret: ""
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 1Gi }
+
+ingress:
+  # -- Kubernetes Ingresses for the host: one for tempa-api's paths, one for tempa-web, one for
+  # /.well-known/security.txt (tempa-web's, inside tempa-api's /.well-known/).
+  enabled: true
+  className: ""
+  # -- On all three Ingresses, for example `cert-manager.io/cluster-issuer: letsencrypt`.
+  annotations: {}
+  # -- Only on tempa-api's Ingress. Traefik ranks routers by rule length, so give it a priority:
+  # `traefik.ingress.kubernetes.io/router.priority: "1000"` (or use `traefikIngressRoute`).
+  apiAnnotations: {}
+  webAnnotations: {}
+  securityTxtAnnotations: {}
+  tls:
+    enabled: true
+    # -- The certificate's Secret (cert-manager writes it when you set its annotation).
+    secretName: tempa-tls
+
+# -- A Traefik IngressRoute (traefik.io/v1alpha1) instead of the Ingresses, with the router priorities set.
+traefikIngressRoute:
+  enabled: false
+  entryPoints: [websecure]
+  middlewares: []
+  #  - name: my-middleware
+  tls:
+    secretName: tempa-tls
+    certResolver: ""
+
+networkPolicy:
+  # -- Ingress default-deny per workload: tempa-web and tempa-api from `ingressFrom` (and tempa-api from
+  # tempa-web), the collector from tempa-api, ClickHouse and the bundled Postgres from their clients only.
+  enabled: true
+  # -- Who may reach tempa-web and tempa-api: NetworkPolicy peers, normally your ingress controller. Empty: any
+  # pod in any namespace.
+  ingressFrom: []
+  #  - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+  #    podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+  egress:
+    # -- Egress allow-lists: DNS, the release's own workloads, the database, and the public internet on the ports
+    # Tempa uses (443, 22, 587, 465), never a private or link-local address. Off by default: needs `dns` and
+    # `databaseCidr` to match your cluster.
+    enabled: false
+    dns:
+      - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+        podSelector: { matchLabels: { k8s-app: kube-dns } }
+    # -- Your Postgres, for example 10.0.12.5/32.
+    databaseCidr: ""
+    databasePort: 5432
+    # -- More egress rules for tempa-api (an in-cluster MCP server, a proxy).
+    extraApi: []
+
+# -- The daily audit CronJobs, with tempa-api's image. `verify` fails on a broken hash chain (alert on a failed Job);
+# `purge` erases the audit log of tenants deleted a day ago and runs as the schema owner (`secrets.migrate`).
+auditJobs:
+  timeZone: Europe/Amsterdam
+  verify:
+    enabled: true
+    schedule: "17 3 * * *"
+  purge:
+    enabled: true
+    schedule: "37 3 * * *"
+
+podDisruptionBudget:
+  # -- minAvailable 1 for tempa-api, tempa-web and the collector, whenever they run more than one replica.
+  enabled: true
+
+tests:
+  # -- `helm test`: one pod that checks /readyz, discovery and tempa-web.
+  enabled: true

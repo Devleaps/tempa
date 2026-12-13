@@ -1,0 +1,70 @@
+---
+name: Cut a release branch
+
+# Starts an LTS line (TEMPA-339, docs/releases.md#lts): creates release/X.Y at the release vX.Y.Z on main. From then
+# on a merge into release/X.Y releases vX.Y.(Z+1) with the `lts` image tags (release.yml), backports arrive through
+# the backport-X.Y label (backport.yml), and main moves on to X.(Y+1) (scripts/release-version.sh). The branch is
+# created at an existing tag with the GITHUB_TOKEN, which starts no workflow, so nothing is built or released here.
+# `dry_run` checks and prints without creating the branch. Only the repository Devleaps/tempa cuts lines, as only it
+# releases (release.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release on main the line starts from, vX.Y.Z (the newest release of X.Y)
+        required: true
+      dry_run:
+        description: Only check and print what would happen
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: cut-release-branch
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    name: Cut from ${{ inputs.version }}
+    if: github.repository == 'Devleaps/tempa'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: The release is on main, the newest of its line, and the line has no branch yet
+        id: check
+        run: |
+          set -euo pipefail
+          line=$(bash scripts/release-version.sh cut "$VERSION")
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse "$VERSION^{commit}")" >> "$GITHUB_OUTPUT"
+
+      - name: Create release/${{ steps.check.outputs.line }}
+        env:
+          LINE: ${{ steps.check.outputs.line }}
+          SHA: ${{ steps.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = true ]; then
+            echo "Would create release/$LINE at $SHA ($VERSION)."
+            exit 0
+          fi
+          gh api --method POST "repos/$REPO/git/refs" -f "ref=refs/heads/release/$LINE" -f "sha=$SHA" > /dev/null
+          {
+            echo "Created \`release/$LINE\` at \`$VERSION\` ($SHA)."
+            echo
+            echo "Next (docs/releases.md#lts): protect the branch like main, create the label"
+            echo "(\`gh label create backport-$LINE\`), and announce the line with its support dates."
+          } >> "$GITHUB_STEP_SUMMARY"

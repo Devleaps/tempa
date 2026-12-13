@@ -1,0 +1,34 @@
+# CI: telemetry in Postgres and also forwarded through the collector to another product (here a plain OTLP
+# endpoint), the migrations as a hook Job, a published-elsewhere public URL.
+host: tempa.example.com
+publicUrl: https://tools.example.com/tempa
+tenant:
+  id: acme
+migrate:
+  mode: job
+secrets:
+  api:
+    existingSecret: tempa-api
+  migrate:
+    existingSecret: tempa-migrate
+  web:
+    existingSecret: tempa-web
+collector:
+  enabled: true
+  envFromSecrets: [tempa-exporter]
+  config:
+    extensions:
+      health_check: { endpoint: "0.0.0.0:13133" }
+      bearertokenauth: { token: "${env:TEMPA_COLLECTOR_TOKEN}" }
+    receivers:
+      otlp:
+        protocols:
+          http: { endpoint: "0.0.0.0:4318", auth: { authenticator: bearertokenauth } }
+    exporters:
+      otlphttp: { endpoint: "https://otlp.example.com", headers: { Authorization: "${env:EXPORTER_AUTH}" } }
+    service:
+      extensions: [health_check, bearertokenauth]
+      pipelines:
+        logs: { receivers: [otlp], exporters: [otlphttp] }
+        metrics: { receivers: [otlp], exporters: [otlphttp] }
+        traces: { receivers: [otlp], exporters: [otlphttp] }

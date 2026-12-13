@@ -1,0 +1,6 @@
+{
+  "note": "TEST ONLY. A well-known Ed25519 key for the cross-language signing fixture; never use it anywhere else.",
+  "key_id": "test-key",
+  "private_seed": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "public_key": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg"
+}

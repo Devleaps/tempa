@@ -1,0 +1,28 @@
+{
+  "id": "python-basics",
+  "name": "Python basics",
+  "description": "Standards, a TDD skill, a reviewer and uv guardrails for Python services.",
+  "publisher": "tempa",
+  "version": "1.1.0",
+  "changelog": [
+    { "version": "1.1.0", "date": "2026-11-01", "changes": ["Add the Sentry MCP template"] },
+    { "version": "1.0.0", "date": "2026-10-20", "changes": ["First release"] }
+  ],
+  "requires": { "tempa": "0.1.0" },
+  "contents": {
+    "standards": ["python-style"],
+    "skills": ["tdd-workflow"],
+    "commands": ["review"],
+    "agents": ["reviewer"],
+    "policies": ["python_uv"],
+    "mcp": ["sentry"]
+  },
+  "defaults": {
+    "settings": {
+      "standards": { "mode": "extendable", "add": ["python-style"] },
+      "skills": { "mode": "open", "add": ["tdd-workflow"] },
+      "policies": { "mode": "locked", "bundles": ["python_uv"] },
+      "mcp": { "mode": "open", "add": ["sentry"] }
+    }
+  }
+}

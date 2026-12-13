@@ -1,0 +1,78 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "tempa",
+            "type": "command",
+            "command": "node \"${extensionPath}${/}bin${/}tempa-launch.mjs\" hook --harness gemini-cli",
+            "timeout": 15000
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "tempa",
+            "type": "command",
+            "command": "node \"${extensionPath}${/}bin${/}tempa-launch.mjs\" hook --harness gemini-cli",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "tempa",
+            "type": "command",
+            "command": "node \"${extensionPath}${/}bin${/}tempa-launch.mjs\" hook --harness gemini-cli",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "name": "tempa",
+            "type": "command",
+            "command": "node \"${extensionPath}${/}bin${/}tempa-launch.mjs\" hook --harness gemini-cli",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "tempa",
+            "type": "command",
+            "command": "node \"${extensionPath}${/}bin${/}tempa-launch.mjs\" hook --harness gemini-cli",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "name": "tempa",
+            "type": "command",
+            "command": "node \"${extensionPath}${/}bin${/}tempa-launch.mjs\" hook --harness gemini-cli",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+=== GEMINI.md
+<!-- tempa: managed by Tempa, profile golden-2, content sha256:292590ac5117. tempa sync overwrites changes. -->
+
+# Company standards (Tempa)
+
+Your company's standards for this repository, from Tempa. Follow them in everything you do here.
+
+## python-fastapi
+
+# Python and FastAPI
+
+Use uv.
+
+=== .gemini/agents/tempa-reviewer.md
+---
+name: tempa-reviewer
+description: "Reviews: code"
+---
+<!-- tempa: managed by Tempa, profile golden-2, content sha256:reviewer. tempa sync overwrites changes. -->
+
+Review code, carefully.
+
+=== .gemini/skills/tempa-tdd-workflow/SKILL.md
+---
+name: tempa-tdd-workflow
+description: Test first
+---
+<!-- tempa: managed by Tempa, profile golden-2, content sha256:77aa. tempa sync overwrites changes. -->
+
+
+Write the test first.
+
+=== .gemini/skills/tempa-tdd-workflow/checklist.md
+<!-- tempa: managed by Tempa, profile golden-2, content sha256:77aa. tempa sync overwrites changes. -->
+
+- red
+- green
+- refactor
+
+=== .git/info/exclude
+*.swp
+
+# >>> tempa (managed by tempa sync; do not edit this block)
+/.claude/agents/tempa-reviewer.md
+/.claude/agents/tempa-test-planner.md
+/.claude/commands/tempa-compare.md
+/.claude/commands/tempa-release.md
+/.claude/commands/tempa-review.md
+/.claude/rules/tempa-python-fastapi.md
+/.claude/rules/tempa-security.md
+/.claude/skills/tempa-release/SKILL.md
+/.claude/skills/tempa-release/scripts/release.sh
+/.claude/skills/tempa-tdd-workflow/SKILL.md
+/.claude/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa
+
+# >>> tempa:gemini-cli (managed by tempa sync; do not edit this block)
+/.gemini/agents/tempa-reviewer.md
+/.gemini/skills/tempa-tdd-workflow/SKILL.md
+/.gemini/skills/tempa-tdd-workflow/checklist.md
+/GEMINI.md
+# <<< tempa:gemini-cli
+

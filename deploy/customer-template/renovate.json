@@ -1,0 +1,85 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Tempa upgrades for one customer installation (deploy/customer-template, TEMPA-345). Devleaps merges the pull request in the customer's change window after the pre-checks of docs/operations/operate.md; nothing merges by itself.",
+  "extends": ["config:recommended", ":dependencyDashboard", ":disableRateLimiting"],
+  "timezone": "Europe/Amsterdam",
+  "enabledManagers": ["custom.regex"],
+  "automerge": false,
+  "labels": ["tempa-upgrade"],
+  "reviewersFromCodeOwners": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Tempa chart's version in helm/Chart.yaml (the release without the v).",
+      "managerFilePatterns": ["/(^|/)helm/Chart\\.yaml$/"],
+      "matchStrings": [
+        "version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*\\n\\s*repository: oci://ghcr\\.io/devleaps/charts"
+      ],
+      "depNameTemplate": "tempa-chart",
+      "packageNameTemplate": "Devleaps/tempa",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "The tempa-api and tempa-web image tags in helm/values.yaml, of any edition (tempa-enterprise-api and the like, docs/releases.md \"Images\").",
+      "managerFilePatterns": ["/(^|/)helm/values\\.yaml$/"],
+      "matchStrings": [
+        "repository: ghcr\\.io/devleaps/(?<depName>tempa-(?:(?:community|enterprise|cloud)-)?(?:api|web))\\s*\\n(?:\\s*#.*\\n)*\\s*tag: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "packageNameTemplate": "Devleaps/tempa",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "tempa_version in the Azure Container Apps tfvars: both images and the Terraform module's tag.",
+      "managerFilePatterns": ["/(^|/)azure-container-apps/terraform\\.tfvars$/"],
+      "matchStrings": ["tempa_version\\s*=\\s*\"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "tempa_version",
+      "packageNameTemplate": "Devleaps/tempa",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Tempa moves as one set: the chart, tempa-api and tempa-web on the same release, in one pull request, opened in the customer's change window (Tuesday 06:00-10:00 Europe/Amsterdam; change it per customer).",
+      "matchManagers": ["custom.regex"],
+      "groupName": "Tempa",
+      "groupSlug": "tempa",
+      "commitMessageTopic": "Tempa",
+      "schedule": ["* 6-9 * * 2"],
+      "automerge": false,
+      "prBodyNotes": [
+        "Operate runbook: pre-checks (`tempa-admin upgrade-check`), upgrade, post-checks (`tempa-admin doctor`, the status report), rollback. Merge only in the change window."
+      ]
+    },
+    {
+      "description": "Channel stable (docs/releases.md): only releases promoted to stable, which carry the git tag stable-vX.Y.Z. For an lts customer use ^v(?<version>\\d+\\.\\d+\\.\\d+)$ here (every vX.Y.Z tag; the next rule keeps it on the line).",
+      "matchDepNames": ["tempa-chart"],
+      "extractVersion": "^stable-v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "description": "The same for the image tags and tempa_version, which keep their v. For lts: ^(?<version>v\\d+\\.\\d+\\.\\d+)$.",
+      "matchDepNames": [
+        "tempa-api",
+        "tempa-web",
+        "tempa-community-api",
+        "tempa-community-web",
+        "tempa-enterprise-api",
+        "tempa-enterprise-web",
+        "tempa-cloud-api",
+        "tempa-cloud-web",
+        "tempa_version"
+      ],
+      "extractVersion": "^stable-(?<version>v\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "description": "Moving up a major (stable) waits for approval on the Dependency Dashboard. For an lts customer set matchUpdateTypes to [\"major\", \"minor\"]: only patch releases of the current line (release/X.Y) come by themselves, and the move to the next LTS line waits for approval.",
+      "matchManagers": ["custom.regex"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

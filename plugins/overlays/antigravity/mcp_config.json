@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tempa": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/bin/tempa-launch.mjs", "mcp", "--harness", "antigravity"]
+    }
+  }
+}

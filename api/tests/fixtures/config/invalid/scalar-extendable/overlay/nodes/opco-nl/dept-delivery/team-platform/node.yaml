@@ -1,0 +1,6 @@
+kind: team
+id: team-platform
+name: Platform
+repos: [github.com/Devleaps/shop, github.com/Devleaps/billing-api]
+settings:
+  sync_interval: { mode: extendable, value: 5m }

@@ -1,0 +1,15 @@
+{
+  "type": "tool.pre",
+  "harness": "claude-code",
+  "harness_version": "2.1.0",
+  "session_id": "6f1c0e2a-1111-2222-3333-444455556666",
+  "cwd": "/home/dev/project",
+  "repo": "github.com/Devleaps/shop",
+  "timestamp": "2026-10-17T12:00:00Z",
+  "tool": {
+    "name": "Bash",
+    "kind": "shell",
+    "input": { "command": "git push --force", "description": "Push" }
+  },
+  "prompt": null
+}

@@ -1,0 +1,12 @@
+packages:
+  - client
+  - web
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+
+# Next pins postcss 8.4.31, which has open advisories (GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849,
+# GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp). Drop this once next ships postcss >=8.5.23 itself.
+overrides:
+  next>postcss: ^8.5.23

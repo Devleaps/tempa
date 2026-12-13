@@ -1,0 +1,126 @@
+# Helm values for the open-telemetry/opentelemetry-collector chart (tested against chart 0.175.x).
+#
+#   helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+#   helm install tempa-otel-collector open-telemetry/opentelemetry-collector -f deploy/otel-collector/values.yaml
+#
+# The collector is internal: only tempa-api (TEMPA_OTEL_COLLECTOR_URL=http://tempa-otel-collector:4318) talks
+# to it, clients send OTLP to tempa-api's /v1/otlp ingest. See docs/telemetry.md.
+#
+# Secrets come from the `tempa-otel-collector` Secret:
+#   TEMPA_COLLECTOR_TOKEN   same value as TEMPA_OTEL_COLLECTOR_TOKEN on tempa-api
+#   CLICKHOUSE_ENDPOINT     Scaleway Data Warehouse for ClickHouse, native TLS: tcp://<host>:9440?secure=true
+#   CLICKHOUSE_USERNAME, CLICKHOUSE_PASSWORD
+
+mode: deployment
+replicaCount: 1
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+  tag: "0.162.0"
+command:
+  name: otelcol-contrib
+
+extraEnvs:
+  - name: CLICKHOUSE_DATABASE
+    value: tempa
+extraEnvsFrom:
+  - secretRef:
+      name: tempa-otel-collector
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: true
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  metrics:
+    enabled: false
+
+service:
+  type: ClusterIP
+
+# alternateConfig replaces the chart's default pipelines (jaeger, zipkin, prometheus, debug) instead of
+# merging with them. It must stay identical to config.yaml; api/tests/test_telemetry_deploy.py checks that.
+alternateConfig:
+  extensions:
+    health_check:
+      endpoint: 0.0.0.0:13133
+    bearertokenauth:
+      token: ${env:TEMPA_COLLECTOR_TOKEN}
+
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+          auth:
+            authenticator: bearertokenauth
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    filter/unstamped:
+      error_mode: ignore
+      log_conditions:
+        - resource.attributes["tempa.tenant"] == nil or resource.attributes["tempa.device"] == nil
+      metric_conditions:
+        - resource.attributes["tempa.tenant"] == nil or resource.attributes["tempa.device"] == nil
+      trace_conditions:
+        - resource.attributes["tempa.tenant"] == nil or resource.attributes["tempa.device"] == nil
+    transform/content:
+      error_mode: ignore
+      log_statements:
+        - delete_matching_keys(log.attributes, "^(prompt|prompt_text|user_prompt|response|response.model_output|tool_parameters|tool_input|tool.output|full_command|body|body_ref|hook_definitions|new_context|system_prompt|workspace.host_paths|function_args|request_text|response_text|arguments|output|content|decision_reason|title|url|branch)$") where resource.attributes["tempa.content"] != "true"
+        - delete_key(log.attributes, "error") where resource.attributes["tempa.content"] != "true" and not IsBool(log.attributes["error"])
+        - 'delete_key(log.attributes, "command_shape") where log.attributes["command_shape"] != nil and not IsMatch(log.attributes["command_shape"], "^(?:mcp:[A-Za-z0-9_.-]{1,64}(?:/[A-Za-z0-9_.-]{1,64})?:[A-Za-z0-9_.-]{1,64}|(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,63}|<script>)(?: [a-z][a-z0-9_-]{0,30}){0,2}(?: path:(?:absolute|home|outside-repo|repo-relative))?(?: [+] (?:[A-Za-z0-9][A-Za-z0-9._+-]{0,63}|<script>)(?: [a-z][a-z0-9_-]{0,30}){0,2}(?: path:(?:absolute|home|outside-repo|repo-relative))?){0,2})$")'
+      trace_statements:
+        - delete_matching_keys(span.attributes, "^(gen_ai.prompt|gen_ai.completion|gen_ai.input.messages|gen_ai.output.messages|gen_ai.system_instructions|gen_ai.tool.call.arguments|gen_ai.tool.call.result|gen_ai.tool.definitions)$") where resource.attributes["tempa.content"] != "true"
+
+  exporters:
+    clickhouse:
+      endpoint: ${env:CLICKHOUSE_ENDPOINT}
+      database: ${env:CLICKHOUSE_DATABASE:-tempa}
+      username: ${env:CLICKHOUSE_USERNAME}
+      password: ${env:CLICKHOUSE_PASSWORD}
+      create_schema: true
+      async_insert: true
+      timeout: 10s
+      sending_queue:
+        batch:
+          flush_timeout: 5s
+          min_size: 5000
+      retry_on_failure:
+        enabled: true
+        max_elapsed_time: 300s
+
+  service:
+    extensions: [health_check, bearertokenauth]
+    pipelines:
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, filter/unstamped, transform/content]
+        exporters: [clickhouse]
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter, filter/unstamped]
+        exporters: [clickhouse]
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, filter/unstamped, transform/content]
+        exporters: [clickhouse]

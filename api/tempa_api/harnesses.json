@@ -1,0 +1,282 @@
+{
+  "$comment": "Generated from client/src/harness/matrices.ts and degrade.ts. Do not edit: run `TEMPA_WRITE_HARNESSES=1 pnpm --filter @devleaps/tempa test harness` (docs/harnesses.md).",
+  "capabilities": [
+    "standards",
+    "skills",
+    "commands",
+    "subagents",
+    "deny",
+    "ask",
+    "mcp_proxy",
+    "telemetry",
+    "lock_down"
+  ],
+  "harnesses": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "support": "supported",
+      "epic": "TEMPA-E1",
+      "fail_mode": "closed",
+      "capabilities": {
+        "standards": {
+          "level": "native",
+          "how": "`.claude/rules/tempa-*.md` and the SessionStart summary"
+        },
+        "skills": {
+          "level": "native",
+          "how": "`.claude/skills/tempa-<name>/SKILL.md`"
+        },
+        "commands": {
+          "level": "native",
+          "how": "`.claude/commands/tempa-*.md`"
+        },
+        "subagents": {
+          "level": "native",
+          "how": "`.claude/agents/tempa-*.md`"
+        },
+        "deny": {
+          "level": "native",
+          "how": "PreToolUse `permissionDecision: deny`; exit 2 and `onFailure: block`"
+        },
+        "ask": {
+          "level": "native",
+          "how": "PreToolUse `permissionDecision: ask`"
+        },
+        "mcp_proxy": {
+          "level": "native",
+          "how": "the plugin's `.mcp.json` starts `tempa mcp`"
+        },
+        "telemetry": {
+          "level": "native",
+          "how": "OTEL `env` in `~/.claude/settings.json`; tokens, cost, tool decisions"
+        },
+        "lock_down": {
+          "level": "native",
+          "how": "`managed-settings.json` through MDM"
+        }
+      }
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "support": "supported",
+      "epic": "TEMPA-E14",
+      "fail_mode": "open",
+      "capabilities": {
+        "standards": {
+          "level": "degraded",
+          "rule": "standards-within-size-cap",
+          "how": "`AGENTS.md`, 32 KiB combined by default"
+        },
+        "skills": {
+          "level": "native",
+          "how": "`.agents/skills`"
+        },
+        "commands": {
+          "level": "degraded",
+          "rule": "commands-as-skills",
+          "how": "custom prompts are deprecated in favour of skills"
+        },
+        "subagents": {
+          "level": "native",
+          "how": "TOML in `.codex/agents`"
+        },
+        "deny": {
+          "level": "native",
+          "how": "PreToolUse `permissionDecision: deny` or exit 2; other errors and timeouts let the call run"
+        },
+        "ask": {
+          "level": "degraded",
+          "rule": "ask-as-deny",
+          "how": "hooks have no ask; execpolicy `prefix_rules` with `prompt` for shell prefixes (TEMPA-143)"
+        },
+        "mcp_proxy": {
+          "level": "native",
+          "how": "`[mcp_servers.<name>]` in `config.toml`"
+        },
+        "telemetry": {
+          "level": "degraded",
+          "rule": "telemetry-without-cost",
+          "how": "`-c otel.*` from the `codex` wrapper (TEMPA-147); `codex.tool_decision` and tokens, no cost"
+        },
+        "lock_down": {
+          "level": "native",
+          "how": "`requirements.toml` (managed hooks, MCP, marketplaces) through MDM"
+        }
+      }
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "support": "supported",
+      "epic": "TEMPA-E15",
+      "fail_mode": "open",
+      "capabilities": {
+        "standards": {
+          "level": "native",
+          "how": "`GEMINI.md`, or `AGENTS.md` through `context.fileName`"
+        },
+        "skills": {
+          "level": "native",
+          "how": "extension `skills/`"
+        },
+        "commands": {
+          "level": "native",
+          "how": "extension `commands/*.toml`"
+        },
+        "subagents": {
+          "level": "native",
+          "how": "extension `agents/`"
+        },
+        "deny": {
+          "level": "native",
+          "how": "BeforeTool `decision: deny` or exit 2 with a reason; a timeout, exit 1 or no answer lets the call run"
+        },
+        "ask": {
+          "level": "native",
+          "how": "BeforeTool `decision: ask` from v0.36.0; `ask-as-deny` for an older or unknown version"
+        },
+        "mcp_proxy": {
+          "level": "native",
+          "how": "extension `mcpServers` (`tempa mcp --harness gemini-cli`); `mcp.allowed` in system settings for locked tenants"
+        },
+        "telemetry": {
+          "level": "degraded",
+          "rule": "telemetry-without-cost",
+          "how": "OTLP through the `gemini` wrapper; `tool_call` events with the decision, no cost; `logPrompts` false"
+        },
+        "lock_down": {
+          "level": "degraded",
+          "rule": "lock-down-advisory",
+          "how": "system settings (hooks, yolo off, `mcp.allowed`) and admin policies through MDM, bypassable with `GEMINI_CLI_SYSTEM_SETTINGS_PATH`"
+        }
+      }
+    },
+    {
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "support": "supported",
+      "epic": "TEMPA-E16",
+      "fail_mode": "open-on-timeout",
+      "capabilities": {
+        "standards": {
+          "level": "native",
+          "how": "`.github/instructions/*.instructions.md` with `applyTo`, `AGENTS.md`"
+        },
+        "skills": {
+          "level": "native",
+          "how": "`.github/skills`"
+        },
+        "commands": {
+          "level": "degraded",
+          "rule": "commands-as-skills",
+          "how": "the Copilot CLI has no command files; a skill in `.github/skills` is invoked as `/<name>` (TEMPA-162)"
+        },
+        "subagents": {
+          "level": "native",
+          "how": "`.github/agents/*.agent.md`"
+        },
+        "deny": {
+          "level": "native",
+          "how": "preToolUse `deny`; command hooks fail closed on errors, open on timeout"
+        },
+        "ask": {
+          "level": "native",
+          "how": "preToolUse `ask`; the harness turns it into deny in prompt mode (`-p`), autopilot and the cloud agent"
+        },
+        "mcp_proxy": {
+          "level": "native",
+          "how": "the plugin's `mcp.json`, the session's directory as `TEMPA_PROJECT_DIR`; `allowedMcpServers`"
+        },
+        "telemetry": {
+          "level": "degraded",
+          "rule": "decisions-from-hook",
+          "how": "`COPILOT_OTEL_ENABLED` (HTTP); tokens and AIU cost units; its permission spans are not read yet"
+        },
+        "lock_down": {
+          "level": "native",
+          "how": "`managed-settings.json` (MDM, `.github-private`, file) and `policy.d` hooks"
+        }
+      }
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "support": "supported",
+      "epic": "TEMPA-E17",
+      "fail_mode": "closed",
+      "capabilities": {
+        "standards": {
+          "level": "native",
+          "how": "`.agents/rules/tempa-<name>.md` with a `trigger` (`always_on`, or `glob` from `paths`)"
+        },
+        "skills": {
+          "level": "native",
+          "how": "`.agents/skills/tempa-<name>/`, shared with Codex's render"
+        },
+        "commands": {
+          "level": "degraded",
+          "rule": "commands-as-skills",
+          "how": "plugins carry no commands and workflows are retired; the CLI offers a skill as `/<name>`"
+        },
+        "subagents": {
+          "level": "native",
+          "how": "`.agents/agents/tempa-<name>.md`"
+        },
+        "deny": {
+          "level": "native",
+          "how": "PreToolUse `decision: deny` with exit 0, the reason reaches the model; the CLI blocks on a hook that fails (exit 1 or 2, a timeout, invalid JSON)"
+        },
+        "ask": {
+          "level": "native",
+          "how": "PreToolUse `force_ask`; `ask-as-deny` headless, where `agy -p` denies a forced ask without the reason and ends the run; `permissions.ask` and `.deny` `command(...)` in the CLI settings"
+        },
+        "mcp_proxy": {
+          "level": "native",
+          "how": "the plugin's `mcp_config.json` (`tempa_tempa`, called through `call_mcp_tool`); the repo from the MCP roots Antigravity sends, else the hook's workspace; `mcp(tempa_tempa/*)` allowed in the CLI settings"
+        },
+        "telemetry": {
+          "level": "degraded",
+          "rule": "telemetry-from-hook",
+          "how": "no OTLP export; sessions, turns, decisions and the model from Tempa's hook, no tokens or cost"
+        },
+        "lock_down": {
+          "level": "degraded",
+          "rule": "lock-down-advisory",
+          "how": "user-level files only: a hook group and deny entries an MDM merges per user (`tempa lockdown antigravity`); the Gemini Enterprise MCP allowlist"
+        }
+      }
+    }
+  ],
+  "degrade_rules": {
+    "ask-as-deny": {
+      "capability": "ask",
+      "summary": "The hook cannot ask for confirmation, so an ask becomes a deny whose reason tells the developer how to go on."
+    },
+    "standards-within-size-cap": {
+      "capability": "standards",
+      "summary": "The instructions file has a size cap: locked standards go first, the rest as a summary plus a pointer to the full text."
+    },
+    "commands-as-skills": {
+      "capability": "commands",
+      "summary": "The harness has no (or deprecated) custom commands, so commands are rendered as skills."
+    },
+    "telemetry-without-cost": {
+      "capability": "telemetry",
+      "summary": "Tokens and tool decisions are mapped, but the harness reports no cost, so cost KPIs stay empty."
+    },
+    "decisions-from-hook": {
+      "capability": "telemetry",
+      "summary": "The harness emits no permission-decision events, so decisions come only from what Tempa's hook reports."
+    },
+    "telemetry-from-hook": {
+      "capability": "telemetry",
+      "summary": "The harness exports no telemetry, so sessions, turns, tool decisions and the model come only from Tempa's hook; no tokens or cost."
+    },
+    "lock-down-advisory": {
+      "capability": "lock_down",
+      "summary": "Managed settings exist but a developer can bypass them, so Tempa shows locked items as advisory for this harness."
+    }
+  }
+}

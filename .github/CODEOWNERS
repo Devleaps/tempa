@@ -1,0 +1,14 @@
+# Code owners (TEMPA-239, review 2026-11-07 S29). What these paths hold reaches developers' machines or the
+# public plugin repositories, so a change needs a review from an owner. Effective once branch protection on main
+# requires code owner reviews (docs/operations/plugin-release.md).
+
+# Everything else: the maintainers (GOVERNANCE.md). First, so the specific rules below win (the last match counts).
+* @joosthofman
+
+# Workflows, actions and this file: what runs with the release secrets and publishes.
+/.github/ @joosthofman
+
+# The plugins every harness installs, and the code that assembles and publishes them.
+/plugins/ @joosthofman
+/client/build-plugins.mjs @joosthofman
+/client/plugins/ @joosthofman

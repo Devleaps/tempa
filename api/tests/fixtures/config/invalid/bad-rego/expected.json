@@ -1,0 +1,5 @@
+{
+  "file": "policies/universal/broken.rego",
+  "line": 4,
+  "message": "Rego does not compile"
+}

@@ -1,0 +1,110 @@
+{{- $c := dict "root" . "component" "web" -}}
+{{- $api := dict "root" . "component" "api" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "tempa.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tempa.componentLabels" $c | nindent 8 }}
+        {{- with .Values.web.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        {{- with .Values.web.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.web.topologySpread }}
+      {{- include "tempa.topologySpread" $c | nindent 6 }}
+      {{- end }}
+      containers:
+        - name: web
+          image: {{ include "tempa.image" (dict "root" . "image" .Values.web.image) }}
+          imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3100
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          envFrom:
+            - secretRef:
+                name: {{ include "tempa.secretName" (dict "root" . "which" "web") }}
+          # TEMPA_WEB_URL: every redirect is built from it, never from request headers. TEMPA_API_URL: server-side
+          # only, tempa-web calls tempa-api inside the cluster with the signed-in person's token. `web.env` wins.
+          {{- $derived := dict "NODE_ENV" "production" "HOSTNAME" "0.0.0.0" "PORT" "3100" "TEMPA_WEB_URL" (include "tempa.publicUrl" .) "TEMPA_API_URL" (printf "http://%s:%v" (include "tempa.name" $api) .Values.api.service.port) }}
+          env:
+            {{- range $name, $value := merge (deepCopy .Values.web.env) $derived }}
+            - { name: {{ $name }}, value: {{ $value | toString | quote }} }
+            {{- end }}
+            {{- with .Values.web.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            # Next.js writes only its cache.
+            - { name: next-cache, mountPath: /app/web/.next/cache }
+            {{- with .Values.web.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          readinessProbe:
+            {{- toYaml .Values.web.readinessProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.web.livenessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: next-cache
+          emptyDir: { sizeLimit: 256Mi }
+        {{- with .Values.web.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.web.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.web.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.web.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  type: {{ .Values.web.service.type }}
+  selector:
+    {{- include "tempa.selector" $c | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.web.service.port }}
+      targetPort: http

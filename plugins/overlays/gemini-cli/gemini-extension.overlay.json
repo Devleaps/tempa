@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tempa": {
+      "command": "node",
+      "args": ["${extensionPath}${/}bin${/}tempa-launch.mjs", "mcp", "--harness", "gemini-cli"],
+      "cwd": "${workspacePath}"
+    }
+  }
+}

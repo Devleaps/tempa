@@ -1,0 +1,145 @@
+=== managed-settings.json
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable"
+  },
+  "enabledPlugins": {
+    "tempa@devleaps": true
+  },
+  "extraKnownMarketplaces": {
+    "devleaps": {
+      "source": {
+        "source": "github",
+        "repo": "Devleaps/tempa"
+      },
+      "autoUpdate": true
+    }
+  },
+  "strictKnownMarketplaces": [
+    {
+      "source": "github",
+      "repo": "Devleaps/tempa"
+    }
+  ],
+  "allowedMcpServers": [
+    {
+      "serverName": "tempa"
+    }
+  ],
+  "telemetry": {
+    "enabled": true,
+    "endpoint": "https://tempa.example.com/v1/otlp",
+    "protocol": "http/protobuf",
+    "captureContent": false,
+    "lockCaptureContent": true,
+    "headersProvider": {
+      "path": "/usr/local/bin/tempa",
+      "args": [
+        "otel-headers",
+        "--harness",
+        "copilot"
+      ]
+    }
+  }
+}
+
+=== policy.d/50-tempa.json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "/usr/local/bin/tempa hook --harness copilot --event sessionStart",
+        "powershell": "& 'C:\\Program Files\\Tempa\\tempa.cmd' hook --harness copilot --event sessionStart; exit $LASTEXITCODE",
+        "timeoutSec": 15
+      }
+    ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "/usr/local/bin/tempa hook --harness copilot --event userPromptSubmitted",
+        "powershell": "& 'C:\\Program Files\\Tempa\\tempa.cmd' hook --harness copilot --event userPromptSubmitted; exit $LASTEXITCODE",
+        "timeoutSec": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "/usr/local/bin/tempa hook --harness copilot --event preToolUse",
+        "powershell": "& 'C:\\Program Files\\Tempa\\tempa.cmd' hook --harness copilot --event preToolUse; exit $LASTEXITCODE",
+        "timeoutSec": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "/usr/local/bin/tempa hook --harness copilot --event postToolUse",
+        "powershell": "& 'C:\\Program Files\\Tempa\\tempa.cmd' hook --harness copilot --event postToolUse; exit $LASTEXITCODE",
+        "timeoutSec": 10
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "/usr/local/bin/tempa hook --harness copilot --event agentStop",
+        "powershell": "& 'C:\\Program Files\\Tempa\\tempa.cmd' hook --harness copilot --event agentStop; exit $LASTEXITCODE",
+        "timeoutSec": 10
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "bash": "/usr/local/bin/tempa hook --harness copilot --event sessionEnd",
+        "powershell": "& 'C:\\Program Files\\Tempa\\tempa.cmd' hook --harness copilot --event sessionEnd; exit $LASTEXITCODE",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}
+
+=== mdm/com.github.copilot.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>permissions.disableBypassPermissionsMode</key>
+	<string>disable</string>
+	<key>enabledPlugins</key>
+	<string>{&quot;tempa@devleaps&quot;:true}</string>
+	<key>extraKnownMarketplaces</key>
+	<string>{&quot;devleaps&quot;:{&quot;source&quot;:{&quot;source&quot;:&quot;github&quot;,&quot;repo&quot;:&quot;Devleaps/tempa&quot;},&quot;autoUpdate&quot;:true}}</string>
+	<key>strictKnownMarketplaces</key>
+	<string>[{&quot;source&quot;:&quot;github&quot;,&quot;repo&quot;:&quot;Devleaps/tempa&quot;}]</string>
+	<key>allowedMcpServers</key>
+	<string>[{&quot;serverName&quot;:&quot;tempa&quot;}]</string>
+	<key>telemetry.enabled</key>
+	<string>true</string>
+	<key>telemetry.endpoint</key>
+	<string>https://tempa.example.com/v1/otlp</string>
+	<key>telemetry.protocol</key>
+	<string>http/protobuf</string>
+	<key>telemetry.captureContent</key>
+	<string>false</string>
+	<key>telemetry.lockCaptureContent</key>
+	<string>true</string>
+	<key>telemetry.headersProvider</key>
+	<string>{&quot;path&quot;:&quot;/usr/local/bin/tempa&quot;,&quot;args&quot;:[&quot;otel-headers&quot;,&quot;--harness&quot;,&quot;copilot&quot;]}</string>
+</dict>
+</plist>
+
+=== mdm/GitHubCopilot.reg
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\GitHubCopilot]
+"permissions.disableBypassPermissionsMode"="disable"
+"enabledPlugins"="{\"tempa@devleaps\":true}"
+"extraKnownMarketplaces"="{\"devleaps\":{\"source\":{\"source\":\"github\",\"repo\":\"Devleaps/tempa\"},\"autoUpdate\":true}}"
+"strictKnownMarketplaces"="[{\"source\":\"github\",\"repo\":\"Devleaps/tempa\"}]"
+"allowedMcpServers"="[{\"serverName\":\"tempa\"}]"
+"telemetry.enabled"="true"
+"telemetry.endpoint"="https://tempa.example.com/v1/otlp"
+"telemetry.protocol"="http/protobuf"
+"telemetry.captureContent"="false"
+"telemetry.lockCaptureContent"="true"
+"telemetry.headersProvider"="{\"path\":\"/usr/local/bin/tempa\",\"args\":[\"otel-headers\",\"--harness\",\"copilot\"]}"

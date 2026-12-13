@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "SessionStart",
+  "session_id": "5c0b7f0e-2a51-4d1c-9a57-0f3d4be2c1a8",
+  "timestamp": "2026-11-01T11:59:50.000Z",
+  "cwd": "/home/dev/project",
+  "source": "new",
+  "initial_prompt": "Run echo hi"
+}

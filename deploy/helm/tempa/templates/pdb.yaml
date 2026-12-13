@@ -1,0 +1,22 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- /* A node drain evicts one replica at a time. Only with two or more: with one, minAvailable 1 would block every
+drain. */ -}}
+{{- $parts := list (list "api" .Values.api.replicas true) (list "web" .Values.web.replicas true) (list "otel-collector" .Values.collector.replicas .Values.collector.enabled) }}
+{{- range $p := $parts }}
+{{- if and (index $p 2) (gt (int (index $p 1)) 1) }}
+{{- $c := dict "root" $ "component" (index $p 0) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "tempa.selector" $c | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- end }}

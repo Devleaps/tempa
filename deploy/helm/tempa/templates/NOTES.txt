@@ -1,0 +1,36 @@
+Tempa {{ include "tempa.tag" (dict "root" . "tag" .Values.api.image.tag) }} is installed as "{{ .Release.Name }}" in namespace {{ .Release.Namespace }}.
+Public URL: {{ include "tempa.publicUrl" . }}   Tenant: {{ .Values.tenant.id }}{{ with .Values.tenant.mode }} ({{ . }}){{ end }}   Telemetry store: {{ .Values.telemetry.store }}
+{{- if .Values.postgresql.bundled.enabled }}
+
+WARNING: the bundled Postgres is for evaluation only: no backups, no high availability. Move to a managed
+Postgres before anyone relies on this installation (docs: Self-hosting, "Backups").
+{{- end }}
+{{- if .Values.secrets.create }}
+
+WARNING: secrets.create keeps the secret values in the Helm release. Use existingSecret or externalSecrets in
+production.
+{{- end }}
+
+First steps:
+
+1. Wait until tempa-api is ready (the migrations run first) and check the installation:
+
+     kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "tempa.name" (dict "root" . "component" "api") }}
+     kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "tempa.name" (dict "root" . "component" "api") }} -- tempa-admin doctor
+     helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+2. Invite the first platform owner (mailed when a mail transport is set, else the command prints the link):
+
+     kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "tempa.name" (dict "root" . "component" "api") }} -- tempa-admin bootstrap-owner you@example.com
+
+   Open the link, sign in with the login you configured (Microsoft Entra, your OIDC provider, Google, GitHub or
+   e-mail), and you are platform owner of "{{ .Values.tenant.id }}".
+
+3. Each developer installs the tempa CLI and logs in to this installation:
+
+     tempa login --endpoint {{ include "tempa.publicUrl" . }} --default
+{{- if not .Values.collector.enabled }}
+
+Telemetry stays in Tempa's own Postgres. To send it to another product as well (Azure Monitor, Elastic, Datadog,
+Grafana, Splunk), set collector.enabled and collector.config.
+{{- end }}

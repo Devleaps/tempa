@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity plugin hooks.json (at the plugin root)",
+  "x-source": "https://antigravity.google/docs/hooks and https://antigravity.google/docs/build-plugins/ (read 2026-11-05, TEMPA-176 spike): each top-level key is a named hook group with an optional `enabled`; PreToolUse and PostToolUse take `{matcher, hooks: [handler]}` (a regular expression; `\"\"` and `\"*\"` match every tool), SessionStart, PreInvocation, PostInvocation and Stop take handlers directly. A handler is `{type: \"command\", command, timeout}`, `timeout` in seconds (default 30). Command hooks run with their working directory set to the plugin root and should use relative paths. `hooks/hooks.json` is not read (CLI changelog 1.4.3).",
+  "x-unverified": "Whether plugin hooks run in the App, the standalone IDE and the editor extensions (the hooks reference lists them under \"CLI only\"), how the command is split without a shell (ACP server, Windows), and `node` on the hook's PATH (TEMPA-184, TEMPA-185).",
+  "type": "object",
+  "additionalProperties": { "$ref": "#/$defs/group" },
+  "$defs": {
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "SessionStart": { "$ref": "#/$defs/handlers" },
+        "PreInvocation": { "$ref": "#/$defs/handlers" },
+        "PostInvocation": { "$ref": "#/$defs/handlers" },
+        "Stop": { "$ref": "#/$defs/handlers" },
+        "PreToolUse": { "$ref": "#/$defs/matched" },
+        "PostToolUse": { "$ref": "#/$defs/matched" }
+      }
+    },
+    "matched": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["hooks"],
+        "additionalProperties": false,
+        "properties": {
+          "matcher": { "type": "string" },
+          "hooks": { "$ref": "#/$defs/handlers" }
+        }
+      }
+    },
+    "handlers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["command"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "const": "command" },
+          "command": { "type": "string", "minLength": 1 },
+          "timeout": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

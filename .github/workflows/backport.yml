@@ -1,0 +1,119 @@
+---
+name: Backport
+
+# Our own backport bot (TEMPA-339, docs/releases.md#backports): no third-party action, app or token. A pull request
+# merged into main with the label backport-X.Y (added before or after the merge) gets a cherry-pick pull request into
+# release/X.Y, opened with the GITHUB_TOKEN. On a conflict, or when the token may not push the change (it touches
+# .github/workflows/), the bot comments on the original pull request with the commands to do it by hand. The git
+# side is scripts/backport.sh (tested by scripts/test-backport.sh in CI).
+#
+# pull_request_target runs this file and the script from main with a write token. It never checks out or runs the
+# pull request's code: it cherry-picks the merge commit, which is already on main, and passes the title through the
+# environment. Pull requests opened with the GITHUB_TOKEN do not start workflows: close and reopen the backport pull
+# request to run CI (and the sign-off check) on it.
+#
+# Sign-off (REQUIRE_SIGNOFF, scripts/check-signoff.sh): the cherry-pick keeps the squash commit's author and its
+# message, which carries the author's Signed-off-by from the original pull request, so the check passes as it did
+# there. The bot only commits as the committer and never adds a Signed-off-by of its own.
+on:
+  pull_request_target:
+    types: [closed, labeled]
+
+permissions: {}
+
+jobs:
+  backport:
+    if: >-
+      github.repository == 'Devleaps/tempa' &&
+      github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main' &&
+      (github.event.action == 'closed' && contains(join(github.event.pull_request.labels.*.name, ' '), 'backport-') ||
+      github.event.action == 'labeled' && startsWith(github.event.label.name, 'backport-'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: backport-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      TITLE: ${{ github.event.pull_request.title }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      ACTION: ${{ github.event.action }}
+      LABEL: ${{ github.event.label.name }}
+      LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Open the backport pull requests
+        run: |
+          set -uo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Copied out of the checkout: the cherry-picks switch the work tree to release branches.
+          cp scripts/backport.sh "$RUNNER_TEMP/backport.sh"
+
+          comment() { gh pr comment "$PR" -R "$REPO" --body "$1" > /dev/null || true; }
+
+          manual() {
+            local line=$1 why=$2
+            # shellcheck disable=SC2016 # Markdown backticks, not a command substitution
+            comment "$(printf '%s\n\n%s\n\n```sh\n%s\n```' \
+              "Backport to \`release/$line\` failed: $why." \
+              "Do it by hand:" \
+              "git fetch origin
+          git switch -c backport/$PR-to-$line origin/release/$line
+          git cherry-pick -x $MERGE_SHA   # resolve, git add, git cherry-pick --continue
+          git push -u origin backport/$PR-to-$line
+          gh pr create --base release/$line --title \"[$line] <title>\" --body \"Backport of #$PR\"")"
+          }
+
+          backport() {
+            local line=$1 target="release/$1" branch code body url
+            branch=$(bash "$RUNNER_TEMP/backport.sh" pick "$MERGE_SHA" "$line" "$PR")
+            code=$?
+            case $code in
+              0) ;;
+              3)
+                comment "Backport to \`$target\` skipped: there is no such branch (cut-release-branch.yml starts a line)."
+                return
+                ;;
+              4)
+                echo "backport/$PR-to-$line exists already: nothing to do for $line."
+                return
+                ;;
+              5)
+                manual "$line" "the cherry-pick of $MERGE_SHA has conflicts"
+                return
+                ;;
+              *)
+                manual "$line" "the backport script failed (exit $code; see the workflow run)"
+                return
+                ;;
+            esac
+            if ! git push -q origin "$branch"; then
+              manual "$line" "the bot may not push this change (a change to .github/workflows/ needs a person)"
+              return
+            fi
+            # shellcheck disable=SC2016 # Markdown backticks, not a command substitution
+            body=$(printf 'Backport of #%s to `%s` (%s), opened by the backport bot.\n\nCI does not start on a pull request the bot opens: close and reopen this one to run it.' \
+              "$PR" "$target" "$MERGE_SHA")
+            if url=$(gh pr create -R "$REPO" --base "$target" --head "$branch" --title "[$line] $TITLE" --body "$body"); then
+              comment "Backport to \`$target\`: $url"
+            else
+              manual "$line" "the pull request could not be opened"
+            fi
+          }
+
+          if [ "$ACTION" = labeled ]; then labels=$LABEL; else labels=$LABELS; fi
+          set -f # the labels are words, never globs
+          # shellcheck disable=SC2086 # split into one argument per label on purpose
+          for line in $(bash "$RUNNER_TEMP/backport.sh" lines $labels); do
+            backport "$line"
+          done

@@ -1,0 +1,55 @@
+# CI: a large installation. ClickHouse in the release, the collector, a Traefik IngressRoute, Secrets from an
+# External Secrets store, egress allow-lists, three replicas, an enterprise licence.
+host: tempa.example.com
+tenant:
+  id: acme
+  mode: ""
+api:
+  replicas: 3
+  env:
+    TEMPA_CONFIG_REPO: example/tempa-config
+    TEMPA_MAIL_TRANSPORT: smtp
+    TEMPA_SMTP_HOST: smtp.example.com
+web:
+  replicas: 3
+telemetry:
+  store: clickhouse
+collector:
+  enabled: true
+  replicas: 2
+clickhouse:
+  bundled:
+    enabled: true
+    persistence:
+      storageClass: fast-retain
+externalSecrets:
+  enabled: true
+  secretStoreRef:
+    name: vault
+  api:
+    dataFrom:
+      - extract: { key: tempa/api }
+  migrate:
+    data:
+      - secretKey: TEMPA_DATABASE_URL
+        remoteRef: { key: tempa/owner, property: url }
+  web:
+    data:
+      - secretKey: TEMPA_WEB_SESSION_SECRET
+        remoteRef: { key: tempa/web, property: session-secret }
+ingress:
+  enabled: false
+traefikIngressRoute:
+  enabled: true
+  tls:
+    certResolver: letsencrypt
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+      podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+  egress:
+    enabled: true
+    databaseCidr: 10.0.12.5/32
+licence:
+  existingSecret: tempa-licence
+  key: tempa.licence

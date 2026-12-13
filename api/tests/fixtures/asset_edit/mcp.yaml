@@ -1,0 +1,5 @@
+name: atlas
+description: Company knowledge
+url: https://atlas.example.com/mcp
+auth: none
+tools: [search, fetch]

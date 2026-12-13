@@ -1,0 +1,30 @@
+# Azure Monitor / Application Insights (contrib's `azuremonitor` exporter): logs as traces, spans as
+# dependencies and requests, metrics as custom metrics. docs/telemetry.md, "Sending telemetry to your own OTEL
+# product".
+#
+# Environment:
+#   APPLICATIONINSIGHTS_CONNECTION_STRING   the Application Insights resource's connection string (a secret)
+
+exporters:
+  azuremonitor:
+    connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+    sending_queue:
+      enabled: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
+
+service:
+  pipelines:
+    logs/azuremonitor:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [azuremonitor]
+    metrics/azuremonitor:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [azuremonitor]
+    traces/azuremonitor:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [azuremonitor]

@@ -1,0 +1,326 @@
+#!/bin/sh
+# Tempa launcher for every harness's plugin (TEMPA-003 spike: never call `node` directly from a hook).
+#
+# A standalone tempa binary for this machine comes first (TEMPA-112, docs/binaries.md): bin/tempa-<os>-<arch>
+# next to this script, or TEMPA_BINARY. It has Node inside, so it needs none. When it cannot be executed (exit
+# 126 or 127: the wrong architecture, a quarantine block), the launcher falls back to Node as below.
+#
+# Finds Node 20+ and the tempa CLI, then runs `node <tempa> "$@"`. The released plugin carries its own CLI
+# (bin/tempa.mjs, added by the release-cli workflow), which always matches these hooks, so that comes first.
+# Claude Code started from an IDE or the desktop app often has a minimal PATH without nvm or Homebrew, so the
+# launcher also looks in the usual places and in the paths `tempa login` / `tempa doctor` remember in
+# ~/.tempa/node-path and ~/.tempa/cli-path. Running the bundled CLI, it records its own path in
+# ~/.tempa/launcher-path, for the `tempa` command that /tempa:install-cli puts on your PATH.
+#
+# When it cannot start tempa, a hook call still gets a proper answer that explains the fix: in Claude Code
+# PreToolUse is denied and prompts are blocked (fail closed), SessionStart gets a warning; any other harness
+# gets exit 2 with the fix on stderr on a gate, and exit 0 with it on an event that cannot stop anything.
+# Anything else exits 127.
+#
+# When tempa ends a hook with a status other than its own 0 and 2 (a crash, for example Node dying at exit on
+# Windows after the answer was written), an event that cannot stop anything (Stop, SessionStart, PostToolUse, ...)
+# gets exit 0 with a note on stderr: exit 2 would, for example, keep Claude Code from stopping. A gate (a tool
+# call, a prompt) gets the answer tempa already wrote, or fails closed with exit 2 when there is none.
+#
+# Overrides: TEMPA_BINARY (a standalone tempa), TEMPA_NODE (a node binary), TEMPA_CLI (tempa's JS entry point;
+# it also skips the binary), TEMPA_HOME (default ~/.tempa).
+
+tempa_home=${TEMPA_HOME:-${HOME:-}/.tempa}
+
+node_major() {
+  "$1" -v 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\)\..*/\1/p'
+}
+
+# `node -v` starts a process on every hook, so a node that passed is remembered in ~/.tempa/node-ok by its
+# listing: inode, size and time change when the binary is replaced, and a new one is asked again.
+usable_node() {
+  [ -n "$1" ] && [ -f "$1" ] && [ -x "$1" ] || return 1
+  listing=$(ls -lLni "$1" 2>/dev/null) || listing=
+  remembered=
+  [ -r "$tempa_home/node-ok" ] && IFS= read -r remembered <"$tempa_home/node-ok"
+  [ -n "$listing" ] && [ "$listing" = "$remembered" ] && return 0
+  major=$(node_major "$1")
+  [ -n "$major" ] && [ "$major" -ge 20 ] || return 1
+  [ -z "$listing" ] || (umask 077 && mkdir -p "$tempa_home" && printf '%s\n' "$listing" >"$tempa_home/node-ok.$$" &&
+    mv -f "$tempa_home/node-ok.$$" "$tempa_home/node-ok") 2>/dev/null
+  return 0
+}
+
+read_file() {
+  [ -r "$1" ] && head -n 1 "$1"
+}
+
+find_node() {
+  for candidate in "${TEMPA_NODE:-}" "$(read_file "$tempa_home/node-path")" "$(command -v node 2>/dev/null)"; do
+    if usable_node "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  # TEMPA_LAUNCH_PATH_ONLY=1 (tests): no well-known locations.
+  [ -z "${TEMPA_LAUNCH_PATH_ONLY:-}" ] || return 0
+  for candidate in "${HOME:-}/.volta/bin/node" /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node \
+    "${HOME:-}/.local/share/mise/shims/node" "${HOME:-}/.asdf/shims/node"; do
+    if usable_node "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  # nvm and fnm installs, newest names first.
+  # shellcheck disable=SC2012 # the globs are fixed paths; ls only sorts and drops non-matches
+  ls -1d "${HOME:-}"/.nvm/versions/node/v*/bin/node \
+    "${HOME:-}"/.local/share/fnm/node-versions/v*/installation/bin/node \
+    "${HOME:-}/Library/Application Support/fnm/node-versions"/v*/installation/bin/node 2>/dev/null |
+    sort -r | while IFS= read -r candidate; do
+    if usable_node "$candidate"; then
+      printf '%s\n' "$candidate"
+      break
+    fi
+  done
+}
+
+# A JavaScript CLI, not the ~/.local/bin/tempa shell wrapper that /tempa:install-cli writes (it runs this).
+usable_cli() {
+  [ -n "$1" ] && [ -f "$1" ] || return 1
+  case $(head -c 200 "$1" 2>/dev/null | sed -n '2p') in
+    "# Installed by /tempa:install-cli"*) return 1 ;;
+  esac
+}
+
+find_cli() {
+  node_dir=$(dirname "$1")
+  for candidate in "${TEMPA_CLI:-}" "$bundled" "$(read_file "$tempa_home/cli-path")" \
+    "$(command -v tempa 2>/dev/null)" "$node_dir/tempa"; do
+    if usable_cli "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  [ -z "${TEMPA_LAUNCH_PATH_ONLY:-}" ] || return 1
+  for candidate in "${HOME:-}/.npm-global/bin/tempa" "${HOME:-}/.local/bin/tempa" /opt/homebrew/bin/tempa \
+    /usr/local/bin/tempa; do
+    if usable_cli "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# This machine as the binaries name it (client/sea/build.ts): darwin-arm64, linux-x64, win-x64, ...
+host_target() {
+  case $(uname -s 2>/dev/null) in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    MINGW* | MSYS* | CYGWIN*) os=win ;;
+    *) return 1 ;;
+  esac
+  case $(uname -m 2>/dev/null) in
+    x86_64 | amd64) arch=x64 ;;
+    arm64 | aarch64) arch=arm64 ;;
+    *) return 1 ;;
+  esac
+  printf '%s-%s\n' "$os" "$arch"
+}
+
+# The standalone binary to run: TEMPA_BINARY, else the plugin's own for this machine. None with TEMPA_CLI.
+find_binary() {
+  [ -z "${TEMPA_CLI:-}" ] || return 1
+  if [ -n "${TEMPA_BINARY:-}" ]; then
+    [ -f "$TEMPA_BINARY" ] && [ -x "$TEMPA_BINARY" ] && printf '%s\n' "$TEMPA_BINARY"
+    return
+  fi
+  target=$(host_target) || return 1
+  for candidate in "$(dirname "$0")/tempa-$target" "$(dirname "$0")/tempa-$target.exe"; do
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Remember this launcher for ~/.local/bin/tempa (/tempa:install-cli). Best effort, and a write only when the
+# path changed (a plugin update): the launcher runs on every hook.
+remember_launcher() {
+  self=$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")
+  [ "$(read_file "$tempa_home/launcher-path")" = "$self" ] && return 0
+  (umask 077 && mkdir -p "$tempa_home" && printf '%s\n' "$self" >"$tempa_home/launcher-path.$$" &&
+    mv -f "$tempa_home/launcher-path.$$" "$tempa_home/launcher-path") 2>/dev/null
+  return 0
+}
+
+# A hook call's option (`hook --harness <id>`, `--event <name>`): its value, empty when it is not given.
+hook_option() {
+  name=$1
+  shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      "--$name") printf '%s\n' "${2:-}" && return 0 ;;
+      "--$name="*) printf '%s\n' "${1#--"$name"=}" && return 0 ;;
+    esac
+    shift
+  done
+}
+
+# The hook events that cannot stop anything, as each harness names them (Claude Code, Codex, the Gemini CLI,
+# Copilot, Antigravity). Every other event is a gate, and so is one the launcher cannot name. tempa-launch.ps1 and
+# tempa-launch.mjs keep the same list (test/launcher-crash.test.ts holds them to it).
+NON_GATES='SessionStart|SessionEnd|PostToolUse|PostToolUseFailure|Stop|SubagentStop|Notification|PreCompact|AfterTool|AfterAgent|PostInvocation|sessionStart|sessionEnd|postToolUse|agentStop|subagentStop|errorOccurred'
+
+# Whether this hook call's event can stop something. `--event` names it (Copilot, Antigravity), else the input's
+# hook_event_name: only when the input names one and every hook_event_name in it is a non-gate is it not a gate.
+is_gate() {
+  if [ -n "$event_arg" ]; then
+    case "|$NON_GATES|" in *"|$event_arg|"*) return 1 ;; esac
+    return 0
+  fi
+  named=$(printf '%s' "$input" | sed -n '/"hook_event_name" *: *"/p')
+  [ -n "$named" ] || return 0
+  others=$(printf '%s' "$input" | sed -E "s/\"hook_event_name\" *: *\"($NON_GATES)\"//g" |
+    sed -n '/"hook_event_name" *: *"/p')
+  [ -n "$others" ]
+}
+
+# Run tempa for a hook with the input on its stdin; sets `status` and `out` (its stdout, kept byte for byte).
+run_hook() {
+  out=$(
+    printf '%s' "$input" | "$@"
+    s=$?
+    printf .
+    exit "$s"
+  )
+  status=$?
+  out=${out%.}
+}
+
+# End a hook call with tempa's answer. 0 and 2 are tempa's own; anything else is a crash (see the top).
+finish_hook() {
+  if [ "$status" -eq 0 ] || [ "$status" -eq 2 ]; then
+    printf '%s' "$out"
+    exit "$status"
+  fi
+  if ! is_gate; then
+    printf '%s' "$out"
+    echo "tempa-launch: tempa exited with status $status; not blocking this event, which cannot stop anything" >&2
+    exit 0
+  fi
+  answer=$(printf '%s' "$out")
+  case $answer in
+    "{"*"}")
+      printf '%s' "$out"
+      echo "tempa-launch: tempa exited with status $status after answering; passing its answer on" >&2
+      exit 0
+      ;;
+  esac
+  echo "tempa-launch: tempa exited with status $status; blocking (fail closed)" >&2
+  exit 2
+}
+
+# Explain the problem and fail closed. Claude Code gets an answer for the hook event on stdin and exit 0. Every
+# other harness reads hook output in its own format, so it gets the explanation on stderr and exit 2, which
+# blocks a tool call in Copilot and Codex (TEMPA-159); an event that cannot stop anything gets exit 0 instead.
+# Outside a hook: exit 127.
+explain() {
+  problem=$1
+  case "${harness:-claude-code}" in
+    claude-code) install="claude plugin install tempa@devleaps" ;;
+    copilot) install="copilot plugin install tempa@devleaps" ;;
+    codex) install="codex plugin marketplace add Devleaps/tempa, then Tempa from /plugins in Codex" ;;
+    gemini-cli) install="gemini extensions update tempa" ;; # TEMPA-151
+    antigravity) install="agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity" ;; # TEMPA-177
+    *) install="reinstall the Tempa plugin" ;;
+  esac
+  fix="Install Node.js 20 or newer, and install or update the plugin ($install), which carries the CLI. Guide: https://tempa.devleaps.nl/docs/install"
+  if [ "${2:-}" != "hook" ]; then
+    echo "tempa-launch: $problem. $fix" >&2
+    exit 127
+  fi
+  if [ "$harness" != "claude-code" ]; then
+    if ! is_gate; then
+      echo "tempa-launch: Tempa is not running: $problem. $fix" >&2
+      exit 0
+    fi
+    echo "tempa-launch: Tempa is not running: $problem. $fix; blocking (fail closed)" >&2
+    exit 2
+  fi
+  event=$(printf '%s' "$input" | sed -n 's/.*"hook_event_name" *: *"\([A-Za-z]*\)".*/\1/p' | head -n 1)
+  text="Tempa is not running: $problem. $fix"
+  case "$event" in
+    PreToolUse)
+      printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$text"
+      ;;
+    UserPromptSubmit)
+      printf '{"decision":"block","reason":"%s"}\n' "$text"
+      ;;
+    SessionStart)
+      printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s Tool calls and prompts are blocked until it is fixed; tell the developer how to fix it."},"systemMessage":"%s"}\n' "$text" "$text"
+      ;;
+    *) ;;
+  esac
+  exit 0
+}
+
+bundled=$(dirname "$0")/tempa.mjs
+[ -f "$bundled" ] || bundled=
+harness=claude-code
+event_arg=
+input=
+if [ "${1:-}" = "hook" ]; then
+  harness=$(hook_option harness "$@")
+  [ -n "$harness" ] || harness=claude-code
+  event_arg=$(hook_option event "$@")
+  # The hook's input, read once: tempa gets it on stdin, and the launcher reads the event from it when tempa
+  # cannot start or crashes. The dot keeps trailing newlines.
+  input=$(
+    cat
+    printf .
+  )
+  input=${input%.}
+fi
+
+# Not exec: when the binary cannot start, Node can take over with the same input.
+binary=$(find_binary) || binary=
+if [ -n "$binary" ]; then
+  if [ "${1:-}" = "hook" ]; then
+    run_hook "$binary" "$@"
+    # 126 or 127 with no answer: the binary could not be executed (or died before answering): try Node.
+    if { [ "$status" -ne 126 ] && [ "$status" -ne 127 ]; } || [ -n "$out" ]; then
+      [ -n "${TEMPA_BINARY:-}" ] || remember_launcher
+      finish_hook
+    fi
+  else
+    "$binary" "$@"
+    status=$?
+    if [ "$status" -ne 126 ] && [ "$status" -ne 127 ]; then
+      [ -n "${TEMPA_BINARY:-}" ] || remember_launcher
+      exit "$status"
+    fi
+  fi
+  echo "tempa-launch: $binary cannot run on this machine (exit $status); trying Node" >&2
+fi
+
+node=$(find_node)
+if [ -z "$node" ]; then
+  path_node=$(command -v node 2>/dev/null)
+  if [ -n "$path_node" ]; then
+    explain "it needs Node.js 20 or newer, and node on PATH is $("$path_node" -v 2>/dev/null)" "${1:-}"
+  fi
+  explain "it needs Node.js 20 or newer and none was found" "${1:-}"
+fi
+cli=$(find_cli "$node") || explain "the tempa CLI was not found" "${1:-}"
+[ "$cli" != "$bundled" ] || remember_launcher
+# Node 22.1+ keeps the compiled CLI between hooks (older versions ignore it); yours wins when you set one.
+if [ -z "${NODE_COMPILE_CACHE+set}" ] && [ -z "${NODE_DISABLE_COMPILE_CACHE:-}" ]; then
+  NODE_COMPILE_CACHE=$tempa_home/compile-cache
+  export NODE_COMPILE_CACHE
+fi
+
+if [ "${1:-}" = "hook" ]; then
+  # Claude Code treats any exit code other than 0 and 2 as a non-blocking error. If node itself fails (a
+  # broken install, a crash before or after tempa's own handler), finish_hook decides: a gate fails closed
+  # unless tempa already answered, any other event is let through.
+  run_hook "$node" "$cli" "$@"
+  finish_hook
+fi
+exec "$node" "$cli" "$@"

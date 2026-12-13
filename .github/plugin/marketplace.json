@@ -1,0 +1,21 @@
+{
+  "name": "devleaps",
+  "owner": {
+    "name": "Devleaps"
+  },
+  "metadata": {
+    "description": "Tempa for GitHub Copilot, from Devleaps (built from source; the public release is Devleaps/tempa-copilot)"
+  },
+  "plugins": [
+    {
+      "name": "tempa",
+      "source": {
+        "source": "github",
+        "repo": "Devleaps/tempa-copilot",
+        "ref": "main"
+      },
+      "description": "Devleaps Tempa: standards, skills, guardrails and shared context from the Tempa control plane",
+      "category": "productivity"
+    }
+  ]
+}

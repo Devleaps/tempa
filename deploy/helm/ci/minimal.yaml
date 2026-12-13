@@ -1,0 +1,15 @@
+# CI: the least an installation sets. Telemetry in Postgres, Secrets made beforehand.
+host: tempa.example.com
+tenant:
+  id: acme
+secrets:
+  api:
+    existingSecret: tempa-api
+  migrate:
+    existingSecret: tempa-migrate
+  web:
+    existingSecret: tempa-web
+ingress:
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt

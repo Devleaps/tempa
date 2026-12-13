@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tempa",
+  "description": "Your company's standards, skills, guardrails and shared context from Tempa in every coding session. Carries the tempa CLI.",
+  "author": {
+    "name": "Devleaps"
+  },
+  "homepage": "https://tempa.devleaps.nl/docs/install",
+  "repository": "https://github.com/Devleaps/tempa",
+  "license": "UNLICENSED",
+  "keywords": ["devleaps", "tempa", "guardrails", "standards"]
+}

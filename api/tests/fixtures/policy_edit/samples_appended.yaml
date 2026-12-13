@@ -1,0 +1,9 @@
+# Hand-written: keep this comment.
+node: team-platform
+samples:
+- name: uv sync
+  command: uv sync   # inline comment
+- name: pip is refused
+  command: pip install requests
+  expect: deny
+  reason: uv

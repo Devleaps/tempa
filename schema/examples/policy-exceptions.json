@@ -1,0 +1,115 @@
+{
+  "description": "How a profile's policy exceptions change a shell decision. The api (tempa_api.policy_exceptions) and the CLI (client/src/policy/exceptions.ts) both run every case.",
+  "exceptions": [
+    { "tool": "Bash", "command": "terraform plan:*", "waives": ["tf_guardrails"] },
+    { "tool": "Bash", "command": "make deploy-dev", "waives": ["tempa/default-decision"] },
+    { "tool": "Bash", "command": "kubectl get:*", "waives": ["k8s", "universal"] }
+  ],
+  "cases": [
+    {
+      "name": "a prefix exception allows the command it names",
+      "command": "terraform plan -out plan.bin",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "allow", "policy_ids": ["tempa/exception", "tf_guardrails"] }
+    },
+    {
+      "name": "the prefix alone matches",
+      "command": "terraform plan",
+      "decision": "ask",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "allow", "policy_ids": ["tempa/exception", "tf_guardrails"] }
+    },
+    {
+      "name": "whitespace between words does not matter",
+      "command": "  terraform   plan  ",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "allow", "policy_ids": ["tempa/exception", "tf_guardrails"] }
+    },
+    {
+      "name": "a prefix matches whole words only",
+      "command": "terraform planx",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "deny", "policy_ids": ["tf_guardrails"] }
+    },
+    {
+      "name": "a policy the exception does not name still denies",
+      "command": "terraform plan",
+      "decision": "deny",
+      "policy_ids": ["universal"],
+      "expect": { "decision": "deny", "policy_ids": ["universal"] }
+    },
+    {
+      "name": "every deciding policy must be waived",
+      "command": "terraform plan",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails", "universal"],
+      "expect": { "decision": "deny", "policy_ids": ["tf_guardrails", "universal"] }
+    },
+    {
+      "name": "an exception may waive several policies",
+      "command": "kubectl get pods",
+      "decision": "deny",
+      "policy_ids": ["k8s", "universal"],
+      "expect": { "decision": "allow", "policy_ids": ["tempa/exception", "k8s", "universal"] }
+    },
+    {
+      "name": "a chain is never waived",
+      "command": "terraform plan && terraform apply",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "deny", "policy_ids": ["tf_guardrails"] }
+    },
+    {
+      "name": "a substitution is never waived",
+      "command": "terraform plan $(cat secrets)",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "deny", "policy_ids": ["tf_guardrails"] }
+    },
+    {
+      "name": "a pipe is never waived",
+      "command": "terraform plan | tee out",
+      "decision": "deny",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "deny", "policy_ids": ["tf_guardrails"] }
+    },
+    {
+      "name": "an exact exception needs the exact command",
+      "command": "make deploy-dev",
+      "decision": "ask",
+      "policy_ids": ["tempa/default-decision"],
+      "expect": { "decision": "allow", "policy_ids": ["tempa/exception", "tempa/default-decision"] }
+    },
+    {
+      "name": "an exact exception does not cover more arguments",
+      "command": "make deploy-dev ENV=prd",
+      "decision": "ask",
+      "policy_ids": ["tempa/default-decision"],
+      "expect": { "decision": "ask", "policy_ids": ["tempa/default-decision"] }
+    },
+    {
+      "name": "a decision without policy ids is never waived",
+      "command": "terraform plan",
+      "decision": "deny",
+      "policy_ids": [],
+      "expect": { "decision": "deny", "policy_ids": [] }
+    },
+    {
+      "name": "an allow stays as it is",
+      "command": "terraform plan",
+      "decision": "allow",
+      "policy_ids": ["tf_guardrails"],
+      "expect": { "decision": "allow", "policy_ids": ["tf_guardrails"] }
+    },
+    {
+      "name": "the MCP allowlist is never waived",
+      "command": "terraform plan",
+      "decision": "deny",
+      "policy_ids": ["tempa/mcp-allowlist"],
+      "expect": { "decision": "deny", "policy_ids": ["tempa/mcp-allowlist"] }
+    }
+  ]
+}

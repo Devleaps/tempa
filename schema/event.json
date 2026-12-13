@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tempa.devleaps.nl/schema/event.json",
+  "title": "TempaEvent",
+  "description": "One harness event in Tempa's own normalised model. Harness adapters translate to and from it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "harness", "harness_version", "session_id", "cwd"],
+  "properties": {
+    "type": { "$ref": "#/$defs/EventType" },
+    "harness": { "$ref": "#/$defs/Harness" },
+    "harness_version": { "type": "string" },
+    "session_id": { "type": "string", "minLength": 1 },
+    "cwd": { "type": "string", "description": "Working directory of the session" },
+    "repo": {
+      "type": ["string", "null"],
+      "description": "Normalised git remote, for example github.com/Devleaps/shop. Null outside a git repo."
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "tool": { "$ref": "#/$defs/Tool" },
+    "prompt": {
+      "type": ["string", "null"],
+      "description": "The user prompt. Redacted to null by default; only sent when the profile turns prompt capture on."
+    },
+    "reason": {
+      "type": ["string", "null"],
+      "description": "Why a session ended or a turn stopped, when the harness reports it"
+    }
+  },
+  "$defs": {
+    "EventType": {
+      "type": "string",
+      "enum": ["session.start", "prompt.submit", "tool.pre", "tool.post", "turn.stop", "session.end"]
+    },
+    "Harness": {
+      "type": "string",
+      "enum": ["claude-code", "codex", "gemini-cli", "copilot", "antigravity"]
+    },
+    "ToolKind": {
+      "type": "string",
+      "description": "Tempa's harness-neutral tool vocabulary. Unset on events from CLI 0.1.x: the server derives it from the Claude Code name.",
+      "enum": ["shell", "read", "write", "edit", "search", "fetch", "mcp", "agent", "other"]
+    },
+    "McpTool": {
+      "type": "object",
+      "description": "An MCP tool call, parsed from the harness's tool name. Only with kind mcp.",
+      "additionalProperties": false,
+      "required": ["server", "tool"],
+      "properties": {
+        "server": {
+          "type": "string",
+          "description": "The MCP server as the harness names it, for example tempa, plugin_tempa_tempa or github"
+        },
+        "endpoint": {
+          "type": ["string", "null"],
+          "description": "For the tempa proxy: the profile's MCP endpoint. Null for the proxy's own tools and for other servers."
+        },
+        "tool": {
+          "type": "string",
+          "description": "The tool on the server (on the endpoint, for the tempa proxy)"
+        }
+      }
+    },
+    "Tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "input"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Harness tool name, for example Bash, Edit or mcp__brain__search"
+        },
+        "kind": { "$ref": "#/$defs/ToolKind" },
+        "mcp": { "$ref": "#/$defs/McpTool" },
+        "input": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The tool's arguments as the harness sent them. For kind shell the adapter puts the command line in `command`."
+        },
+        "response": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "description": "Tool result, only on tool.post"
+        }
+      }
+    }
+  }
+}

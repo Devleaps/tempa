@@ -1,0 +1,47 @@
+# The Claude Code plugin as plugins/claude-code held it before TEMPA-140, and as the plugin-release branch holds
+# it (minus README.md and bin/tempa.mjs, which the release adds): mode, git blob hash and path, the format of
+# `git ls-tree -r origin/plugin-release`. Recorded from origin/main at e6e56d0. Change it only on purpose: every
+# developer's `tempa@devleaps` update gets exactly these files.
+# TEMPA-159: bin/tempa-launch changed on purpose. When it cannot start tempa it now fails closed with exit 2 for
+# every harness but Claude Code; Claude Code's answers (and every other file) are unchanged.
+# TEMPA-141: bin/tempa-launch changed on purpose: the fix it prints for Codex names Codex's install steps.
+# TEMPA-112: bin/tempa-launch changed on purpose: it runs a standalone bin/tempa-<os>-<arch> first when the
+# plugin has one (the released plugin does not yet), else exactly as before.
+# TEMPA-115: bin/tempa-launch.cmd and bin/tempa-launch.ps1 added on purpose: the Windows launcher. Nothing else
+# changes, and on macOS and Linux nothing runs them.
+# TEMPA-151: bin/tempa-launch and bin/tempa-launch.ps1 changed on purpose: the fix they print for the Gemini CLI
+# names its update command. Claude Code's answers are unchanged.
+# TEMPA-177: bin/tempa-launch and bin/tempa-launch.ps1 changed on purpose: the fix they print for Antigravity
+# names its install command. Claude Code's answers are unchanged.
+# TEMPA-116: .claude-plugin/plugin.json, bin/tempa-launch and bin/tempa-launch.ps1 changed on purpose: the
+# manifest describes the user's company and links the public docs and Devleaps/tempa-claude-code, and the
+# launchers' fix links the public install guide. Name, version, hooks and every answer are unchanged.
+# TEMPA-237: commands/login.md changed on purpose: the model checks /tempa:login's arguments and quotes them
+# instead of pasting $ARGUMENTS into the shell line.
+# 0.1.5: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.5.
+# 0.1.6: .claude-plugin/plugin.json (the version) and hooks/hooks.json changed on purpose: every hook is one shell
+# command line instead of exec form, which Claude Code on Windows cannot start (ENOENT on the extensionless
+# launcher); it runs the line through Git Bash there. Same launcher, same arguments, same timeouts and onFailure.
+# 0.1.7: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.7.
+# fix/windows-exit-crash: bin/tempa-launch and bin/tempa-launch.ps1 changed on purpose: when the CLI crashes during
+# a hook (status other than 0 and 2), an event that cannot stop anything exits 0 instead of 2, and a gate gets the
+# answer the CLI already wrote; without one a gate still fails closed. They read the hook's input once and pass it on.
+# 0.1.8: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.8.
+# 0.1.9: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.9.
+# 0.1.10: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.10.
+# perf/hook-startup: bin/tempa-launch and bin/tempa-launch.ps1 changed on purpose: they point Node's compile cache at
+# ~/.tempa/compile-cache unless NODE_COMPILE_CACHE is set, and tempa-launch remembers a node that passed the version
+# check (~/.tempa/node-ok, by its ls -lLni line) instead of running `node -v` on every hook.
+# fix/windows-tempa-command: scripts/tempa.cmd added and commands/install-cli.md changed on purpose: on Windows
+# /tempa:install-cli also installs tempa.cmd, so `tempa` works in PowerShell and cmd, not only in Git Bash.
+# 0.1.11: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.11.
+100644 cb9d96be98217ed7b4d39facf2b0627d37ee619d .claude-plugin/plugin.json
+100644 98536441e46dc35a6c2f217d57e8101d7cc2b1ed .mcp.json
+100755 c7ecddc914673496a1596dfa40535c6fbd69f4b8 bin/tempa-launch
+100644 56fb5828175d824f7361dc57227a5257b394a723 bin/tempa-launch.cmd
+100644 1faeddcf116fc70ea5fff0f96580a06b593e30d7 bin/tempa-launch.ps1
+100644 0bf1bbebc965c46cdfe24b816d72dac79d1ea048 commands/install-cli.md
+100644 ab9c69b94efb82806586738bae4e98807f7a842f commands/login.md
+100644 ad62005bb48d2378eeefd035e086f41cb7af0846 hooks/hooks.json
+100755 aca5e6d73ba671b966ff3acbdbf19350bb44cdcb scripts/tempa
+100644 4cdb6e69fadb36bdfba1ed10c27a99b0dbbee32b scripts/tempa.cmd

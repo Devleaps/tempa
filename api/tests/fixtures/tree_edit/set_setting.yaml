@@ -1,0 +1,25 @@
+kind: team
+id: team-platform
+name: Platform
+repos:
+  - github.com/Devleaps/shop
+  - github.com/Devleaps/billing-api
+groups:
+  - {id: grp-platform, role: developer, default: true}
+  - {id: grp-platform-leads, role: team_lead}
+settings:
+  standards: {mode: open, add: [python-fastapi, git-and-pr]}
+  skills: {mode: extendable, remove: [tdd-workflow]}
+  commands: {mode: open, add: [review]}
+  agents: {mode: open, add: [reviewer]}
+  policies: {mode: locked, bundles: [python_uv]}
+  permissions: {mode: extendable, ask: ['Bash(git push:*)'], deny: ['Bash(rm -rf:*)']}
+  default_decision: {mode: locked, value: deny}
+  work_references:
+    mode: open
+    value:
+      - tracker: github
+        pattern: TEMPA-(\d+)
+        url: https://github.com/Devleaps/tempa/issues?q=TEMPA-{key}
+      - tracker: atlas
+        pattern: https://atlas\.devleaps\.nl/doc/[\w-]+

@@ -1,0 +1,439 @@
+@import "tailwindcss";
+
+/* ============================================================
+   The Tempa design system (docs/design-system): three dark-first themes that share every token name and
+   differ only in colour. `data-theme` picks one: on <html> it is the site's theme (TEMPA_WEB_THEME), and the
+   console sets its own on its shell (the theme picker). No attribute is Forge orange.
+
+   The theme tokens below come straight from docs/design-system/tokens.css; regenerate them from tokens.json
+   there. Tailwind's colours are mapped onto them in `@theme inline` (not through aliases on :root), so a
+   utility resolves on its own element and follows the nearest data-theme.
+   ============================================================ */
+
+:root,
+[data-theme="orange"] {
+  color-scheme: dark;
+  --bg: #0c0b0a;
+  --surface: #141210;
+  --surface-raised: #1c1916;
+  --surface-selected: #221f1b;
+  --line: #2e2a26;
+  --line-strong: #4a4540;
+  --ink: #f3eee7;
+  --ink-muted: #c9c1b6;
+  --ink-subtle: #a39a8f;
+  --ink-faint: #8e857b;
+  --accent: #ff7a1a;
+  --accent-hover: #ff9440;
+  --on-accent: #160a02;
+  --accent-2: #ffb547;
+  --glow: rgba(255, 122, 26, 0.35);
+  --focus: #ffb547;
+  --verdict-deny: #ff5a1f;
+  --verdict-ask: #ffb547;
+  --verdict-guidance: #f3eee7;
+  --verdict-allow: #8fa3b3;
+  --verdict-defer: #8e857b;
+  --plate: #eef0f2;
+  --plate-surface: #ffffff;
+  --plate-line: #d5d9de;
+  --plate-ink: #15171a;
+  --plate-ink-muted: #3d434a;
+  --plate-accent-ink: #b4470a;
+  --plate-accent-tint: #fff3ea;
+  --shadow-ember: 0 0 10px #ff7a1a;
+}
+
+[data-theme="temper"] {
+  color-scheme: dark;
+  --bg: #0b0d12;
+  --surface: #12151c;
+  --surface-raised: #181c25;
+  --surface-selected: #1e2430;
+  --line: #262b36;
+  --line-strong: #3a4252;
+  --ink: #eef1f6;
+  --ink-muted: #b7bfcc;
+  --ink-subtle: #9aa3b2;
+  --ink-faint: #8a93a3;
+  --accent: #5b8cff;
+  --accent-hover: #7aa2ff;
+  --on-accent: #070b16;
+  --accent-2: #e8c36a;
+  --glow: rgba(91, 140, 255, 0.36);
+  --focus: #e8c36a;
+  --verdict-deny: #e07a4f;
+  --verdict-ask: #e8c36a;
+  --verdict-guidance: #a68beb;
+  --verdict-allow: #5b8cff;
+  --verdict-defer: #8a93a3;
+  --plate: #eef0f2;
+  --plate-surface: #ffffff;
+  --plate-line: #d5d9de;
+  --plate-ink: #15171a;
+  --plate-ink-muted: #3d434a;
+  --plate-accent-ink: #2f5bd3;
+  --plate-accent-tint: #eef3ff;
+  --shadow-ember: 0 0 10px #5b8cff;
+}
+
+[data-theme="red"] {
+  color-scheme: dark;
+  --bg: #0c0b0a;
+  --surface: #141210;
+  --surface-raised: #1c1916;
+  --surface-selected: #221f1b;
+  --line: #2e2a26;
+  --line-strong: #4a4540;
+  --ink: #f3eee7;
+  --ink-muted: #c9c1b6;
+  --ink-subtle: #a39a8f;
+  --ink-faint: #8e857b;
+  --accent: #ff4648;
+  --accent-hover: #ff6466;
+  --on-accent: #160606;
+  --accent-2: #ffb547;
+  --glow: rgba(255, 70, 72, 0.38);
+  --focus: #ffb547;
+  --verdict-deny: #ff4648;
+  --verdict-ask: #ffb547;
+  --verdict-guidance: #f3eee7;
+  --verdict-allow: #8fa3b3;
+  --verdict-defer: #8e857b;
+  --plate: #eef0f2;
+  --plate-surface: #ffffff;
+  --plate-line: #d5d9de;
+  --plate-ink: #15171a;
+  --plate-ink-muted: #3d434a;
+  --plate-accent-ink: #c8282b;
+  --plate-accent-tint: #fff0f0;
+  --shadow-ember: 0 0 10px #ff4648;
+}
+
+/* The same in every theme: status, charts (categorical slots in fixed order, validated for a dark ground) and
+   the families. */
+:root {
+  --ok: #35c46f;
+  --overlay: rgba(0, 0, 0, 0.7);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #898781;
+
+  --font-display: var(--font-archivo, "Archivo"), "Arial Black", system-ui, sans-serif;
+  --font-body: var(--font-hanken, "Hanken Grotesk"), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-martian, "Martian Mono"), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* ============================================================
+   Light mode, for the console only (the public site stays dark). The console's shell carries data-mode next to
+   data-theme: "light", or "system" to follow the operating system. The ground is the plate's cooled steel, never
+   cream; the accent becomes the theme's plate-accent-ink, deep enough to carry white text and to read as text on
+   white. Every text colour here is at least 4.5:1 on bg and surface. The page itself (<html>) follows the shell
+   through :has, so scrollbars and overscroll match.
+
+   The "system" block repeats the "light" block inside the media query; web/test/light-mode.test.ts keeps the
+   two the same.
+   ============================================================ */
+
+[data-mode="light"],
+:root:has(#tempa-console[data-mode="light"]) {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-raised: #eceef1;
+  --surface-selected: #e4e7eb;
+  --line: #d5d9de;
+  --line-strong: #9aa1ab;
+  --ink: #15171a;
+  --ink-muted: #3d434a;
+  --ink-subtle: #555c65;
+  --ink-faint: #646b75;
+  --accent: var(--plate-accent-ink);
+  --accent-hover: color-mix(in srgb, var(--plate-accent-ink) 82%, black);
+  --on-accent: #ffffff;
+  --accent-2: #8a5a00;
+  --glow: color-mix(in srgb, var(--plate-accent-ink) 12%, transparent);
+  --focus: var(--plate-accent-ink);
+  --verdict-deny: #c0381a;
+  --verdict-ask: #8a5a00;
+  --verdict-guidance: #15171a;
+  --verdict-allow: #4a6273;
+  --verdict-defer: #646b75;
+  --shadow-ember: 0 0 8px var(--plate-accent-ink);
+  --ok: #16793f;
+  --overlay: rgba(21, 23, 26, 0.45);
+  --series-4: #a86f00;
+  --series-6: #6f6d68;
+}
+
+[data-mode="light"][data-theme="temper"] {
+  --verdict-guidance: #6b4fc4;
+  --verdict-allow: var(--plate-accent-ink);
+}
+
+[data-mode="light"][data-theme="red"] {
+  --verdict-deny: var(--plate-accent-ink);
+}
+
+@media (prefers-color-scheme: light) {
+  [data-mode="system"],
+  :root:has(#tempa-console[data-mode="system"]) {
+    color-scheme: light;
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-raised: #eceef1;
+    --surface-selected: #e4e7eb;
+    --line: #d5d9de;
+    --line-strong: #9aa1ab;
+    --ink: #15171a;
+    --ink-muted: #3d434a;
+    --ink-subtle: #555c65;
+    --ink-faint: #646b75;
+    --accent: var(--plate-accent-ink);
+    --accent-hover: color-mix(in srgb, var(--plate-accent-ink) 82%, black);
+    --on-accent: #ffffff;
+    --accent-2: #8a5a00;
+    --glow: color-mix(in srgb, var(--plate-accent-ink) 12%, transparent);
+    --focus: var(--plate-accent-ink);
+    --verdict-deny: #c0381a;
+    --verdict-ask: #8a5a00;
+    --verdict-guidance: #15171a;
+    --verdict-allow: #4a6273;
+    --verdict-defer: #646b75;
+    --shadow-ember: 0 0 8px var(--plate-accent-ink);
+    --ok: #16793f;
+    --overlay: rgba(21, 23, 26, 0.45);
+    --series-4: #a86f00;
+    --series-6: #6f6d68;
+  }
+
+  [data-mode="system"][data-theme="temper"] {
+    --verdict-guidance: #6b4fc4;
+    --verdict-allow: var(--plate-accent-ink);
+  }
+
+  [data-mode="system"][data-theme="red"] {
+    --verdict-deny: var(--plate-accent-ink);
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+  --color-bg: var(--bg);
+  --color-bg-elev: var(--surface);
+  --color-bg-inset: var(--surface-raised);
+  --color-bg-selected: var(--surface-selected);
+  --color-fg: var(--ink);
+  --color-fg-muted: var(--ink-muted);
+  --color-fg-subtle: var(--ink-subtle);
+  --color-fg-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-2: var(--accent-2);
+  --color-focus: var(--focus);
+  --color-overlay: var(--overlay);
+  --color-ok: var(--ok);
+  --color-warn: var(--verdict-ask);
+  --color-err: var(--verdict-deny);
+  --color-verdict-deny: var(--verdict-deny);
+  --color-verdict-ask: var(--verdict-ask);
+  --color-verdict-guidance: var(--verdict-guidance);
+  --color-verdict-allow: var(--verdict-allow);
+  --color-verdict-defer: var(--verdict-defer);
+  --color-plate: var(--plate);
+  --color-plate-surface: var(--plate-surface);
+  --color-plate-line: var(--plate-line);
+  --color-plate-ink: var(--plate-ink);
+  --color-plate-ink-muted: var(--plate-ink-muted);
+  --color-plate-accent-ink: var(--plate-accent-ink);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-viz-grid: var(--line);
+  --color-viz-axis: var(--line-strong);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+  /* Soft, industrial corners: radius-s for inputs and rows, radius-l for panels, radius-xl for section caps. */
+  --radius-md: 12px;
+  --radius-lg: 22px;
+  --radius-xl: 36px;
+}
+
+/* ============================================================
+   Branded tenants (#676, docs/design-system "Derived themes"): a partner's client brings its own accent and an
+   optional second accent. tempa-api derives every colour below from them with the contrast checks (4.5:1 for text,
+   3:1 for borders and controls) and the server sets them as --brand-* custom properties on the element with
+   data-brand (data-brand-2 with a second accent), so the first paint is right. Only the accent family changes;
+   grounds, ink, status and verdict colours stay the theme's. These rules come after the themes and the light
+   mode, and are one attribute more specific, so they win wherever data-brand is set. No data-brand: nothing here
+   applies, and the tenant looks as before.
+   ============================================================ */
+
+[data-brand] {
+  --accent: var(--brand-accent);
+  --accent-hover: var(--brand-accent-hover);
+  --on-accent: var(--brand-on-accent);
+  --glow: color-mix(in srgb, var(--brand-accent) 35%, transparent);
+  --shadow-ember: 0 0 10px var(--brand-accent);
+  --plate-accent-ink: var(--brand-light-accent);
+  --plate-accent-tint: color-mix(in srgb, var(--brand-light-accent) 8%, white);
+}
+
+[data-brand][data-brand-2] {
+  --accent-2: var(--brand-accent-2);
+  --focus: var(--brand-accent-2);
+}
+
+[data-brand][data-mode="light"] {
+  --accent: var(--brand-light-accent);
+  --accent-hover: color-mix(in srgb, var(--brand-light-accent) 82%, black);
+  --on-accent: #ffffff;
+  --glow: color-mix(in srgb, var(--brand-light-accent) 12%, transparent);
+  --focus: var(--brand-light-accent);
+  --shadow-ember: 0 0 8px var(--brand-light-accent);
+  --verdict-deny: #c0381a;
+  --verdict-allow: #4a6273;
+}
+
+[data-brand][data-brand-2][data-mode="light"] {
+  --accent-2: var(--brand-light-accent-2);
+}
+
+@media (prefers-color-scheme: light) {
+  [data-brand][data-mode="system"] {
+    --accent: var(--brand-light-accent);
+    --accent-hover: color-mix(in srgb, var(--brand-light-accent) 82%, black);
+    --on-accent: #ffffff;
+    --glow: color-mix(in srgb, var(--brand-light-accent) 12%, transparent);
+    --focus: var(--brand-light-accent);
+    --shadow-ember: 0 0 8px var(--brand-light-accent);
+    --verdict-deny: #c0381a;
+    --verdict-allow: #4a6273;
+  }
+
+  [data-brand][data-brand-2][data-mode="system"] {
+    --accent-2: var(--brand-light-accent-2);
+  }
+}
+
+/* A branded logo picks the variant for the mode it is shown in (the <picture> in components/branding.tsx). */
+.tempa-brand-logo-light {
+  display: none;
+}
+[data-mode="light"] .tempa-brand-logo-light {
+  display: block;
+}
+[data-mode="light"] .tempa-brand-logo-dark {
+  display: none;
+}
+@media (prefers-color-scheme: light) {
+  [data-mode="system"] .tempa-brand-logo-light {
+    display: block;
+  }
+  [data-mode="system"] .tempa-brand-logo-dark {
+    display: none;
+  }
+}
+@media print {
+  .tempa-brand-logo-light {
+    display: block;
+  }
+  .tempa-brand-logo-dark {
+    display: none;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Archivo is always widened; tracking and weight stay with the utilities. */
+.font-display {
+  font-stretch: 112%;
+}
+
+/* Focus: a 2px ring in the theme's focus colour, never browser blue. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Section eyebrows: small mono capitals in the accent. */
+.tempa-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* The forge light: one radial glow per screen, behind the thing that matters. */
+.tempa-glow {
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, var(--glow), transparent 70%), var(--bg);
+}
+
+/* The live dot: the only element with the ember shadow. */
+.tempa-live {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: var(--shadow-ember);
+}
+
+.tempa-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Prose blocks in expanded assets. */
+.tempa-pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary .tempa-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 60ms !important;
+  }
+}

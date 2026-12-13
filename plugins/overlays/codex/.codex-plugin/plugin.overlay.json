@@ -1,0 +1,17 @@
+{
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Devleaps Tempa",
+    "shortDescription": "Devleaps standards, guardrails and shared context in every Codex session",
+    "longDescription": "Tempa brings your company's standards, skills, guardrails and shared context into Codex from the Tempa control plane, and checks tool calls against your company's policies.",
+    "developerName": "Devleaps",
+    "category": "Productivity",
+    "websiteURL": "https://github.com/Devleaps/tempa"
+  },
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/login/SKILL.md"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "session_id": "019a3c1e-7b2d-7c40-9f1e-000000000003",
+  "turn_id": "019a3c1e-7b2d-7c40-9f1e-000000000004",
+  "transcript_path": "/Users/example/.codex/sessions/2026/11/05/rollout-2026-11-05T08-43-32-019a3c1e-7b2d-7c40-9f1e-000000000003.jsonl",
+  "cwd": "/Users/example/code/project",
+  "hook_event_name": "Stop",
+  "model": "gpt-6-astra",
+  "permission_mode": "bypassPermissions",
+  "stop_hook_active": false,
+  "last_assistant_message": "Yes, my context says Tempa is not logged in; run `tempa login` in a terminal to log in."
+}

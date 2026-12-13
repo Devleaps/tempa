@@ -1,0 +1,109 @@
+=== AGENTS.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:982f2f092f2e. tempa sync overwrites changes. -->
+
+# Company standards (Tempa)
+
+Your company's standards for this repository, from Tempa. Follow them in everything you do here.
+
+## security (locked)
+
+# Security
+
+No secrets.
+
+## python-fastapi
+
+# Python and FastAPI
+
+Use uv.
+
+## windows
+
+Line one
+Line two
+
+=== .agents/skills/tempa-release/SKILL.md
+---
+name: tempa-release
+description: "Cut a release: tag, notes"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:release. tempa sync overwrites changes. -->
+
+Release steps.
+
+=== .agents/skills/tempa-release/scripts/release.sh
+#!/bin/sh
+echo release
+
+=== .agents/skills/tempa-review/SKILL.md
+---
+name: tempa-review
+description: Review. Use when the developer asks for the review command.
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:review. tempa sync overwrites changes. -->
+
+`$ARGUMENTS` below stands for what the developer wrote after the command name; `$1`, `$2` for its first, second word.
+
+Review the diff for $ARGUMENTS.
+
+=== .agents/skills/tempa-tdd-workflow/SKILL.md
+---
+name: tempa-tdd-workflow
+description: Test first
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+
+Write the test first.
+
+=== .agents/skills/tempa-tdd-workflow/checklist.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+- red
+- green
+- refactor
+
+=== .codex/agents/tempa-reviewer.toml
+# tempa: managed by Tempa, profile golden-1, content sha256:reviewer. tempa sync overwrites changes.
+name = 'tempa_reviewer'
+description = 'Reviews: code'
+developer_instructions = '''
+Review code.
+'''
+
+=== .codex/agents/tempa-test-planner.toml
+# tempa: managed by Tempa, profile golden-1, content sha256:test-planner. tempa sync overwrites changes.
+name = 'tempa_test_planner'
+description = 'Plans tests'
+developer_instructions = '''
+Plan the tests.
+'''
+
+=== .git/info/exclude
+*.swp
+
+# >>> tempa (managed by tempa sync; do not edit this block)
+/.claude/agents/tempa-reviewer.md
+/.claude/agents/tempa-test-planner.md
+/.claude/commands/tempa-release.md
+/.claude/commands/tempa-review.md
+/.claude/rules/tempa-python-fastapi.md
+/.claude/rules/tempa-security.md
+/.claude/rules/tempa-windows.md
+/.claude/skills/tempa-release/SKILL.md
+/.claude/skills/tempa-release/scripts/release.sh
+/.claude/skills/tempa-tdd-workflow/SKILL.md
+/.claude/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa
+
+# >>> tempa:codex (managed by tempa sync; do not edit this block)
+/.agents/skills/tempa-release/SKILL.md
+/.agents/skills/tempa-release/scripts/release.sh
+/.agents/skills/tempa-review/SKILL.md
+/.agents/skills/tempa-tdd-workflow/SKILL.md
+/.agents/skills/tempa-tdd-workflow/checklist.md
+/.codex/agents/tempa-reviewer.toml
+/.codex/agents/tempa-test-planner.toml
+/AGENTS.md
+# <<< tempa:codex
+

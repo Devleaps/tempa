@@ -1,0 +1,54 @@
+{
+  "$comment": "Generated from client/src/setup.ts (INSTALLS). Do not edit: run `TEMPA_WRITE_HARNESSES=1 pnpm --filter @devleaps/tempa test setup` (docs/onboarding.md).",
+  "install_path": "public",
+  "harnesses": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "support": "supported",
+      "commands": [
+        "claude plugin marketplace add Devleaps/tempa-claude-code",
+        "claude plugin install tempa@devleaps"
+      ],
+      "next": null
+    },
+    {
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "support": "supported",
+      "commands": [
+        "copilot plugin marketplace add Devleaps/tempa-copilot",
+        "copilot plugin install tempa@devleaps"
+      ],
+      "next": null
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "support": "supported",
+      "commands": [
+        "codex plugin marketplace add Devleaps/tempa",
+        "codex plugin add tempa@devleaps"
+      ],
+      "next": "then trust Tempa's hooks in Codex: /hooks"
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "support": "supported",
+      "commands": [
+        "gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent"
+      ],
+      "next": null
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "support": "supported",
+      "commands": [
+        "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity"
+      ],
+      "next": null
+    }
+  ]
+}
