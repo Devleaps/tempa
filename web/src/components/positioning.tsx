@@ -69,8 +69,8 @@ function SectionView({ section }: { section: Section }) {
   );
 }
 
-function MorePages({ current }: { current: string }) {
-  const others = WHY_PAGES.filter((page) => page.slug !== current);
+function MorePages({ current, pages }: { current: string; pages: readonly WhyPage[] }) {
+  const others = pages.filter((page) => page.slug !== current);
   return (
     <nav aria-labelledby="more" className="mt-14">
       <h2 id="more" className="font-display text-xl font-semibold text-fg">
@@ -110,7 +110,16 @@ function PageLink({ href, label, title }: { href: string; label: string; title: 
   );
 }
 
-export function PositioningView({ page, action }: { page: WhyPage; action: Action }) {
+/** `pages`: every positioning page this build serves (`whyPages()`, the modules' too), for "Read on". */
+export function PositioningView({
+  page,
+  action,
+  pages = WHY_PAGES,
+}: {
+  page: WhyPage;
+  action: Action;
+  pages?: readonly WhyPage[];
+}) {
   return (
     <article className="mx-auto w-full max-w-6xl px-4 py-12 md:py-16">
       <p className="tempa-eyebrow">{page.slug ? page.label : "Why Tempa"}</p>
@@ -129,7 +138,7 @@ export function PositioningView({ page, action }: { page: WhyPage; action: Actio
           </Link>
         ) : null}
       </div>
-      <MorePages current={page.slug} />
+      <MorePages current={page.slug} pages={pages} />
     </article>
   );
 }

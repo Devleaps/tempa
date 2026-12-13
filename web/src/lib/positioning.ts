@@ -1,8 +1,9 @@
 /**
  * The positioning pages under /why (TEMPA-103), as data: one hub and a page per theme and persona, rendered by
  * `components/positioning.tsx`. Positioning from the market analysis in Atlas and the epic (TEMPA-E9):
- * harness-agnostic first, per group, bring your own subscription, EU-owned, next to the vendors' own managed
- * settings. Rules for the copy, checked by `positioning.test.ts`:
+ * harness-agnostic first, per group, bring your own subscription, next to the vendors' own managed settings. A
+ * hosted service's own page (where it runs, who runs it) comes from its module (the slot `whyPages`). Rules for the
+ * copy, checked by `positioning.test.ts`:
  *  - name a harness as supported only when `HARNESSES` says so (a planned one is "<name> (planned)");
  *  - never promise "AI Act compliance" or call Tempa "compliant": say evidence of controlled, documented use;
  *  - no prices (the plan catalogue owns them) and no claims about another vendor's prices or roadmap.
@@ -250,44 +251,18 @@ export const WHY_PAGES: WhyPage[] = [
       },
     ],
   },
-  {
-    slug: "eu",
-    label: "EU-hosted, EU-owned",
-    title: "EU-hosted and EU-owned",
-    lead: "Tempa is built and run by Devleaps, a Dutch company. The control plane, its database, the telemetry and the policy decisions stay in the EU.",
-    sections: [
-      {
-        id: "where",
-        heading: "Where your data is",
-        points: [
-          {
-            title: "Hosting",
-            body: "Scaleway, a European cloud provider, in its EU regions. Secrets are kept in Scaleway's secret manager. Microsoft signs people in and sends Tempa's invitations and sign-in links by e-mail.",
-          },
-          {
-            title: "What Tempa holds",
-            body: "Your configuration, the people with a role (name and e-mail address) and their devices, the audit log, the credentials you give it, encrypted, and pseudonymised telemetry with a retention you set.",
-          },
-          {
-            title: "What it does not",
-            body: "Tempa calls no model provider. Prompts go from the developer's agent to the provider you chose; Tempa does not resell model access.",
-          },
-        ],
-      },
-      {
-        id: "evidence",
-        heading: "Evidence, not a certificate",
-        paragraphs: [
-          "The EU AI Act asks organisations that use AI to make sure their people use it with sufficient knowledge (Article 4). NIS2 asks for control over the tools and the supply chain of your development. Tempa does not make you compliant with either; it gives you evidence of controlled, documented use of AI in development: which standards and guardrails each team had, what they decided, and who changed them.",
-        ],
-      },
-    ],
-  },
 ];
 
-export function whyPage(slug: string): WhyPage | undefined {
-  return WHY_PAGES.find((page) => page.slug === slug);
+/**
+ * The core's positioning pages are `WHY_PAGES`; a module adds its own through the slot `whyPages` (such as a hosted
+ * service's page about where it runs), and `whyPages()` in module-slots.ts gives them all. `pages` defaults to the
+ * core's, for code that does not see the slots.
+ */
+export function whyPage(slug: string, pages: readonly WhyPage[] = WHY_PAGES): WhyPage | undefined {
+  return pages.find((page) => page.slug === slug);
 }
 
 /** The public paths of the positioning pages, for the sitemap. */
-export const WHY_PATHS: string[] = ["/why", ...WHY_PAGES.map((page) => `/why/${page.slug}`)];
+export function whyPaths(pages: readonly WhyPage[] = WHY_PAGES): string[] {
+  return ["/why", ...pages.map((page) => `/why/${page.slug}`)];
+}

@@ -13,6 +13,7 @@ import { MODULE_SLOTS } from "@/generated/module-slots";
 import type { Me, OperatorTenantDetail } from "./api-types";
 import { APPLY_ACTION, type Action } from "./home";
 import { hasFeature, type Installation } from "./nav";
+import { WHY_PAGES, type WhyPage } from "./positioning";
 import { TRUST_PAGES } from "./trust";
 
 /** A tab a module adds to a core page's tab bar: shown where the installation has `feature` (none: always). */
@@ -53,6 +54,11 @@ export interface ModuleSlots {
    * the public footer and from the core's trust pages, after the core's own.
    */
   trustPages?: readonly PageLink[];
+  /**
+   * The module's own positioning pages (such as a hosted service's page about where it runs), served at
+   * `/why/<slug>` and listed on /why, on the other positioning pages and in the sitemap, after the core's.
+   */
+  whyPages?: readonly WhyPage[];
 }
 
 /** A link to a public page. */
@@ -111,6 +117,15 @@ export function loginErrorPage(
 /** The trust pages this build serves: the core's (`TRUST_PAGES`), then every module's, in the order of the ids. */
 export function trustPages(slots: readonly ModuleSlots[] = MODULE_SLOTS): PageLink[] {
   return [...TRUST_PAGES, ...slots.flatMap((s) => s.trustPages ?? [])];
+}
+
+/**
+ * The positioning pages this build serves: the core's (`WHY_PAGES`), then every module's, in the order of the ids.
+ * A module's page never replaces a core page: a slug the core already has is left out.
+ */
+export function whyPages(slots: readonly ModuleSlots[] = MODULE_SLOTS): WhyPage[] {
+  const core = new Set(WHY_PAGES.map((page) => page.slug));
+  return [...WHY_PAGES, ...slots.flatMap((s) => s.whyPages ?? []).filter((page) => !core.has(page.slug))];
 }
 
 /** Where a sign-in to create an organisation that cannot start goes back to: a module's page, else /login. */
