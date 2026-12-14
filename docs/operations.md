@@ -258,26 +258,6 @@ never the token; the next day's report tries again. Turn it off by removing the 
 Never sent: content, names, e-mail addresses, tenants, nodes, repositories, config, policies, decisions,
 telemetry, settings or secrets. `tempa-admin status-report --dry-run` prints the report the installation would send now.
 
-**Devleaps' side** is part of Tempa Cloud (the `cloud` module, `modules/cloud/tempa_cloud/fleet.py`), not the open
-core: a Community or Private installation does not receive reports.
-
-1. **Add the installation** in the operator console, **Fleet** (`/operator/installations`): a key such as
-   `acme-prd` and a name. The token is shown once; put it in the customer's secret store as
-   `TEMPA_STATUS_REPORT_TOKEN` (Devleaps keeps only its SHA-256). Audited as `installation.create`.
-2. The fleet view lists every installation with its last report: version, edition, modules, health (every
-   `/readyz` check true and the migrations up to date), developers, and **stale** when no report arrived for
-   48 hours (down, cannot reach Devleaps, or reporting switched off). The MCP tool `list_installations` reads
-   the same (`GET /v1/operator/installations`).
-3. **New token** replaces the old one at once (`installation.token`); **Revoke** stops accepting the
-   installation's reports and keeps its history (`installation.revoke`, MCP `revoke_installation`). A token is
-   never issued through an MCP tool: its value must not reach a model's context.
-
-The endpoint (`POST /v1/fleet/status-reports`, bearer token) keeps only the fields above (anything else in the
-body is dropped), takes one report a minute per installation (429 after that), and deletes an installation's
-reports older than 90 days when its next one arrives. The tables `cloud_installations` and
-`cloud_status_reports` are the cloud module's own (migration `cloud_0001`, version table
-`alembic_version_cloud`), system-only like `incidents`.
-
 ## ClickHouse in the cluster
 
 - **Both environments** of the reference setup run ClickHouse in the cluster: the `tempa-clickhouse`
@@ -440,9 +420,6 @@ rollout never takes Tempa down). Neither needs session affinity: every request m
 | Verified domains recheck | **Safe**: due domains are claimed with `FOR UPDATE SKIP LOCKED` and their `checked_at` moved, so each is checked once per period |
 | Library update proposals | **Safe**: each subscription row is locked while it is looked at, never a second open proposal |
 | Usage metering | **Safe**: idempotent upserts of the same values; replicas may repeat the work (ClickHouse reads ×N) |
-| Billing seats | **Safe**: the month's report row is claimed with an insert-or-update before Stripe is called, plus Stripe idempotency keys |
-| Dunning and plan changes (hourly) | **Safe**: each tenant's billing row is claimed with `FOR UPDATE SKIP LOCKED`, so one replica takes a step, calls Stripe and audits it; the other skips the tenant until its next run |
-| Stripe webhooks | **Safe**: each event id is claimed in `billing_events` |
 | Audit forwarding | **Safe**: the tenant's forwarding row is locked with `SKIP LOCKED` per batch; the cursor moves in the same transaction |
 | Notifications (TEMPA-279) | **Safe**: events and pending mails are claimed with `FOR UPDATE SKIP LOCKED`, digests and alerts written under a per-tenant advisory lock, and each mail is unique per kind, subject, period and person ([Notifications](#notifications-migration-0060-tempa-279)) |
 | Telemetry deletions | **Safe**: run by an operator, not a loop; a ClickHouse delete is idempotent |
@@ -679,14 +656,11 @@ that does not fit is answered **429 Too Many Requests with `Retry-After`** (seco
 | `email_code_address` | e-mail sign-in: a code, per e-mail address | e-mail address | 10 | `TEMPA_LIMIT_EMAIL_CODE_ADDRESS_PER_MINUTE` |
 | `oauth_register_ip` | MCP OAuth: dynamic client registration (`POST /v1/oauth/register`, TEMPA-092) | client address | 10 | `TEMPA_LIMIT_OAUTH_REGISTER_IP_PER_MINUTE` |
 | `oauth_token_ip` | MCP OAuth: `POST /v1/oauth/token` and `/v1/oauth/revoke` | client address | 120 | `TEMPA_LIMIT_OAUTH_TOKEN_IP_PER_MINUTE` |
-| `signup_ip` | self-serve signup: the organisation form (`POST /v1/auth/signup`, TEMPA-105) | client address | 3 | `TEMPA_LIMIT_SIGNUP_IP_PER_MINUTE` |
-| `signup_check_ip` | self-serve signup: tenant id checks (`GET /v1/signup/check`) | client address | 60 | `TEMPA_LIMIT_SIGNUP_CHECK_IP_PER_MINUTE` |
-| `funnel_ip` | funnel analytics: page views counted (`POST /v1/funnel/visits`, TEMPA-108; tempa-web's server is one caller) | client address | 600 | `TEMPA_LIMIT_FUNNEL_IP_PER_MINUTE` |
-| `contact_ip` | contact and demo requests (`POST /v1/contact`, TEMPA-109; tempa-web forwards the visitor's X-Forwarded-For) | client address | 3 | `TEMPA_LIMIT_CONTACT_IP_PER_MINUTE` |
 | `github_app_bind_ip` | `POST /v1/config/github-app/bind` (TEMPA-228: each one exchanges an OAuth code and lists installations on GitHub) | client address | 10 | `TEMPA_LIMIT_GITHUB_APP_BIND_IP_PER_MINUTE` |
 
 The MCP OAuth authorization page (`GET /v1/oauth/authorize`), its Microsoft sign-in (`/v1/auth/entra/start` and
-`/callback`) and the consent (`POST /v1/auth/mcp/consent`) count against `signin_ip`.
+`/callback`) and the consent (`POST /v1/auth/mcp/consent`) count against `signin_ip`. A module's routes may
+have limits of their own, documented with the module.
 
 `0` turns a limit off. A request to decide or profile must fit both its tenant's and its device's bucket, so
 one device (a runaway agent loop) runs out long before its tenant does; a refused request takes nothing from
@@ -1142,75 +1116,11 @@ link and the code are in tempa-api's log. Or a local catcher such as Mailpit: `T
 ExternalSecret refresh and restart tempa-api, then revoke the old one. Links already sent keep working (they
 are in the database).
 
-## Self-serve signup: migration 0036 (TEMPA-105)
+## Contact requests (TEMPA-109)
 
-Off until switched on: with `TEMPA_SIGNUP_ENABLED` unset (`false`) nothing changes for anyone. Migration 0036
-adds the global `signups` table (`system_only`, like `email_logins`) and `accounts.signup_limit`; both are
-additive, so an image rollback needs no downgrade. `alembic downgrade 0036` drops them (allowances are lost,
-the tenants stay). Behaviour and the abuse controls: [auth.md](auth.md#self-serve-signup-tempa-105).
-
-**Opening signup** (a product decision; staging first, in `deployment-api.yaml` in the GitOps repo):
-
-1. At least one login that can sign up works on the environment: Google or GitHub
-   ([below](#google-and-github-sign-in-tempa-062)), e-mail (SMTP), or Microsoft for any organisation.
-2. Check `TEMPA_DEFAULT_TENANT_PACKS` names packs the installation published (`tempa-baseline`), so new
-   organisations start with the baseline.
-3. Set `TEMPA_SIGNUP_ENABLED=true`; tune `TEMPA_SIGNUP_DAILY_LIMIT` (50 a day) and
-   `TEMPA_SIGNUP_BLOCKED_IDS` / `TEMPA_SIGNUP_BLOCKED_DOMAINS` (JSON lists) if needed.
-4. Check: `curl https://<host>/v1/signup` answers `"enabled": true` with the logins, and `/signup` in tempa-web
-   shows the buttons. Sign up once with a test address and delete that tenant afterwards.
-
-**Someone needs a second organisation:** `PUT /v1/operator/signup/allowance {"email": "<their primary
-address>", "tenants": 2}` as an operator (audited `signup.allowance_change`). **Closing it again**: set
-`TEMPA_SIGNUP_ENABLED=false`; organisations created so far stay.
-
-## Funnel analytics (TEMPA-108)
-
-How many visitors become organisations that use Tempa, counted per day (UTC) without tracking anyone. Code:
-`services/funnel.py`, `routes/funnel.py`, tempa-web's `lib/funnel.ts` and middleware; migration `0040`.
-
-| Step | How it is counted |
-|------|-------------------|
-| `visit_pricing`, `visit_signup` | tempa-web's server, when it serves `/pricing` or `/signup` to a browser (not a prefetch, not an obvious robot or probe), posts `{"page": …}` to `POST /v1/funnel/visits` after the answer |
-| `visit_home` | the same, for the public home page (TEMPA-101): `/home`, and `/` for a visitor without a sign-in (the middleware serves the home page there, when a module brings one). A signed-in person's `/` (the admin overview) does not count |
-| `signup_started` | tempa-api, when a verified login reaches the "Create your organisation" form |
-| `signup_completed` | derived: organisations created through signup per day (`signups`) |
-| `cli_installed` | derived: tenants whose first device enrolled that day |
-| `first_decision` | derived: tenants whose first `POST /v1/decide` was that day (`decide_tally`) |
-
-**Privacy.** No script runs in the visitor's browser and no cookie or local storage is set, so there is no
-consent banner. tempa-web looks at the user agent only to skip robots and sends tempa-api nothing but the
-page; tempa-api keeps a day, a step and a number (`funnel_daily`, global, `system_only`). No address, user
-agent, referrer, tenant, account or session is stored with a count. The derived steps come from data Tempa
-keeps anyway; a deleted tenant's devices and tallies, and so its part of those counts, go with it.
-
-**Abuse.** `POST /v1/funnel/visits` counts only for tempa-web's server (TEMPA-234): it sends
-`TEMPA_WEB_FUNNEL_TOKEN` as a bearer token, which tempa-api compares with `TEMPA_FUNNEL_TOKEN` (401 without or
-with another token; 503, nothing counted, while `TEMPA_FUNNEL_TOKEN` is unset; tempa-web sends nothing without
-its token). Both deployments read the same value: for example a secret `tempa-funnel-token` (key `token`)
-generated in the cluster, no vault needed. It accepts only the three page names (422 otherwise) and is limited by `funnel_ip`
-(600 a minute, `TEMPA_LIMIT_FUNNEL_IP_PER_MINUTE`).
-
-**Reading it.** Operators: the console's **Funnel** page (`/operator/funnel`), `GET /v1/operator/funnel?from&to`
-(four weeks by default, at most 92 days; per day, per ISO week and totals), or the MCP tool `get_funnel`.
-
-**Stuck tenants** (TEMPA-282). The same page lists, per tenant step, the tenants that reached it in the period
-and not the next one: **Signed up, no CLI yet** (a signup in the period, no device ever) and **CLI installed, no
-decision yet** (a first device in the period, no decide call ever), longest stuck first, with the day they
-reached the step, their age in days, their status and whom to contact (the tenant's first platform owner, else
-the account that signed it up), each linking to the tenant's operator page. The tenants that reached a step are
-exactly the funnel's total for it (`reached`). `GET /v1/operator/funnel/stuck?from&to` (operators only, at most
-200 tenants per step, `stuck_total` counts them all) or the MCP tool `get_funnel_stuck`. Visits and signups
-started are counters without a tenant, so they have no list. The answer holds the owners' addresses, which is
-why it is a separate call from the counts; it reads across tenants in the reviewed system context
-`operator: stuck tenants`.
-Migration 0040 is additive; `alembic downgrade 0039` drops the table and the counts so far.
-
-## Contact requests into Bridge (TEMPA-109)
-
-Contact and demo requests from the public site go to Devleaps' back office (Bridge) on Tempa Cloud only; that
-link moves to the cloud module (TEMPA-325). An installation without it has no contact form: `POST /v1/contact`
-answers 503, and `TEMPA_WEB_CONTACT_URL` ([web.md](web.md)) says where a visitor can reach someone instead.
+The core files no contact requests: `POST /v1/contact` is a module's (Tempa Cloud has one), and an installation
+without such a module has no contact form. `TEMPA_WEB_CONTACT_URL` ([web.md](web.md)) says where a visitor can
+reach someone instead.
 
 ## Single-tenant and dedicated installations (TEMPA-322, TEMPA-059)
 
@@ -1391,18 +1301,18 @@ The same actions are MCP tools for operators ([mcp-server.md](mcp-server.md#oper
 `/v1/operator/...` calls.
 
 **Tenants** (`/operator`, `GET /v1/operator/tenants`): the tenants with their status (badge; the suspension
-note on hover), plan, partner, who pays, whether the tenant's own platform owner joined, was invited or let the
+note on hover), whether the tenant's own platform owner joined, was invited or let the
 invite expire (a state, never who), users, devices with a heartbeat in the last 30 days, nodes, the live config
 version and its age, a warning when the newest version is invalid, and the rate limit refusals (429s) of this
-replica since it started (TEMPA-253). tempa-api searches (id or name), filters (status, kind, a partner's
-clients, and with billing who pays), sorts and pages the list, 25 rows a page with its count, so it works past
+replica since it started (TEMPA-253). tempa-api searches (id or name), filters (status and kind; `partner`
+and `billed_to` filter on what the cloud module records), sorts and pages the list, 25 rows a page with its count, so it works past
 a few hundred tenants: `GET /v1/operator/tenants?q=&status=&kind=&partner=&billed_to=&sort=&order=&limit=&offset=`
 answers `total` and `next_offset` (null on the last page); `limit` is 1-200, default 50. Actions per tenant,
 each behind a dialog:
 
 | Action | What it asks | API |
 |--------|--------------|-----|
-| **New tenant** | id, name, Entra directories, first platform owner (optional), the plan (default the catalogue's default), a partner whose client it is (optional) and, with billing configured and a partner chosen, who pays (the tenant itself or its partner, wholesale). The tenant's page opens next, after the invite link when no mail was sent (it is shown once). An unknown plan is 400, `billed_to: partner` without a partner 400, a partner that is not one 409. Audited in the tenant, its partner and the home tenant | `POST /v1/operator/tenants` |
+| **New tenant** | id, name, Entra directories, first platform owner (optional); a module may ask more (Tempa Cloud: the plan, a partner and who pays). The tenant's page opens next, after the invite link when no mail was sent (it is shown once). Audited in the tenant and the home tenant | `POST /v1/operator/tenants` |
 | **Suspend** | a reason, for operators only | `POST …/{id}/suspend` |
 | **Reactivate** | a confirmation | `POST …/{id}/reactivate` |
 | **Export** | a confirmation that names what the file holds (people's addresses and roles, devices, config, audit log; no secrets, tokens or telemetry), then downloads the JSON file (through tempa-web's `/api/operator/tenants/{id}/export`, streamed); a partner's export of a client asks the same | `POST …/{id}/export` |
@@ -1440,8 +1350,6 @@ this replica (last run and last error), the lifecycle actions, and:
   security scopes them as for the tenant's own requests ([auth.md](auth.md#installation-operators-tempa-055)).
   Every opening is recorded as `tenant.support_view` in the tenant's audit log (its auditors see it) and the
   home tenant's.
-- **Plan**: the plan that applies ("(default)" when nobody set one); `GET …/{id}/plan` adds the entitlements
-  and usage, `PUT …/{id}/plan` changes it ([plans.md](plans.md), TEMPA-071).
 
 **Health** (`/operator/health`, `GET /v1/operator/health`, refreshes every minute): the API version and
 replica; the database's migration revision against this release's head; whether row-level security is
@@ -1457,102 +1365,6 @@ counts, config versions, settings and deletions come from Postgres and are the s
 **Usage** (`/operator/usage`, `GET /v1/operator/usage`, TEMPA-072): per tenant for a period (default this
 month) the month's distinct active developers so far, the peak per day, telemetry events and decide calls, from
 the metering ([metering.md](metering.md)).
-
-**Costs** (`/operator/costs`, `GET /v1/operator/costs`, TEMPA-076): per tenant for a period its estimated
-infrastructure cost (base, developers, telemetry, decide) from the metering and the unit prices
-`TEMPA_COST_TENANT_MONTH_EUR`, `TEMPA_COST_ACTIVE_DEVELOPER_MONTH_EUR`, `TEMPA_COST_MILLION_TELEMETRY_EVENTS_EUR`
-and `TEMPA_COST_MILLION_DECIDE_CALLS_EUR` (defaults 5.00, 0.50, 2.00 and 1.00 EUR; no secrets: set them as plain
-environment variables in the deployment, the same in staging and production unless there is a reason), next to its revenue
-and margin, which stay empty until billing (TEMPA-073). How to calibrate the prices:
-[metering.md](metering.md#cost-per-tenant-tempa-076).
-
-## Partner tenants (TEMPA-168)
-
-Migration `0022` (on `0021`) adds `tenants.kind` (every tenant `standard`), `tenants.partner_id`,
-`tenants.suspended_by` (tenants suspended at migration time count as suspended by an operator), the
-`partner` role source and the `partner_admin` role, and the `directory_requests` table (forced row-level
-security, `tenant_isolation`). Nothing else to configure. The model and the rules are in
-[auth.md](auth.md#partner-tenants-tempa-168).
-
-**Make a tenant a partner** (an operator, signed in to tempa-web through the installation's own directory;
-staging first). The examples use the partner `acme`:
-
-1. **Operator console → the tenant `acme` → Partner → Make a partner** (or
-   `PATCH /v1/operator/tenants/acme/partner {"kind": "partner"}`, or the MCP tool
-   `set_tenant_partner(tenant="acme", kind="partner")`). Audited as `tenant.partner_change`.
-2. **People → node `acme` → grant `partner_admin`** to the partner's people who manage clients (they must
-   have signed in once; otherwise invite them with that role). The partner's platform owners can manage
-   clients without it.
-3. A partner admin opens **Clients** (`/partner`, in the navigation once the tenant is a partner) → **New
-   client**: id, name, the client's first platform owner (gets an invite; share the link when no mail is
-   sent) and, optionally, the client's Entra directory (a request).
-4. **Operator console → Directory requests → Approve** the client's directory (the request shows the client
-   and the partner). From then on the client's Microsoft sign-ins land in the client; its invited platform
-   owner opens the link and owns the tenant. Without a directory, people join the client by invite (Google,
-   GitHub, e-mail or Microsoft for any organisation).
-5. The partner admin opens the client → **Your people in this client** → gives consultants roles (e-mail,
-   role, node). Each consultant switches into the client in tempa-web's tenant switcher or with
-   `tempa login --tenant <client>`. The partner admin uses **Open in client** on the client's row or page
-   (TEMPA-252): it gives them a role there first if they hold none, then lands on the client's Overview under
-   a "Working in <client> as partner" band with **Back to <partner>**.
-
-**Existing tenants as clients.** To put a tenant that already exists under a partner: the tenant's page →
-**Partner → Make it a client of** (`PATCH …/{id}/partner {"partner_id": "acme"}`). The home tenant is
-never a client; a partner is never a client.
-
-**A client leaves.** Only operators detach a client: **Partner → Detach** (`{"partner_id": null}`). The
-partner stops seeing it and every role the partner gave its people there ends (audited in both tenants). A
-partner stops being one (**Stop being a partner**) only once it has no clients, and a partner with clients
-cannot be deleted.
-
-**Suspensions.** A partner suspends and reactivates its clients itself (`suspended_by: partner`); an
-operator's suspension (also over a partner's own) is lifted only by an operator. Suspending the partner stops
-its client management, not its clients: they keep working, with the partner's people's roles in them.
-
-## Client branding: migration 0063 (#676)
-
-Migration `0063` (on `0062`) adds `tenant_branding`: one row per branded tenant (forced row-level security,
-`tenant_isolation`; in the tenant export, delete and restore). Nothing to configure. A tenant without a row
-looks exactly as Tempa always did.
-
-**Who.** Only the partner that manages a client brands it: its `partner_admin`s (and platform owners), in a
-browser or through MCP, never with a device login. The client's own platform owners read it but cannot change
-it (403). It is not tied to a plan, and there is no custom domain: everyone stays on the Tempa domain.
-
-**Brand a client** (a partner admin):
-
-1. **Clients → the client → Branding.** Enter the display name (at most 80 characters), the accent colour and,
-   optionally, a second accent (hex, `#rrggbb`), and pick the logos: one for a light background (light mode,
-   print, the DPIA starter), one for a dark background (the console's default, the sign-in page) and a
-   favicon. PNG or WebP only, 256 KiB each; SVG is refused because Tempa has no SVG sanitiser. One logo is
-   enough: it stands in for the other.
-2. **Check the preview.** It shows the console's chrome in the dark and the light mode with the colours Tempa
-   derives. When a colour fails contrast (4.5:1 for text, 3:1 for borders and controls) Tempa moves it towards
-   white or black for that mode and says so under the preview; the saved colour stays as entered, the derived
-   one is what people see. See [design-system](design-system/README.md#derived-themes-for-branded-clients).
-3. **Save.** The client's people see it on their next page: the logo and name in the console's side menu, its
-   colours, its favicon, and "Powered by Tempa · Devleaps" at the foot of the side menu, in place of the theme
-   picker (the Dark / Light / System switch stays). **Remove branding** goes
-   back to the Tempa look.
-
-The same through the API (`PUT|DELETE /v1/partner/clients/{id}/branding`, `POST .../branding/preview`; the
-images as base64, absent kept, `null` removed) and MCP (`preview_client_branding`, `set_client_branding`,
-`remove_client_branding`). The client detail (`GET /v1/partner/clients/{id}`, `get_partner_client`) carries the
-branding with `has_logo_light`, `has_logo_dark` and `has_favicon`, never the bytes; the partner's client export
-holds the images as base64. Each change is audited `partner.client_branding` in the client and the partner
-tenant.
-
-**Where it shows.** The console shell; the sign-in page once the tenant is known (`/login?tenant=<id>`, as an
-invite or `tempa login --tenant` sends it); the invite page; the choose-tenant page; the evidence report on
-screen and in print or PDF; the DPIA starter (logo inline and name, with "Powered by" at its end); and the
-invite and notification e-mails (plain text: the display name and "Powered by" at their end, no logo or
-colours). "Powered by Tempa · Devleaps" is on each of these and there is no setting to hide it.
-
-**Serving the images.** `GET /v1/branding/{tenant}` (the branding without bytes) and
-`GET /v1/branding/{tenant}/assets/{logo-light|logo-dark|favicon}` are public, for the sign-in page before
-anyone signs in; both answer 404 for a tenant without branding, whether it exists or not. tempa-web serves the
-images from its own origin (`/api/branding/<tenant>/<asset>`) as PNG or WebP only, with `nosniff`, an ETag and
-a five-minute public cache; the page's Content-Security-Policy stays as it is (`img-src 'self'`).
 
 ## Tenant secrets (TEMPA-053)
 
@@ -1719,7 +1531,7 @@ tempa-api with the system git.
   before the deploy were never counted.
 - Each decide call adds one upsert on `decide_tally`; a failure there is logged (`could not count a decide call
   of tenant …`) and never fails the decision.
-- What is counted, how to read it and how billing reads it: [metering.md](metering.md). The operator console's
+- What is counted and how to read it: [metering.md](metering.md). The operator console's
   **Usage** page (`/operator/usage`) shows every tenant for a period.
 
 ## Audit export and forwarding: migration 0045 (TEMPA-133)
@@ -1793,99 +1605,6 @@ channel per tenant is not part of this (decided in refinement).
   Customer e-mails are drafted by tempa-api and sent by a person: nothing to configure, no SMTP needed.
 - The process (severities, roles, templates, who gets the e-mail): [operations/incidents.md](operations/incidents.md).
 
-## Plans: migration 0033 (TEMPA-071)
-
-- **Migration 0033** (on 0032) adds `tenants.plan` (nullable: every existing tenant is on the catalogue's
-  default plan). Additive and idempotent; `alembic downgrade 0032` drops the column (every tenant back on the
-  default; the audit log keeps who set which plan). After an image rollback the older tempa-api ignores it.
-- **The catalogue** ships in the image (`modules/cloud/tempa_cloud/plans/catalogue.yaml`, `status: proposal` until
-  TEMPA-070). `TEMPA_PLAN_CATALOGUE` points at another file (mounted from a ConfigMap); an invalid catalogue
-  stops tempa-api at startup with the file and the problem in the log, so a bad file never goes live.
-- **After the deploy**, put the home tenant (and any tenant on another agreement) on its plan, for example
-  `PUT /v1/operator/tenants/acme/plan {"plan": "partner"}`. Nothing is refused because of a plan: being
-  over shows in the API and the Plan card only.
-- What the plans include and who changes them: [plans.md](plans.md).
-- **Soft limits** (TEMPA-075): `TEMPA_PLAN_ENFORCEMENT` is `soft` by default (notices for platform owners
-  only). `hard` also refuses new invites while a tenant is over its developer limit; leave it off until the
-  tiers are decided and billing exists. No setting ever stops a developer's session
-  ([plans.md](plans.md#soft-limits-tempa-075)).
-
-## Billing through Stripe: migration 0034 (TEMPA-073)
-
-- **Migration 0034** (on 0033) adds `billing_accounts` (a tenant's Stripe customer and subscription, Stripe ids
-  only) and `billing_seat_reports` (the seats reported per tenant and month). Both are tenant tables with forced
-  row-level security, in the tenant export and delete. Additive and idempotent; `alembic downgrade 0033` drops
-  both (Stripe keeps its customers and subscriptions; the audit log keeps what billing changed). After an image
-  rollback the older tempa-api ignores them.
-- **Off until these steps are done** (per environment; staging uses Stripe's test mode, production live mode;
-  tempa-api refuses a live key on a host that is not in `TEMPA_PRODUCTION_HOSTS`):
-  1. **Stripe account**: your company's business details, payout account, and the branding on invoices and Checkout.
-  2. **Products and prices** (Product catalogue): one product per sold plan, with recurring per-unit prices in
-     EUR, excluding tax (`tax_behavior: exclusive`), and on each price the **lookup key** the catalogue names
-     (the cloud module's operations docs list them). Other values: change the catalogue first.
-  3. **Customer portal** (Settings → Billing → Customer portal): save a configuration (payment methods,
-     invoice history, cancellation at the period end; plan switching between the catalogue's prices is
-     TEMPA-074). Without a saved configuration the portal answers 502.
-  4. **Stripe Tax** (optional, recommended): origin address, the EU OSS registration, then
-     `TEMPA_STRIPE_TAX=true`. Off: prices are charged without tax.
-  5. **Invoices and receipts**: Settings → Customer e-mails: let Stripe e-mail invoices and receipts. Tempa
-     sends nothing itself.
-  6. **Webhook endpoint** (TEMPA-077): `https://<host>/v1/billing/webhook`, API version
-     `TEMPA_STRIPE_API_VERSION` (`2025-03-31.basil`); its signing secret (`whsec_...`) is the second key below.
-  7. **Keys in the vault** (your secret store, through an `ExternalSecret`): `TEMPA_STRIPE_SECRET_KEY` (a
-     restricted key with write access to Customers, Checkout Sessions, Customer portal, Subscriptions and read
-     access to Prices and Invoices is enough) and `TEMPA_STRIPE_WEBHOOK_SECRET`. Both or neither: one alone
-     stops tempa-api at startup, as does a catalogue that sells no plan through Stripe.
-- **Plain settings** (no secret): `TEMPA_STRIPE_TAX` (false), `TEMPA_STRIPE_API_VERSION`,
-  `TEMPA_BILLING_SEAT_REPORT_HOURS` (6; 0 turns the seat job off).
-- **Seats** are reported from the 2nd of each month for the month before; check `billing.seats` in a tenant's
-  audit log, or run `POST /v1/operator/billing/seats/run?month=YYYY-MM` (MCP `run_seat_report`) after an outage.
-- **Deleting a tenant** leaves its Stripe customer alone: cancel the subscription in Stripe first.
-- How it works: the cloud module's billing documentation.
-
-### Webhooks and dunning: migration 0037 (TEMPA-077)
-
-- **Migration 0037** (on 0036, the signups migration) adds `billing_events` (global, `system_only`: Stripe
-  event ids and outcomes), `billing_notices` and `billing_invoices` (tenant tables, forced RLS, in the export and delete), the dunning
-  columns on `billing_accounts`, and `billing` as a value of `tenants.suspended_by`. Additive and idempotent;
-  `alembic downgrade 0036` drops them and turns a billing suspension into an operator's (nobody is
-  reactivated by a downgrade).
-- **Webhook endpoint in Stripe** (Developers → Webhooks → Add endpoint): `https://<host>/v1/billing/webhook`,
-  API version `2025-03-31.basil`, events `customer.subscription.created`, `customer.subscription.updated`,
-  `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Its signing secret is
-  `TEMPA_STRIPE_WEBHOOK_SECRET` in the vault. Check deliveries in Stripe's dashboard; tempa-api answers 400 to a
-  bad signature, `duplicate` to a redelivery, 409 while an event is being processed and 502 when it could not
-  read Stripe (Stripe retries).
-- **Settings** (plain): `TEMPA_STRIPE_WEBHOOK_TOLERANCE_SECONDS` (300), `TEMPA_BILLING_SUSPEND_AFTER_GRACE`
-  (false: notices only; true: suspend after the plan's `payment_grace_days`). Decide the second per environment
-  before turning it on in production.
-- **Dunning e-mails** are drafts: the operator console's tenant billing (`GET /v1/operator/tenants/{id}/billing`,
-  MCP `get_tenant_billing`) lists them with their recipients; send them yourself. A billing suspension is lifted
-  by the next paid invoice, or by an operator's reactivate.
-
-### Plan changes: migration 0039 (TEMPA-074)
-
-- **Migration 0039** (on 0037) adds `trial_end`, `trial_used`, `pending_plan`, `pending_interval`, `pending_at`
-  and `plan_until` to `billing_accounts` (nullable, `trial_used` false). Additive and idempotent; `alembic
-  downgrade 0037` drops them (a waiting downgrade is forgotten; Stripe's subscription stays as it is).
-- **In Stripe**: the customer portal may also let customers switch plans; turn plan switching **off** there so
-  plan changes go through Tempa (downgrades at the period end, the over-limit notices), or keep its options to
-  the catalogue's prices. Trials need nothing in Stripe: Checkout asks for the card and Stripe charges at the
-  trial's end.
-- **The job** (hourly, every replica; each tenant's billing row is claimed with `FOR UPDATE SKIP LOCKED`, so
-  one replica calls Stripe and audits it) applies due downgrades and grace ends; a failure is logged
-  (`billing: the plan change of tenant … failed`) and retried the next hour.
-
-### Partner billing: migration 0041 (TEMPA-170)
-
-- **Migration 0041** (on 0040, the funnel analytics migration) adds `tenants.billed_to` (`client` for every
-  tenant, checked) and `billing_seat_reports.breakdown` (a partner's seats per tenant). Additive and
-  idempotent; `alembic downgrade 0040` drops both (every client pays for itself again).
-- **In Stripe**: a product and price for the Partner plan with the lookup key `tempa_partner_month` (per
-  developer, monthly, the wholesale price). Different wholesale prices per partner need their own prices and
-  catalogue keys (a decision for TEMPA-070).
-- Partners choose per client in tempa-web (Clients → a client → Billing) or with MCP `set_client_billing`.
-
 ## The GitHub App (TEMPA-080)
 
 No migration (a tenant's installation is a key in its platform settings). The app stays off until these steps
@@ -1940,42 +1659,6 @@ on GitHub. The webhook secret: change it on GitHub and in the vault together.
   come from its stored snapshot, which has the pack's assets), but a new version whose settings name pack
   assets fails its validator until the image is back.
 
-## A partner's standards as packs for its clients (TEMPA-169)
-
-No migration: a partner's packs use the library tables of 0023 (publisher = the partner tenant), its content
-settings are a key (`partner_content`) in its platform settings. See [library.md](library.md#partner-packs-tempa-169).
-
-**Publish a partner's content to its clients** (staging first; the partner `acme` from
-[Partner tenants](#partner-tenants-tempa-168); a partner admin of `acme` does all of it, no operator token):
-
-1. **Make the packs.** Take the partner's own standards, skills and guardrails from its config repo into pack
-   folders (the [pack format](library.md#the-pack-format)) with `publisher: acme` in each `pack.yaml`. Nothing
-   that belongs to one client (its name, its Entra ids) goes in: check locally with
-   `uv run python -m tempa_config validate-pack <dir> --forbid <client names>`.
-2. **Set the forbidden words once** (the client names, so no pack ever carries one into another client):
-   MCP `set_default_client_packs(packs=[], forbid=["globex", "initech"])`, or
-   `PUT /v1/partner/library/settings`.
-3. **Publish**, logged in with the CLI as the partner admin (`tempa login --endpoint
-   https://tempa.staging.example.com --tenant acme`):
-   `tempa library publish --partner ./packs/acme-python --endpoint https://tempa.staging.example.com`. New packs
-   are `partner_clients`: every client of the partner sees them in its library, labelled "from Acme"; other
-   tenants do not. `--visibility private` keeps a pack to the partner while it is being tried out. Or MCP
-   `publish_partner_pack` (base64, 10 MiB).
-4. **Default packs for new clients**: `set_default_client_packs(packs=[{"pack": "acme-python"},
-   {"pack": "acme-guardrails", "adopt_defaults": true}], auto_publish_initial=false)`. A client created from
-   then on gets one draft "Initial setup from Acme: ..." with its first config and those packs; its platform
-   owner (or a consultant with a role there) reviews and publishes it. With `auto_publish_initial: true` that
-   initial setup is published at once; nothing later ever is.
-5. **Existing clients** subscribe themselves (Config → Library packs, or `subscribe_pack`), or a consultant with
-   a role in the client does it there.
-6. **New versions**: publish again with a higher version; every client that subscribes gets a draft "Update
-   <pack> to <version>" (right away, and the 6-hourly job catches up). **Clients → Packs for your clients**
-   (`/partner`) shows per client the pinned version and whether a proposal waits; `list_client_pack_status`
-   in MCP. A broken version: `yank_partner_pack` (clients pinned to it see a warning).
-
-**What the partner never gets:** a client's own config, its nodes or drafts. The overview is versions and
-statuses only; a client's data reaches the partner only through the audited client export.
-
 ## Content-Security-Policy (TEMPA-175)
 
 tempa-web and tempa-api send a Content-Security-Policy ([web.md](web.md#content-security-policy-tempa-175)).
@@ -1988,7 +1671,7 @@ needed.
 ## First-run checklist: migration 0046 (TEMPA-106)
 
 Migration 0046 adds `tenants.onboarding_dismissed_at` and `tenants.onboarding_dismissed_by`: whether (and by
-whom) a tenant's platform owner hid the first-run checklist ([onboarding.md](onboarding.md#for-platform-owners-the-first-run-checklist)).
+whom) a tenant's platform owner hid the first-run checklist ([onboarding.md](onboarding.md)).
 Additive and idempotent; no setting, nothing to fill in. The checklist's progress is derived on every read
 from devices, config versions and the decide tally, so nothing else is stored. Rollback: the previous image
 ignores the columns; `alembic downgrade 0045` drops them (every checklist shows again).

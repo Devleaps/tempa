@@ -1,7 +1,7 @@
 # A single-tenant installation (TEMPA-322)
 
-Stories: [TEMPA-322](../backlog/stories/TEMPA-322-single-tenant-default.md), which made it the default, and
-[TEMPA-059](../backlog/stories/TEMPA-059-dedicated-installation.md), which introduced it as the *dedicated
+Stories: TEMPA-322, which made it the default, and
+TEMPA-059, which introduced it as the *dedicated
 installation*. Tempa serves **one tenant** unless it runs a module that provides the multi-tenant lifecycle
 (Tempa Cloud's `cloud` module, [modules.md](../modules.md)). That one tenant is the installation's home
 tenant, `TEMPA_TENANT_ID`, and nothing else needs to be set up: someone running Tempa themselves (Community),
@@ -73,7 +73,7 @@ needs only `TEMPA_TENANT_ID` of the first two rows.
 | `TEMPA_MCP_URLS`, `TEMPA_MCP_CREDENTIALS` | the customer's company context, or unset | per installation |
 | `TEMPA_SIGNUP_ENABLED` | unset (`false`) | refused on a single-tenant installation |
 | `TEMPA_DEFAULT_TENANT_PACKS` | unset | used only when an operator creates a tenant, which is off |
-| `TEMPA_STRIPE_*`, `TEMPA_BRIDGE_*` | unset | Enterprise is invoiced by contract; contact requests belong to the public site |
+| a module's settings (`TEMPA_STRIPE_*` and the like) | unset | a dedicated installation runs without the cloud module; Enterprise is invoiced by contract |
 
 Secrets come from the customer installation's own vault, never from the shared installation's: a new
 `token-secret`, `signing-key`, `telemetry`, `web-session-secret` and `secrets-kek`
@@ -93,7 +93,7 @@ collector with the shared one.
    the variable).
 5. **First platform owner and config**: steps 6 and 7 of [First-time setup](../operations.md#first-time-setup),
    with the customer's config repo and its webhook.
-6. **Developers** install the plugin from the private marketplace as on the shared installation
+6. **Developers** install the plugin as on any installation
    ([install.md](../install.md)) and log in with `tempa login --endpoint https://tempa.acme.example --default`.
    A customer that manages its laptops can pin the endpoint for everyone instead ([cli.md](../cli.md)).
 

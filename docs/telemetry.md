@@ -546,7 +546,7 @@ events (logs and spans) and aggregates (metrics), is the first of:
 3. the installation default: `TEMPA_TELEMETRY_RETENTION_EVENTS_DAYS` (default 90) and
    `TEMPA_TELEMETRY_RETENTION_AGGREGATES_DAYS` (default 396, 13 months).
 
-The plan's `telemetry_retention_days` ([plans.md](plans.md)) then caps both values: a Free tenant keeps events
+The plan's `telemetry_retention_days` (Tempa Cloud's plans) then caps both values: a Free tenant keeps events
 and aggregates for at most 14 days, whatever `tenant.yaml` says. A plan without a limit (Enterprise, "Custom")
 caps nothing, and neither does any plan for the installation's home tenant (`TEMPA_TENANT_ID`): it keeps its own
 setting, `tenant.yaml` or the installation default. The cap applies to aggregates too, because they also describe a person's activity over time
@@ -599,7 +599,7 @@ it does not go through the collector or ClickHouse, and it is stored in tempa-ap
 
 **Who decides.** A node turns it on with the setting `decision_trail` ([config.md](config.md#decision_trail-the-agents-history-per-pull-request),
 default off). It needs the plan's `decision_trail` entitlement, which Enterprise and Partner have (the installation's
-home tenant always has it, [plans.md](plans.md)). Without it the profile carries `decision_trail: false` with
+home tenant always has it; plans are Tempa Cloud's). Without it the profile carries `decision_trail: false` with
 `needs_plan: Enterprise`, the CLI captures nothing, and every endpoint below answers 403 with the plan's
 message. Developers see in their profile where it is on; no consent from teams or developers is asked
 (decided 2026-11-29).

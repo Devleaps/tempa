@@ -1,6 +1,6 @@
 # KPIs
 
-The dashboard answers "how is Devleaps using AI in delivery this month" with these KPIs, served by
+The dashboard answers "how is our organisation using AI in delivery this month" with these KPIs, served by
 `GET /v1/kpis/{kpi}`. The Postgres KPIs are SQL versioned in `api/kpis/` (one file per KPI, with an `engine:`
 header); the telemetry KPIs are questions to the telemetry store (`tempa_api/telemetry_store`, TEMPA-328: one
 method each), whose ClickHouse implementation keeps its SQL in `tempa_api/telemetry_store/clickhouse/sql/`.

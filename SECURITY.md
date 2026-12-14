@@ -1,7 +1,7 @@
 # Security policy
 
-Tempa is Devleaps' control plane for coding agents: one shared installation that keeps each company's
-(tenant's) config, people, secrets, audit log and telemetry apart. We take reports about that boundary, and
+Tempa is a control plane for coding agents. An installation serves one organisation or many, and keeps each
+one's (tenant's) config, people, secrets, audit log and telemetry apart. We take reports about that boundary, and
 about anything else in Tempa, seriously.
 
 ## Reporting a vulnerability

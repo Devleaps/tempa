@@ -2,7 +2,7 @@
 
 How tempa-api, tempa-web and the Helm chart are versioned and released, which channel to run, and how long a
 version gets fixes (TEMPA-339). The CLI and the plugins have their own releases (`cli-v*` tags,
-[cli-versions.md](cli-versions.md), [operations/plugin-release.md](operations/plugin-release.md)). The policy in
+[cli-versions.md](cli-versions.md)). The policy in
 short is in [GOVERNANCE.md](../GOVERNANCE.md#releases); security fixes follow [SECURITY.md](../SECURITY.md). Which
 repository releases what is under [Repositories](#repositories).
 
@@ -291,30 +291,6 @@ In this repository `security`, `enhancement`, `bug`, `breaking-change` and `skip
 repository (TEMPA-344) needs the first two commands too. `backport-X.Y` is created when its line is cut, and removed
 when the line goes out of support.
 
-## The public repository until the switch
-
-Until the public release (TEMPA-347) the public repository is not worked on directly: Devleaps' internal repository
-is the source, and a maintainer fills the public one from it (TEMPA-344). A sync:
-
-1. exports the public snapshot of one internal commit (`scripts/public_snapshot.py`: without the closed modules and
-   the internal material, checked with the denylist and gitleaks; a hit stops the sync);
-2. replaces the public repository's tree with it in **one commit**, `sync from Devleaps/tempa <sha>`, so no history of
-   the internal repository reaches the public one;
-3. pushes it to the public repository's `main` only while that repository is still private (checked before and after
-   the push).
-
-The closed modules go to their own private repositories in the same sync, each with a proprietary licence. Rerun the
-sync after every merge that should reach the public repository, at least before each review of it; the internal
-repository's sync script documents its use. The public repository's CI runs on each sync commit. It has no release
-yet, so its upgrade tests are skipped (no `v*` tag) until it makes its own first release.
-
-The snapshot carries the release workflows too (TEMPA-348), so the core can release on its own. They run only in the
-repository named `Devleaps/tempa`: while that is the internal repository, it releases as before (every edition,
-since it holds the modules), and the copy releases nothing. At the switchover (TEMPA-349) the names swap, the copy
-becomes `Devleaps/tempa` and releases the core, and the module repositories start building on its releases. The
-first release there should continue the version line: tag the first commit with the internal repository's last
-`vX.Y.Z` before the first push to `main`, so the next release is above it.
-
 ## Verifying a release
 
 Every release's images and chart are signed, and every image carries an SBOM and build provenance (TEMPA-341):
@@ -403,4 +379,4 @@ identity stays Devleaps' Release workflow. Point the chart at the mirror with `a
 | `scripts/backport.sh`                      | the backport bot's git side (tested by `scripts/test-backport.sh` in CI, with the sign-off check)         |
 | `scripts/release-editions.sh`              | the editions a tree releases, from its modules (tested by `scripts/test-release-editions.sh` in CI)       |
 | `scripts/check-image-edition.py`           | what an image of each edition must report (the `image-editions` CI job)                                   |
-| `.github/workflows/release-cli.yml`        | the CLI and the plugins, on a `cli-v*` tag ([operations/plugin-release.md](operations/plugin-release.md)) |
+| `.github/workflows/release-cli.yml`        | the CLI and the plugins, on a `cli-v*` tag                                                         |

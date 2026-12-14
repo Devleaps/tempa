@@ -71,9 +71,6 @@ Inside Claude Code you need nothing else. For `tempa status`, `tempa doctor` and
 
 ## Plugin repositories
 
-<!-- How the plugins are released and published (environments, rulesets, the GitHub App) is internal:
-docs/operations/plugin-release.md. -->
-
 The Claude Code and GitHub Copilot plugins each have a public repository of their own, which holds only the
 released plugin:
 

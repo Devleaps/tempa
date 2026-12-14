@@ -34,7 +34,7 @@ a control plane, keeps the profile in sync and answers the harness's hooks.
 | `tempa config push [DIR] [--draft] [--title T] [--endpoint URL] [--tenant ID]` | Uploads the folder as a draft and publishes it; with `--draft` it stops at the draft for review in tempa-web |
 | `tempa config token create --name NAME [--days N]`, `token list`, `token revoke ID` | Platform owners: config tokens for CI (the token is printed once, on stdout) |
 | `tempa library publish DIR [--endpoint URL] [--visibility public\|private] [--forbid a,b]` | Operators only: uploads the library pack in DIR as a tar.gz with the Entra access token in `TEMPA_OPERATOR_TOKEN` (a device login is never an operator) and prints the validator's issues when it is refused ([library.md](library.md#publishing)) |
-| `tempa library publish --partner DIR [--endpoint URL] [--tenant ID] [--visibility partner_clients\|private] [--forbid a,b]` | Partner admins (TEMPA-169): uploads the pack in DIR (`publisher:` the partner tenant's id) for the partner's clients with your own device login (`tempa login`; `--tenant` picks the partner tenant's login), no operator token; never public ([library.md](library.md#partner-packs-tempa-169)) |
+| `tempa library publish --partner DIR [--endpoint URL] [--tenant ID] [--visibility partner_clients\|private] [--forbid a,b]` | Partner admins (TEMPA-169): uploads the pack in DIR (`publisher:` the partner tenant's id) for the partner's clients with your own device login (`tempa login`; `--tenant` picks the partner tenant's login), no operator token; never public. Needs the cloud module, whose routes take partner packs |
 | `tempa clean [--repo PATH] [--all] [--dry-run]` | Takes back what Tempa rendered into the repo, for every harness, and its `.git/info/exclude` blocks; with `--all` every repo it remembers rendering into, plus its keys in `~/.claude/settings.json` and `settings.json.tempa-backup` ([Cleaning up](#cleaning-up)) |
 | `tempa logout [--endpoint URL] [--tenant ID]` | Deletes the local tokens and cached profiles (with `--tenant`: only that tenant's login, its cached profiles and its repos; with `--endpoint`: only that control plane's logins, or that tenant there). The device stays registered until an admin revokes it |
 
@@ -313,7 +313,7 @@ Gemini CLI reads it (TEMPA-154, `client/src/render/gemini.ts`), with its own man
 Google Antigravity (the `agy` CLI, the App and the IDE) reads it (TEMPA-180, `client/src/render/antigravity.ts`),
 with its own manifest (`tempa-manifest-antigravity.json`) and its own block in `.git/info/exclude`
 (`# >>> tempa:antigravity`). Antigravity's customization docs were the source (read 2026-11-05); what only a real
-`agy` can confirm is in [TEMPA-185](backlog/stories/TEMPA-185-antigravity-conformance-e2e.md).
+`agy` can confirm is in TEMPA-185.
 
 | Profile part | File |
 |--------------|------|

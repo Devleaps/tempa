@@ -7,9 +7,9 @@ runs exactly as it does with none installed: everything below is opt-in.
 
 ## Where the modules live
 
-Devleaps' modules are folders of this repository, `modules/<id>/`, each a package of its own (TEMPA-324). The
-public core is published without that folder (`scripts/public-exclude.txt`, TEMPA-327), so the core must build,
-start and pass its tests without it:
+A module is a package of its own, kept in a repository of its own (TEMPA-324, TEMPA-348). To build or test it,
+it is laid into a core checkout as `modules/<id>/`. This repository has no `modules/` folder, and the core
+builds, starts and passes its tests without one:
 
 ```text
 modules/<id>/
@@ -19,26 +19,24 @@ modules/<id>/
   tests/                  # pytest, with the core's fixtures (api/tests/plugin.py)
   web/app/**              # console pages and Next.js API routes, laid over tempa-web (Console pages)
   web/public-app/**       # public pages outside the signed-in console (Console pages)
-  docs/                   # internal docs; never in an image or the public snapshot
+  docs/                   # the module's own docs; never in an image
 ```
 
 - **The core never imports a module.** `api/` imports only `tempa_api`, `tempa_config` and its own helpers
   (`api/tests/test_module_boundary.py` fails otherwise); a module reaches the core through its entry point, and
   the core reaches a module only through the interfaces below. In tempa-web the same holds: core pages never
   import from `(modules)`; a module's pages import the console's components (`@/components/...`, `@/lib/...`).
-- **Development and tests run with every module.** `api/pyproject.toml` installs each one editable in the dev
-  group (`[dependency-groups]`, `[tool.uv.sources]`); the snapshot drops those lines. `uv run pytest` in `api/`
-  runs `../modules/*/tests` too, `ruff` and `mypy` cover `../modules` in CI (`api-lint`), and tempa-web's `pnpm
+- **Development and tests run with every module in the checkout.** `uv run pytest` in `api/` runs
+  `../modules/*/tests` too, `ruff` and `mypy` cover `../modules` in CI (`api-lint`), and tempa-web's `pnpm
   lint`, `typecheck` and `test` lay the modules' pages over the console first, so their tests run with the core's.
 - **Images pick their modules** with the build argument `TEMPA_MODULES` (ids separated by spaces or commas) in
-  `api/Dockerfile` and `web/Dockerfile`. `all`, the default, takes every module in the checkout: the release
-  images, and so dev, have all of them, and the public core (no `modules/`) builds as Community. An empty value
-  builds Community from this repository; a named module that is not there stops the build.
+  `api/Dockerfile` and `web/Dockerfile`. `all`, the default, takes every module in the checkout, so a checkout
+  without `modules/` builds Community. An empty value builds Community from any checkout; a named module that is
+  not there stops the build.
   `docker build -f api/Dockerfile --build-arg TEMPA_MODULES="evidence" .` is an Enterprise image. The Community,
   Enterprise and Cloud images are all built this way (TEMPA-326, [releases.md](releases.md#images)).
-- **A module's own repository builds on a pinned core** (TEMPA-348, [releases.md](releases.md#repositories)). Devleaps'
-  modules are also kept in repositories of their own, one per product, each with the module at its root. Such a
-  repository names the core release it is built on in `core.version` (a `vX.Y.Z` tag of the core), checks the core
+- **A module's own repository builds on a pinned core** (TEMPA-348, [releases.md](releases.md#repositories)). The
+  repository has the module at its root and names the core release it is built on in `core.version` (a `vX.Y.Z` tag of the core), checks the core
   out at that tag, copies itself into the core's `modules/<id>/`, and then runs the module's tests with the core's
   fixtures and builds the images with the core's Dockerfiles, exactly as above. The core needs no change for it, and
   moving a module to a newer core is one pull request that changes `core.version`.
@@ -266,22 +264,7 @@ settings, the caller and whether a telemetry store is configured) and returns a 
 caller may not see it: it checks the caller itself, like a route. A key the core has already stays the core's.
 The evidence module adds `evidence`, its readiness (TEMPA-288).
 
-## The evidence module
-
-`modules/evidence` (TEMPA-324), package `tempa_evidence`, id `evidence`, `edition="enterprise"`,
-`licence_feature="evidence"`, features `evidence_report` and `dpia_starter`:
-
-- routes `GET /v1/tenant/evidence-report` and `GET /v1/tenant/dpia-starter` (`evidence.read` on the tenant node;
-  audited), the MCP tools `get_evidence_report` and `get_dpia_starter`, the overview's `evidence` readiness;
-- the console's Evidence report page (`/evidence`) and the DPIA starter download (`/api/evidence/dpia-starter`),
-  and its menu item under Evidence for platform owners and auditors.
-
-It runs with a licence that lists `evidence`, or next to the `cloud` module, whose plans grant the enterprise
-modules ([licence.md](licence.md#tempa-cloud-grants-the-enterprise-modules)). Without it the core keeps the audit
-log, the Privacy page (`GET /v1/tenant/privacy`, `get_privacy`) and the decision trails; the report's routes
-answer 404, and the console has no report, no menu item and lands an auditor on the Overview.
-
-### Core interfaces (interface 1.1)
+## Core interfaces (interface 1.1)
 
 Community is the whole product without plans or limits, on one tenant, without billing (TEMPA-321). The core
 never asks the plan catalogue, the operators' tenant lifecycle or Stripe directly: it asks three interfaces of
@@ -301,9 +284,9 @@ A module that provides `tenants` provides the **multi-tenant lifecycle** (TEMPA-
 that leaves `TEMPA_MODE` unset serves many tenants; without one it serves its home tenant only, and
 `TEMPA_MODE=multi` refuses to start ([operations/dedicated.md](operations/dedicated.md)).
 
-Tempa Cloud is the `cloud` module, `modules/cloud` (package `tempa_cloud`, TEMPA-325). It provides these
-interfaces (the plan catalogue, many tenants created by operators, partners and signup, a dedicated
-installation pinned to one, the Stripe loops), so dev and prd run as before, and brings everything only Tempa
+Tempa Cloud is the `cloud` module (package `tempa_cloud`, TEMPA-325). It provides these interfaces (the plan
+catalogue, many tenants created by operators, partners and signup, a dedicated installation pinned to one, the
+Stripe loops) and brings everything only Tempa
 Cloud runs, with its routes, MCP tools and tests: the plan catalogue and each tenant's plan, Stripe billing and
 dunning, partners and their clients (with their branding and packs), self-serve signup, the funnel, the cost per
 tenant, creating tenants and partner relationships for the operators, the fleet of reporting installations
@@ -319,21 +302,21 @@ module too (`modules/cloud/web`, with its cards, tabs and call to action in the 
 file); they call the core's typed client (`API_CALLS`), which names their routes, so the UI/MCP parity test
 counts the cloud module's tools by name. Its docs are in its own repository.
 
-### Checking settings against the core's (interface 1.6)
+## Checking settings against the core's (interface 1.6)
 
 `Module.check(settings, module_settings)` runs when the app is created, with the core's settings and the
 module's loaded ones; a `ValueError` stops the start like an invalid setting (the message, never a value).
 The cloud module refuses a live Stripe key off the production hosts, and signup on a single-tenant
 installation or without `TEMPA_TOKEN_SECRET`.
 
-### MCP urls of the environment (interface 1.5)
+## MCP urls of the environment (interface 1.5)
 
 `Module.mcp_urls(settings)` returns `{<endpoint name>: <url>}` that the module adds to the home tenant's MCP
 endpoint urls from the environment, from its loaded settings. `TEMPA_MCP_URLS` wins for an endpoint it names,
 and the tenant's own `mcp_urls` setting wins over both. The cloud module maps the deprecated
-`TEMPA_SECOND_BRAIN_MCP_URL` to its endpoint this way until Devleaps' environments set `TEMPA_MCP_URLS`.
+`TEMPA_SECOND_BRAIN_MCP_URL` to its endpoint this way.
 
-### Edition and features (interface 1.2)
+## Edition and features (interface 1.2)
 
 `/.well-known/tempa.json` and `GET /v1/me` report what the installation runs (TEMPA-320), so the console, the
 CLI and the MCP server show only what is there:
@@ -365,7 +348,7 @@ module has neither the slot nor its pages, so no link leads nowhere. The first-r
 API, which leaves out what the installation lacks. The operator console's Tenants list and a tenant's page stay
 in the core (the support view, operator settings, telemetry deletions).
 
-### The licence (interface 1.3)
+## The licence (interface 1.3)
 
 `Module.licence_feature` names what the licence file must list in its `modules` for the module to run; a
 module with `edition="enterprise"` needs a licence under its own id when it leaves this out. Any other module

@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Tempa upgrades for one customer installation (deploy/customer-template, TEMPA-345). Devleaps merges the pull request in the customer's change window after the pre-checks of docs/operations/operate.md; nothing merges by itself.",
+  "description": "Tempa upgrades for one installation (deploy/customer-template, TEMPA-345). A person merges the pull request in the installation's change window after checking the release notes and the backup; nothing merges by itself.",
   "extends": ["config:recommended", ":dependencyDashboard", ":disableRateLimiting"],
   "timezone": "Europe/Amsterdam",
   "enabledManagers": ["custom.regex"],
