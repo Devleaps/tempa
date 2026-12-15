@@ -26,8 +26,8 @@ instructions) are in [harnesses.md](harnesses.md).
 - The plugin also sets `onFailure: "block"` and a timeout on PreToolUse and UserPromptSubmit, which covers
   what the CLI cannot catch (Node missing, a hang, a kill).
 - **One deadline per hook** (#592). Several harnesses let a tool call run when its hook times out, so the hook
-  answers by 70% of the event's timeout in the plugin's manifest, counted from the process's start (3.5 s of
-  Claude Code's 5 s, 7 s of Codex's 10 s PreToolUse; `HOOK_TIMEOUTS_MS` in `client/src/hook/deadline.ts`, which a
+  answers by 70% of the event's timeout in the plugin's manifest, counted from the process's start (7 s of
+  Claude Code's and Codex's 10 s PreToolUse, 3.5 s of a 5 s UserPromptSubmit; `HOOK_TIMEOUTS_MS` in `client/src/hook/deadline.ts`, which a
   test checks against the manifests). A tool call or a prompt still undecided then fails closed as above (exit 2,
   or Antigravity's JSON deny); any other event exits 0 without an answer. Inside the hook, `/v1/decide` ends 300 ms
   before the deadline whatever `TEMPA_DECIDE_TIMEOUT_MS` says, so the offline rules can still answer, and each git
@@ -163,8 +163,11 @@ change, by whichever harness or command synced first.
    a background `tempa policy serve` with the module and the grammar loaded, on a Unix socket, 250 ms at most.
    Without one it decides in its own process and starts one for the next call.
 4. **Remote decision**: `POST /v1/decide` with the event (`tool.name`, `tool.kind`, `tool.mcp` and `tool.input` always, `prompt` and tool responses
-   only when the profile's telemetry turns them on), within 1 s (`TEMPA_DECIDE_TIMEOUT_MS` or
-   `decide_timeout_ms` in `~/.tempa/config.json`, including any token refresh). A `uv add` or `pip install`
+   only when the profile's telemetry turns them on), within 3 s (`TEMPA_DECIDE_TIMEOUT_MS` or
+   `decide_timeout_ms` in `~/.tempa/config.json`, including any token refresh). Each hook is a new process
+   on a new connection, and on a managed Windows laptop or behind TLS inspection that first request took
+   more than the 1 s this used to be, so every MCP call fell back to the offline rules and asked.
+   `tempa doctor` times the round trip (**Decision latency**). A `uv add` or `pip install`
    gets at least 3 s (`PYPI_DECIDE_TIMEOUT_MS`): the server looks the package up on PyPI first, and without
    its answer the local one is "could not reach PyPI", a deny. The server remembers each package's first
    release for a day (one it does not know for five minutes), so only a first lookup takes that long.

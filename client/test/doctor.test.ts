@@ -6,7 +6,13 @@ import { describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
 import { doctorCommand } from "../src/commands/doctor.js";
 import type { CheckResult, ExecFn } from "../src/doctor.js";
-import { compareVersions, defaultExec, runChecks, tempaOnPathCheck } from "../src/doctor.js";
+import {
+  compareVersions,
+  decisionLatencyCheck,
+  defaultExec,
+  runChecks,
+  tempaOnPathCheck,
+} from "../src/doctor.js";
 import { gitInfo } from "../src/git.js";
 import { repoContext, syncProfile } from "../src/sync.js";
 import { antigravityRenderer } from "../src/render/antigravity.js";
@@ -42,6 +48,7 @@ async function healthy() {
   const cp = new FakeControlPlane(ctx.clock, undefined, [TEST_SIGNING_KEY]);
   cp.extra["GET /v1/profile"] = () => ({ json: makeProfile(ctx.clock.now) });
   cp.extra["POST /v1/telemetry/token"] = () => ({ json: telemetryTokenBody(ctx.clock.now) });
+  cp.extra["POST /v1/decide"] = () => ({ json: { decision: "allow" } });
   ctx.fetch = cp.fetch;
   seedLogin(ctx, cp);
   // tempa on PATH, and the paths the launcher reads
@@ -110,6 +117,36 @@ describe("tempa on PATH", () => {
   });
 });
 
+describe("decision latency", () => {
+  it("passes well inside the hook's budget", () => {
+    expect(decisionLatencyCheck({ firstRequestMs: 420.4, decideMs: 95.2 }, 3000)).toEqual({
+      name: "Decision latency",
+      status: "pass",
+      detail: "first request 420 ms (new connection), /v1/decide 95 ms; a hook waits 3000 ms",
+    });
+  });
+
+  it("warns close to the budget: a slow first connection is what every hook pays", () => {
+    const check = decisionLatencyCheck({ firstRequestMs: 2300, decideMs: 80 }, 3000);
+    expect(check).toMatchObject({ status: "warn" });
+    expect(check.detail).toContain("close to the limit");
+    expect(check.fix).toContain("decide_timeout_ms");
+  });
+
+  it("fails past the budget: hooks then answer from the offline rules", () => {
+    const check = decisionLatencyCheck({ firstRequestMs: 200, decideMs: 3100 }, 3000);
+    expect(check).toMatchObject({ status: "fail" });
+    expect(check.detail).toContain("hooks fall back to the offline rules");
+  });
+
+  it("warns when /v1/decide does not answer", () => {
+    const check = decisionLatencyCheck({ firstRequestMs: 300, error: "timed out after 10000 ms" }, 3000);
+    expect(check).toMatchObject({ status: "warn" });
+    expect(check.detail).toContain("timed out after 10000 ms");
+    expect(check.fix).toContain("proxy");
+  });
+});
+
 describe("tempa doctor", () => {
   it("passes on a healthy setup and exits 0", async () => {
     const { ctx, repo, exec } = await healthy();
@@ -128,6 +165,7 @@ describe("tempa doctor", () => {
       "CLI version",
       "Profile",
       "Local policies",
+      "Decision latency",
       "Rendered files",
       "Git exclude",
       "Telemetry",

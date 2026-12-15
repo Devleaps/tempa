@@ -30,7 +30,7 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/tempa-launch\" hook --harness claude-code",
-            "timeout": 5,
+            "timeout": 10,
             "onFailure": "block"
           }
         ]
@@ -42,7 +42,7 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/tempa-launch\" hook --harness claude-code",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }
