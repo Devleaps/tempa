@@ -477,6 +477,7 @@ in `~/.tempa/node-path` and `~/.tempa/cli-path` for the plugin's launcher.
 | Endpoint | the discovery document does not answer within 5 s |
 | CLI version | the CLI is below the installation's or the repo's tenant's minimum (a warning when a newer release is available); a development build passes ([cli-versions.md](cli-versions.md)) |
 | Profile | no cached profile for this repo, a signature that does not verify, or past `expires_at` (a warning when much older than the sync interval) |
+| Decision latency | only when logged in: the first request to the control plane (a new connection, as every hook has) or one harmless `POST /v1/decide` (a Read of the repo's README, counted in the tenant's usage) takes longer than a hook waits for a decision (3 s, or `decide_timeout_ms`); a warning from 70% of that, or when `/v1/decide` does not answer. Past it every call the cached profile does not allow offline is asked about |
 | Rendered files | a rendered file is missing or changed since the last sync (a warning when nothing was rendered yet) |
 | Git exclude | a rendered path is missing from the Tempa block in `.git/info/exclude` |
 | Telemetry | the `env` block or `otelHeadersHelper` is missing from that folder's `settings.json` (the detail names the file), or no telemetry token can be had (passes when the profile turns telemetry off) |

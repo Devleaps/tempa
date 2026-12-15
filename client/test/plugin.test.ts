@@ -112,7 +112,7 @@ describe("plugin files", () => {
       });
       const blocking = event === "PreToolUse" || event === "UserPromptSubmit";
       expect(handler.onFailure).toBe(blocking ? "block" : undefined);
-      if (blocking) expect(handler.timeout).toBe(5);
+      if (blocking) expect(handler.timeout).toBe(event === "PreToolUse" ? 10 : 5);
       if (event === "SessionEnd") expect(handler.timeout).toBeUndefined();
     }
   });

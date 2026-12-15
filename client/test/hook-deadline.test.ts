@@ -90,7 +90,7 @@ describe("the hook's deadline", () => {
 
   it("is 70% of the event's timeout, and only tool calls and prompts are gates", () => {
     expect(DEADLINE_SHARE).toBe(0.7);
-    expect(hookDeadline("claude-code", "PreToolUse")).toEqual({ ms: 3500, gate: true });
+    expect(hookDeadline("claude-code", "PreToolUse")).toEqual({ ms: 7000, gate: true });
     expect(hookDeadline("codex", "PreToolUse")).toEqual({ ms: 7000, gate: true });
     expect(hookDeadline("gemini-cli", "UserPromptSubmit")).toEqual({ ms: 3500, gate: true });
     expect(hookDeadline("codex", "SessionStart")).toEqual({ ms: 10_500, gate: false });
@@ -176,10 +176,10 @@ describe("the decide budget inside the deadline", () => {
     expect(decideTimeoutMs({ ...ctx, deadlineAt: Date.now() - 5000 })).toBe(1);
   });
 
-  it("is longer for a decision the server checks on PyPI, and still ends before the deadline", () => {
+  it("is at least 3 s for a decision the server checks on PyPI, and still ends before the deadline", () => {
     const ctx = testContext();
     expect(pypiDecideTimeoutMs(ctx)).toBe(PYPI_DECIDE_TIMEOUT_MS);
-    expect(PYPI_DECIDE_TIMEOUT_MS).toBeGreaterThan(DEFAULT_DECIDE_TIMEOUT_MS);
+    expect(PYPI_DECIDE_TIMEOUT_MS).toBeGreaterThanOrEqual(DEFAULT_DECIDE_TIMEOUT_MS);
     // A longer configured budget wins; a shorter one does not shorten the PyPI wait
     ctx.env.TEMPA_DECIDE_TIMEOUT_MS = "8000";
     expect(pypiDecideTimeoutMs(ctx)).toBe(8000);

@@ -12,8 +12,8 @@ export const HOOK_TIMEOUTS_MS: Record<HarnessId, Readonly<Record<string, number>
   "claude-code": {
     SessionStart: 15_000,
     UserPromptSubmit: 5_000,
-    PreToolUse: 5_000,
-    PostToolUse: 5_000,
+    PreToolUse: 10_000,
+    PostToolUse: 10_000,
     Stop: 5_000,
   },
   codex: {

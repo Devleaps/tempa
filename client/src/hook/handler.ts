@@ -74,7 +74,12 @@ import { CLAUDE_CODE_LAYOUT, HARD_CAP, clip, noProfileContext, profileSummary } 
 
 export type { HookOutput };
 
-export const DEFAULT_DECIDE_TIMEOUT_MS = 1000;
+/**
+ * Claude Code's /v1/decide budget. Every hook is a new process on a cold connection (DNS, TCP, TLS and maybe a
+ * token refresh), which on a managed Windows laptop or behind TLS inspection takes more than a second: with 1 s
+ * every MCP call there fell back to the offline rules and asked. PreToolUse's 10 s manifest timeout leaves room.
+ */
+export const DEFAULT_DECIDE_TIMEOUT_MS = 3000;
 /**
  * The tool kinds a PostToolUse asks /v1/decide about: the server judges only file edits after the fact
  * (api/tempa_api/tool_kinds.py FILE_EDIT_KINDS, used by policy_engine's `tool.post`); change the two together.

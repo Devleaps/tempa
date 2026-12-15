@@ -1,5 +1,6 @@
 // tempa doctor: one line per check, with a one-line fix for anything that is wrong.
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
@@ -22,7 +23,8 @@ import type { Discovery } from "./discovery.js";
 import { cachedDiscovery, fetchDiscovery } from "./discovery.js";
 import { codexHookTrustCheck, codexMcpCheck } from "./doctor-codex.js";
 import { readJsonLenient } from "./fsutil.js";
-import type { Harness, Profile } from "./generated/index.js";
+import type { Harness, Profile, TempaEvent } from "./generated/index.js";
+import { CLAUDE_CODE_HOOK, decide, decideTimeoutMs } from "./hook/handler.js";
 import { proxyWorkspace } from "./mcp/workspace.js";
 import { bashParser } from "./policy/grammar.js";
 import { evaluatorFor } from "./policy/engine.js";
@@ -51,7 +53,9 @@ import {
 import { pinnedKeys } from "./key-pins.js";
 import { verifyProfile } from "./signature.js";
 import { loginStatus } from "./commands/status.js";
+import type { RepoContext } from "./sync.js";
 import { repoContext, syncIntervalMs } from "./sync.js";
+import type { RepoLogin } from "./tenants.js";
 import { loginForRepo } from "./tenants.js";
 import { telemetryToken } from "./telemetry/token.js";
 import { VERSION } from "./version.js";
@@ -631,6 +635,72 @@ export function cliVersionCheck(
   return { name, status: "pass", detail: discovery || remembered ? `${detail}, supported` : version };
 }
 
+/** The share of the /v1/decide budget above which the doctor warns: a slower moment then runs out of it. */
+export const DECIDE_WARN_SHARE = 0.7;
+
+export type DecideProbe = { firstRequestMs: number } & ({ decideMs: number } | { error: string });
+
+/**
+ * One harmless decision (a Read of the repo's README) against the control plane, timed. It counts as one
+ * /v1/decide call in the tenant's usage, like any hook's.
+ */
+async function probeDecide(
+  ctx: Context,
+  repo: RepoContext,
+  login: RepoLogin | undefined,
+  claudeVersion: string | undefined,
+): Promise<{ decideMs: number } | { error: string }> {
+  const body: TempaEvent = {
+    type: "tool.pre",
+    harness: "claude-code",
+    harness_version: claudeVersion ?? "unknown",
+    session_id: `tempa-doctor-${randomUUID()}`,
+    cwd: repo.dir,
+    repo: repo.repo,
+    timestamp: new Date(ctx.now()).toISOString(),
+    tool: { name: "Read", kind: "read", input: { file_path: join(repo.dir, "README.md") } },
+  };
+  const started = performance.now();
+  try {
+    await decide(ctx, body, 10_000, login);
+    return { decideMs: performance.now() - started };
+  } catch (err) {
+    return { error: (err as Error).message };
+  }
+}
+
+/**
+ * The control plane's answer time against the hook's /v1/decide budget. A hook pays for a new connection on
+ * every call, so the slower of the first request and the decision counts. Past the budget every call the
+ * cached profile does not allow offline is asked about (or blocked, when the tenant fails closed). Pure.
+ */
+export function decisionLatencyCheck(probe: DecideProbe, budgetMs: number): CheckResult {
+  const name = "Decision latency";
+  const first = Math.round(probe.firstRequestMs);
+  const fix =
+    `Raise "decide_timeout_ms" in ~/.tempa/config.json (or TEMPA_DECIDE_TIMEOUT_MS), and check for a proxy, ` +
+    `VPN or TLS inspection between this device and the control plane`;
+  if ("error" in probe) {
+    return {
+      name,
+      status: "warn",
+      detail: `/v1/decide did not answer (${probe.error}); hooks use the cached profile's offline rules`,
+      fix,
+    };
+  }
+  const slowest = Math.max(probe.firstRequestMs, probe.decideMs);
+  const detail =
+    `first request ${first} ms (new connection), /v1/decide ${Math.round(probe.decideMs)} ms; ` +
+    `a hook waits ${budgetMs} ms`;
+  if (slowest >= budgetMs) {
+    return { name, status: "fail", detail: `${detail}: hooks fall back to the offline rules`, fix };
+  }
+  if (slowest >= budgetMs * DECIDE_WARN_SHARE) {
+    return { name, status: "warn", detail: `${detail}: close to the limit`, fix };
+  }
+  return { name, status: "pass", detail };
+}
+
 export async function runChecks(ctx: Context, deps: DoctorDeps): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
   const add = (r: CheckResult) => results.push(r);
@@ -676,9 +746,12 @@ export async function runChecks(ctx: Context, deps: DoctorDeps): Promise<CheckRe
   }
   for (const h of others) results.push(...(await otherHarnessChecks(ctx, deps, h)));
 
-  // Login and the control plane
+  // Login and the control plane. The login check is the first request to the control plane, on a new
+  // connection as every hook's is: its time is what a hook pays before /v1/decide answers.
   const { endpoint } = resolveEndpoint(ctx);
+  const loginStarted = performance.now();
   const login = await loginStatus(ctx);
+  const firstRequestMs = performance.now() - loginStarted;
   if (login.state === "logged-in") {
     add({
       name: "Login",
@@ -776,6 +849,15 @@ export async function runChecks(ctx: Context, deps: DoctorDeps): Promise<CheckRe
     }
     if (!signatureError && !isExpired(ctx, cached.profile))
       add(await localEvaluationCheck(ctx, cached.profile));
+  }
+  if (login.state === "logged-in") {
+    const probe = await probeDecide(ctx, repo, repoLogin, claudeVersion);
+    add(
+      decisionLatencyCheck(
+        { firstRequestMs, ...probe },
+        decideTimeoutMs(ctx, CLAUDE_CODE_HOOK.decideTimeoutMs),
+      ),
+    );
   }
 
   // Rendered files and .git/info/exclude
