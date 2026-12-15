@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { HookPayload } from "../src/harness/claude-code.js";
+import { HOOK_TIMEOUTS_MS } from "../src/hook/deadline.js";
 import { FakeControlPlane, seedLogin, tempDir, testContext } from "./helpers.js";
 import { gitRepo } from "./profiles.js";
 
@@ -98,14 +99,14 @@ function hook(ctx: ReturnType<typeof testContext>, input: HookPayload, launcher 
   });
 }
 
-function expectClean(r: Ran, allowed: number[]): void {
+function expectClean(r: Ran, allowed: number[], event: "PreToolUse" | "Stop"): void {
   expect(r.stderr).not.toContain("Assertion failed");
   // The event loop drained: the process never needed exit.ts's last resort.
   expect(r.stderr).not.toContain("exiting at once");
   expect(r.signal, r.stderr).toBeNull();
   expect(allowed, `status ${r.status}: ${r.stderr}`).toContain(r.status);
-  // Inside the 5 s hook timeout of Claude Code, with room for a slow runner.
-  expect(r.ms, r.stderr).toBeLessThan(6000);
+  // Inside the event's hook timeout in Claude Code's manifest, with a second of room for a slow runner.
+  expect(r.ms, r.stderr).toBeLessThan((HOOK_TIMEOUTS_MS["claude-code"][event] ?? 0) + 1000);
 }
 
 const smoke = !!process.env.TEMPA_EXIT_SMOKE && existsSync(CLI);
@@ -138,7 +139,7 @@ describe.skipIf(!smoke)("hook processes end cleanly with work in flight (TEMPA_E
       // A fresh home each run: a heartbeat goes out at most every 10 minutes.
       const { ctx, repo } = home(false);
       const r = await hook(ctx, payload("stop", { cwd: repo, session_id: `stop-${i}` }));
-      expectClean(r, [0]);
+      expectClean(r, [0], "Stop");
       expect(r.stdout).toBe("");
     }
   });
@@ -146,7 +147,7 @@ describe.skipIf(!smoke)("hook processes end cleanly with work in flight (TEMPA_E
   it("ends a Stop hook with a token refresh in flight", SLOW, async () => {
     for (let i = 0; i < RUNS; i++) {
       const { ctx, repo } = home(true);
-      expectClean(await hook(ctx, payload("stop", { cwd: repo, session_id: `refresh-${i}` })), [0]);
+      expectClean(await hook(ctx, payload("stop", { cwd: repo, session_id: `refresh-${i}` })), [0], "Stop");
     }
   });
 
@@ -155,7 +156,7 @@ describe.skipIf(!smoke)("hook processes end cleanly with work in flight (TEMPA_E
       const { ctx, repo } = home(false);
       const r = await hook(ctx, payload("pre-tool-use-bash", { cwd: repo, session_id: `pre-${i}` }));
       // The gate answers (a decision on stdout, exit 0) or fails closed (exit 2): never a crash.
-      expectClean(r, [0, 2]);
+      expectClean(r, [0, 2], "PreToolUse");
     }
   });
 
@@ -166,10 +167,10 @@ describe.skipIf(!smoke)("hook processes end cleanly with work in flight (TEMPA_E
       for (let i = 0; i < RUNS; i++) {
         const { ctx, repo } = home(false);
         const stop = await hook(ctx, payload("stop", { cwd: repo, session_id: `ls-${i}` }), true);
-        expectClean(stop, [0]);
+        expectClean(stop, [0], "Stop");
         expect(stop.stderr).not.toContain("blocking (fail closed)");
         const pre = await hook(ctx, payload("pre-tool-use-bash", { cwd: repo, session_id: `lp-${i}` }), true);
-        expectClean(pre, [0, 2]);
+        expectClean(pre, [0, 2], "PreToolUse");
       }
     },
   );
@@ -184,8 +185,9 @@ describe.skipIf(!smoke)("hook processes end cleanly with work in flight (TEMPA_E
       expectClean(
         await hook(ctx, payload("pre-tool-use-bash", { cwd: repo, session_id: `off-${i}` })),
         [0, 2],
+        "PreToolUse",
       );
-      expectClean(await hook(ctx, payload("stop", { cwd: repo, session_id: `off-${i}` })), [0]);
+      expectClean(await hook(ctx, payload("stop", { cwd: repo, session_id: `off-${i}` })), [0], "Stop");
     }
   });
 
