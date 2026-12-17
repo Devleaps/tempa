@@ -1,0 +1,32 @@
+**/node_modules
+**/.next
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+.git
+.claude
+.cache
+.env
+# The docs stay out of the images, except the public pages tempa-web serves at /docs (TEMPA-104,
+# DOC_PAGES in web/src/lib/docs.ts; a test keeps the two lists in step).
+docs/**
+!docs/install.md
+!docs/cli.md
+!docs/accounts.md
+!docs/config.md
+!docs/profiles.md
+!docs/library.md
+!docs/policies.md
+!docs/when-tempa-says-no.md
+!docs/hooks.md
+!docs/mcp-proxy.md
+!docs/mcp-server.md
+!docs/mcp-clients.md
+!docs/self-hosting.md
+!docs/configuration.md
+# The modules' internal docs and their tests stay out of the images (TEMPA-324); their code and pages go in.
+modules/*/docs
+modules/*/tests

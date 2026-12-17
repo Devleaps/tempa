@@ -1,0 +1,305 @@
+{{- if .Values.clickhouse.bundled.enabled }}
+{{- $c := dict "root" . "component" "clickhouse" -}}
+{{- $ch := .Values.clickhouse.bundled -}}
+{{- $secret := include "tempa.clickhouseSecret" . -}}
+{{- $image := printf "%s:%s" $ch.image.repository $ch.image.tag -}}
+# ClickHouse for the telemetry (telemetry.store=clickhouse): one server on its own volume. Four users, least
+# privilege (docs/operations/deploy-hardening.md "ClickHouse users"):
+#   tempa_admin    the postStart hook and the views Job only: the database, the reader, views.sql
+#   tempa_writer   the collector: creates its otel_* tables and inserts; nothing outside `tempa`
+#   tempa_reader   tempa-api's reads, bound to a tenant by the row policies in views.sql
+#   tempa_deleter  tempa-api's deletes (a deleted tenant, retention): ALTER DELETE on otel_* and rollup_* only
+{{- if not .Values.clickhouse.auth.existingSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+  annotations:
+    # Kept when the release is uninstalled, so a reinstall finds the volume's users unchanged.
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  {{- range $key := list "admin" "writer" "reader" "deleter" }}
+  {{ $key }}: {{ include "tempa.keptPassword" (dict "root" $ "secret" $secret "key" $key) | quote }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+data:
+  config.xml: |
+    <!-- A small single-node server on top of the image's defaults. -->
+    <clickhouse>
+        <logger>
+            <level>warning</level>
+            <console>1</console>
+            <log remove="remove"/>
+            <errorlog remove="remove"/>
+        </logger>
+        <!-- Stay inside the container's memory limit (read from the cgroup). -->
+        <max_server_memory_usage_to_ram_ratio>0.8</max_server_memory_usage_to_ram_ratio>
+        <mark_cache_size>268435456</mark_cache_size>
+        <query_log>
+            <database>system</database>
+            <table>query_log</table>
+            <partition_by>toYYYYMMDD(event_date)</partition_by>
+            <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+            <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+        </query_log>
+        <query_thread_log remove="remove"/>
+        <query_views_log remove="remove"/>
+        <query_metric_log remove="remove"/>
+        <part_log remove="remove"/>
+        <trace_log remove="remove"/>
+        <text_log remove="remove"/>
+        <metric_log remove="remove"/>
+        <asynchronous_metric_log remove="remove"/>
+        <latency_log remove="remove"/>
+        <processors_profile_log remove="remove"/>
+        <error_log remove="remove"/>
+    </clickhouse>
+  users.xml: |
+    <!-- Passwords from the environment; tempa_reader is created in SQL by the postStart hook so views.sql can
+         grant it SELECT. The image's passwordless default user is removed. -->
+    <clickhouse>
+        <users>
+            <default remove="remove"/>
+            <tempa_admin>
+                <password from_env="CLICKHOUSE_ADMIN_PASSWORD"/>
+                <networks><ip>::/0</ip></networks>
+                <profile>default</profile>
+                <quota>default</quota>
+                <access_management>1</access_management>
+            </tempa_admin>
+            <tempa_writer>
+                <password from_env="CLICKHOUSE_WRITER_PASSWORD"/>
+                <networks><ip>::/0</ip></networks>
+                <profile>default</profile>
+                <quota>default</quota>
+                <access_management>0</access_management>
+                <grants>
+                    <query>GRANT CREATE DATABASE, CREATE TABLE, CREATE VIEW, INSERT, SELECT ON tempa.*</query>
+                </grants>
+            </tempa_writer>
+            <tempa_deleter>
+                <password from_env="CLICKHOUSE_DELETER_PASSWORD"/>
+                <networks><ip>::/0</ip></networks>
+                <profile>default</profile>
+                <quota>default</quota>
+                <access_management>0</access_management>
+                <grants>
+                    <query>GRANT ALTER DELETE ON tempa.otel_*</query>
+                    <query>GRANT ALTER DELETE ON tempa.rollup_*</query>
+                </grants>
+            </tempa_deleter>
+        </users>
+    </clickhouse>
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tempa.name" $c }}-views
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+data:
+  views.sql: |
+    {{- .Files.Get "files/clickhouse-views.sql" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  selector:
+    {{- include "tempa.selector" $c | nindent 4 }}
+  ports:
+    - name: http
+      port: 8123
+      targetPort: http
+    - name: native
+      port: 9000
+      targetPort: native
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  serviceName: {{ include "tempa.name" $c }}
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "tempa.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tempa.componentLabels" $c | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The image's clickhouse user.
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: clickhouse
+          image: {{ $image }}
+          imagePullPolicy: {{ $ch.image.pullPolicy }}
+          env:
+            # Users come from users.xml; skip the image's own setup of the default user.
+            - { name: CLICKHOUSE_SKIP_USER_SETUP, value: "1" }
+            {{- range $key := list "admin" "writer" "reader" "deleter" }}
+            - name: CLICKHOUSE_{{ upper $key }}_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $secret }}, key: {{ $key }} } }
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8123
+            - name: native
+              containerPort: 9000
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          # The database and the reader, idempotent on every start. The collector then creates the otel_* tables
+          # and the views Job applies views.sql once they exist.
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/bash
+                  - -c
+                  - |
+                    ch() { clickhouse-client --user tempa_admin --password "$CLICKHOUSE_ADMIN_PASSWORD" "$@"; }
+                    for _ in $(seq 120); do ch --query 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
+                    ch --query 'CREATE DATABASE IF NOT EXISTS tempa' &&
+                    ch --query "CREATE USER IF NOT EXISTS tempa_reader IDENTIFIED BY '$CLICKHOUSE_READER_PASSWORD'" &&
+                    ch --query "ALTER USER tempa_reader IDENTIFIED BY '$CLICKHOUSE_READER_PASSWORD'"
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/tempa.xml, subPath: config.xml, readOnly: true }
+            - { name: config, mountPath: /etc/clickhouse-server/users.d/tempa.xml, subPath: users.xml, readOnly: true }
+            - { name: logs, mountPath: /var/log/clickhouse-server }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            httpGet: { path: /ping, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /ping, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            {{- toYaml $ch.resources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "tempa.name" $c }}
+        - name: logs
+          emptyDir: { sizeLimit: 256Mi }
+        - name: tmp
+          emptyDir: { sizeLimit: 1Gi }
+      {{- with $ch.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $ch.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $ch.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $ch.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $ch.persistence.size }}
+---
+# Applies views.sql (retention, the Tempa views, the reader's grant and the tenant row policies) after every
+# install and upgrade, once the collector has created its tables. Every statement in it is idempotent. Argo CD
+# runs Helm's post-install and post-upgrade hooks as PostSync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "tempa.name" $c }}-views
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+    app: {{ include "tempa.name" $c }}-client
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "tempa.labels" . | nindent 8 }}
+        app: {{ include "tempa.name" $c }}-client
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: views
+          image: {{ $image }}
+          imagePullPolicy: {{ $ch.image.pullPolicy }}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              ch() { clickhouse-client --host {{ include "tempa.name" $c }} --user tempa_admin --password "$CLICKHOUSE_ADMIN_PASSWORD" --database tempa "$@"; }
+              until [ "$(ch --query 'EXISTS TABLE otel_logs' 2>/dev/null)" = 1 ] &&
+                    [ "$(ch --query 'EXISTS TABLE otel_metrics_sum' 2>/dev/null)" = 1 ] &&
+                    [ "$(ch --query 'EXISTS TABLE otel_traces' 2>/dev/null)" = 1 ] &&
+                    [ "$(ch --query 'EXISTS TABLE otel_traces_trace_id_ts' 2>/dev/null)" = 1 ]; do
+                echo "waiting for the collector to create its tables"; sleep 5
+              done
+              ch --queries-file /sql/views.sql
+              echo "views, retention and the reader grant applied"
+          env:
+            - name: CLICKHOUSE_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $secret }}, key: admin } }
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: sql
+          configMap:
+            name: {{ include "tempa.name" $c }}-views
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+{{- end }}

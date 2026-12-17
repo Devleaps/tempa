@@ -1,0 +1,21 @@
+<!-- @dsCard group="Actions" height=150 subtitle="Text and mono" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<div class="tp-root" style="padding: 28px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center">
+  <div class="tp-seg" role="group" aria-label="Compare">
+    <button type="button" aria-pressed="false">Without Tempa</button>
+    <button type="button" aria-pressed="true">With Tempa</button>
+  </div>
+  <div class="tp-seg tp-seg--mono" role="group" aria-label="Period">
+    <button type="button" aria-pressed="false">7d</button>
+    <button type="button" aria-pressed="true">28d</button>
+    <button type="button" aria-pressed="false">90d</button>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.tp-seg').forEach(function (g) {
+  g.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    g.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+  });
+});
+</script>

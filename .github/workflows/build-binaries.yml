@@ -1,0 +1,153 @@
+name: build-binaries
+
+# The standalone tempa binary for every platform (TEMPA-112, docs/binaries.md): the CLI as a Node single
+# executable application, so a developer needs no Node. Each target is built on its own platform with
+# `node --build-sea` (Node 25.5+, no new dependency), signed and notarised only when the signing secrets exist,
+# checked by running it, and kept as a workflow artifact with its checksum and SBOM.
+#
+# Nothing is published: no release, no package, no push. The artifacts stay in this workflow run.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["cli-v*"]
+  # A pull request that changes the binary's build builds it too, unsigned.
+  pull_request:
+    paths:
+      - .github/workflows/build-binaries.yml
+      - client/sea/**
+      - client/build-sea.mjs
+      - client/embed-wasm.mjs
+      - client/package.json
+      - client/src/**
+      - plugins/core/bin/tempa-launch
+
+permissions:
+  contents: read
+
+jobs:
+  binary:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: win-x64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      # Signing runs only when its secrets are set (a person adds them; nothing here invents a key), and never
+      # for a pull request.
+      MACOS_SIGNING: ${{ github.event_name != 'pull_request' && secrets.APPLE_CERTIFICATE_P12 != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+      MACOS_NOTARY: ${{ github.event_name != 'pull_request' && secrets.APPLE_NOTARY_KEY != '' && secrets.APPLE_NOTARY_KEY_ID != '' && secrets.APPLE_NOTARY_ISSUER != '' }}
+      WINDOWS_SIGNING: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERTIFICATE_PFX != '' }}
+    steps:
+      # Actions pinned to commits: this job can hold signing keys.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # The binary carries this Node; --build-sea needs 25.5 or newer.
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @devleaps/tempa
+      - run: node client/build-sea.mjs build --target "$TARGET"
+        shell: bash
+
+      - name: Sign with the Developer ID (macOS)
+        if: runner.os == 'macOS' && env.MACOS_SIGNING == 'true'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/tempa-signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          printf '%s' "$APPLE_CERTIFICATE_P12" | base64 --decode >"$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 900 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          codesign --force --options runtime --timestamp --entitlements client/sea/entitlements.plist \
+            --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "dist/sea/tempa-$TARGET"
+          codesign --verify --strict --verbose=2 "dist/sea/tempa-$TARGET"
+          security delete-keychain "$keychain"
+
+      - name: Notarise (macOS)
+        if: runner.os == 'macOS' && env.MACOS_SIGNING == 'true' && env.MACOS_NOTARY == 'true'
+        shell: bash
+        env:
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/notary.p8"
+          printf '%s' "$APPLE_NOTARY_KEY" | base64 --decode >"$key"
+          ditto -c -k --keepParent "dist/sea/tempa-$TARGET" "$RUNNER_TEMP/tempa-$TARGET.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/tempa-$TARGET.zip" \
+            --key "$key" --key-id "$APPLE_NOTARY_KEY_ID" --issuer "$APPLE_NOTARY_ISSUER" --wait
+          rm -f "$key"
+
+      - name: Sign with Authenticode (Windows)
+        if: runner.os == 'Windows' && env.WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_PFX))
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe |
+            Where-Object FullName -like '*\x64\*' | Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 `
+            /tr http://timestamp.digicert.com /td SHA256 dist\sea\tempa-win-x64.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item $pfx
+          & $signtool.FullName verify /pa dist\sea\tempa-win-x64.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Say when the binary is unsigned
+        if: (runner.os == 'macOS' && env.MACOS_SIGNING != 'true') || (runner.os == 'Windows' && env.WINDOWS_SIGNING != 'true')
+        shell: bash
+        run: echo "::notice::tempa-$TARGET is not signed (no signing secrets); for internal testing only"
+
+      # After signing: the signed binary still runs, and the plugin's launcher prefers it with no Node on PATH.
+      - name: The binary runs, and the launcher prefers it
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./client/package.json').version")
+          exe="dist/sea/tempa-$TARGET"
+          [ "$RUNNER_OS" != "Windows" ] || exe="$exe.exe"
+          test "$("$exe" --version)" = "$version"
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            plugin=$(mktemp -d)
+            mkdir -p "$plugin/bin"
+            cp plugins/core/bin/tempa-launch "$plugin/bin/"
+            cp "$exe" "$plugin/bin/"
+            home=$(mktemp -d)
+            test "$(env -i PATH=/usr/bin:/bin HOME="$home" TEMPA_LAUNCH_PATH_ONLY=1 /bin/sh "$plugin/bin/tempa-launch" --version)" = "$version"
+          fi
+
+      - run: node client/build-sea.mjs checksums dist/sea
+        shell: bash
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tempa-${{ matrix.target }}
+          path: |
+            dist/sea/tempa-${{ matrix.target }}*
+          if-no-files-found: error
+          retention-days: 30

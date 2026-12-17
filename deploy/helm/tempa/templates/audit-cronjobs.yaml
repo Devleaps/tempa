@@ -1,0 +1,79 @@
+{{- /* The daily audit jobs (docs/operations/deploy-hardening.md): `verify` recomputes every tenant's hash chain and
+fails on a row that was edited, removed or re-ordered (as tempa-api's role); `purge` erases the audit log of tenants
+deleted at least a day ago (as the schema owner, the only role that may). Same image as tempa-api. */ -}}
+{{- $apiSecret := include "tempa.secretName" (dict "root" . "which" "api") -}}
+{{- $migrateSecret := include "tempa.secretName" (dict "root" . "which" "migrate") -}}
+{{- range $job := list "verify" "purge" }}
+{{- $cfg := index $.Values.auditJobs $job }}
+{{- if $cfg.enabled }}
+{{- $c := dict "root" $ "component" (printf "audit-%s" $job) }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  schedule: {{ $cfg.schedule | quote }}
+  {{- with $.Values.auditJobs.timeZone }}
+  timeZone: {{ . }}
+  {{- end }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            {{- include "tempa.componentLabels" $c | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            {{- toYaml $.Values.podSecurityContext | nindent 12 }}
+          {{- with $.Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: {{ $job }}
+              image: {{ include "tempa.image" (dict "root" $ "image" $.Values.api.image) }}
+              imagePullPolicy: {{ $.Values.api.image.pullPolicy }}
+              command: ["python", "-m", "tempa_api.audit", {{ $job | quote }}]
+              securityContext:
+                {{- toYaml $.Values.containerSecurityContext | nindent 16 }}
+              envFrom:
+                - secretRef:
+                    name: {{ $apiSecret }}
+                {{- if and (eq $job "purge") $migrateSecret }}
+                - secretRef:
+                    name: {{ $migrateSecret }}
+                {{- end }}
+              env:
+                {{- include "tempa.apiEnv" $ | nindent 16 }}
+                {{- if $.Values.postgresql.bundled.enabled }}
+                {{- include "tempa.bundledDatabaseEnv" (dict "root" $ "role" (ternary "owner" "app" (eq $job "purge"))) | nindent 16 }}
+                {{- end }}
+                {{- with ternary $.Values.migrate.extraEnv $.Values.api.extraEnv (eq $job "purge") }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+                {{- with $.Values.api.extraVolumeMounts }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+          volumes:
+            - name: tmp
+              emptyDir: { sizeLimit: 64Mi }
+            {{- with $.Values.api.extraVolumes }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gemini CLI gemini-extension.json",
+  "x-source": "https://geminicli.com/docs/extensions/reference/ (read 2026-11-01). ${extensionPath}, ${workspacePath} and ${/} are substituted here and in hooks/hooks.json. Extension processes get only HOME, PATH, TMPDIR and declared settings from the environment.",
+  "x-unverified": "Checked against packages/cli/src/config/extension-manager.ts (2026-11-04): `name` and `version` are required, `mcpServers` take every MCP option but `trust`. Whether `gemini extensions install --ref` on a private repository uses the developer's git credentials: TEMPA-158.",
+  "type": "object",
+  "required": ["name", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+    "description": { "type": "string" },
+    "migratedTo": { "type": "string" },
+    "contextFileName": { "type": "string" },
+    "excludeTools": { "type": "array", "items": { "type": "string" } },
+    "mcpServers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["command"],
+        "additionalProperties": false,
+        "properties": {
+          "command": { "type": "string" },
+          "args": { "type": "array", "items": { "type": "string" } },
+          "cwd": { "type": "string" },
+          "env": { "type": "object", "additionalProperties": { "type": "string" } },
+          "timeout": { "type": "integer" }
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description", "envVar"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "envVar": { "type": "string" },
+          "sensitive": { "type": "boolean" }
+        }
+      }
+    },
+    "plan": { "type": "object", "properties": { "directory": { "type": "string" } } }
+  }
+}

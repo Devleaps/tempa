@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Codex: extensions[\"com.openai\"] in plugin.json",
+  "x-source": "https://developers.openai.com/codex/plugins/build (read 2026-11-01). When this object is present it replaces .codex-plugin/plugin.json entirely. Paths start with ./ and stay inside the plugin root. Codex CLI 0.157.1 loads no hooks at all from a plugin whose manifest is the root Agent Plugins plugin.json (TEMPA-149, codex-rs/core-plugins/src/loader.rs), so Tempa's Codex plugin ships .codex-plugin/plugin.json (codex-plugin.schema.json) instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "hooks": {
+      "description": "A path, an array of paths, an inline hooks object or an array of them. Set explicitly, it replaces the default discovery of hooks/hooks.json.",
+      "anyOf": [
+        { "$ref": "#/$defs/path" },
+        { "type": "array", "items": { "$ref": "#/$defs/path" } },
+        { "$ref": "codex-hooks.schema.json" }
+      ]
+    },
+    "apps": { "$ref": "#/$defs/path" },
+    "onboardingSkill": { "$ref": "#/$defs/path" },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "displayName": { "type": "string" },
+        "shortDescription": { "type": "string" },
+        "longDescription": { "type": "string" },
+        "developerName": { "type": "string" },
+        "category": { "type": "string" },
+        "capabilities": { "type": "array", "items": { "type": "string" } },
+        "websiteURL": { "type": "string" },
+        "privacyPolicyURL": { "type": "string" },
+        "termsOfServiceURL": { "type": "string" },
+        "defaultPrompt": { "type": "array", "items": { "type": "string" } },
+        "brandColor": { "type": "string" },
+        "composerIcon": { "$ref": "#/$defs/path" },
+        "logo": { "$ref": "#/$defs/path" },
+        "screenshots": { "type": "array", "items": { "$ref": "#/$defs/path" } }
+      }
+    }
+  },
+  "$defs": {
+    "path": { "type": "string", "pattern": "^\\./(?!.*\\.\\.)" }
+  }
+}

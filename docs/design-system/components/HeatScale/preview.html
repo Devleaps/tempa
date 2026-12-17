@@ -1,0 +1,14 @@
+<!-- @dsCard group="Patterns" height=520 subtitle="Guardrail verdicts by heat" -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<div class="tp-root" style="padding: 24px">
+  <div class="tp-heat" style="max-width: 560px">
+    <div class="tp-heat__bar" aria-hidden="true"></div>
+    <div class="tp-heat__list">
+      <div class="tp-heat__item"><span class="tp-title tp-v-deny" style="font-stretch: 125%">DENY</span><p>Blocked, and the agent is told why and what to do instead.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-ask" style="font-stretch: 125%">ASK</span><p>A human confirms first.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-guidance" style="font-stretch: 125%">GUIDANCE</span><p>Allowed, with your standard as context.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-allow" style="font-stretch: 125%">ALLOW</span><p>Known safe work goes ahead.</p></div>
+      <div class="tp-heat__item"><span class="tp-title tp-v-defer" style="font-stretch: 125%">DEFER</span><p>The harness's own permissions decide.</p></div>
+    </div>
+  </div>
+</div>

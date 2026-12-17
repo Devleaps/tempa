@@ -1,0 +1,30 @@
+name: sign-off
+
+# Every commit of a pull request is signed off by its author (scripts/check-signoff.sh, CONTRIBUTING.md,
+# TEMPA-311). Enforced only where the repository variable REQUIRE_SIGNOFF is 'true': the public repository sets
+# it; this internal one, where agents commit and never sign off, does not, so the job is skipped here.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sign-off:
+    if: vars.REQUIRE_SIGNOFF == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      # The script as it is on the base branch, so a pull request cannot loosen its own check (the PR's version is
+      # used only while the base branch has none yet).
+      - name: Every commit is signed off by its author
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          script="$RUNNER_TEMP/check-signoff.sh"
+          git show "$BASE:scripts/check-signoff.sh" > "$script" 2>/dev/null || cp scripts/check-signoff.sh "$script"
+          bash "$script" "$BASE" "$HEAD"

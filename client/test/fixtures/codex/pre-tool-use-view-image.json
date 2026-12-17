@@ -1,0 +1,14 @@
+{
+  "session_id": "019a3c1e-7b2d-7c40-9f1e-000000000008",
+  "turn_id": "019a3c1e-7b2d-7c40-9f1e-000000000009",
+  "transcript_path": "/Users/example/.codex/sessions/2026/11/05/rollout-2026-11-05T08-47-08-019a3c1e-7b2d-7c40-9f1e-000000000008.jsonl",
+  "cwd": "/Users/example/code/project",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-astra",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "view_image",
+  "tool_input": {
+    "path": "/Users/example/code/project/pixel.png"
+  },
+  "tool_use_id": "exec-019a3c1e-7b2d-7c40-9f1e-00000000000a"
+}

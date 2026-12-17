@@ -1,0 +1,518 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tempa.devleaps.nl/schema/profile.json",
+  "title": "Profile",
+  "description": "The effective profile for one developer in one repo. Signed by the control plane over its canonical JSON without the signature field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "issued_at",
+    "expires_at",
+    "tenant",
+    "node",
+    "standards",
+    "skills",
+    "commands",
+    "agents",
+    "policies",
+    "mcp",
+    "permissions",
+    "settings",
+    "telemetry",
+    "offline"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Config version (git sha) the profile was resolved from"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenant": {
+      "$ref": "#/$defs/TenantRef"
+    },
+    "node": {
+      "$ref": "#/$defs/NodeRef"
+    },
+    "repo": {
+      "type": ["string", "null"],
+      "description": "Normalised remote the profile was resolved for"
+    },
+    "user": {
+      "type": ["string", "null"],
+      "description": "User id the profile was resolved for"
+    },
+    "standards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Asset"
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Asset"
+      }
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Asset"
+      }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Asset"
+      }
+    },
+    "policies": {
+      "$ref": "#/$defs/Policies"
+    },
+    "mcp": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/McpEndpoint"
+      }
+    },
+    "permissions": {
+      "$ref": "#/$defs/Permissions"
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Setting"
+      },
+      "description": "Plain settings such as sync_interval, keyed by setting name"
+    },
+    "telemetry": {
+      "$ref": "#/$defs/Telemetry"
+    },
+    "offline": {
+      "$ref": "#/$defs/OfflineRules"
+    },
+    "steps": {
+      "$ref": "#/$defs/Steps"
+    },
+    "signature": {
+      "$ref": "#/$defs/Signature"
+    }
+  },
+  "$defs": {
+    "Mode": {
+      "type": "string",
+      "enum": ["locked", "extendable", "open"]
+    },
+    "Why": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where an item in the profile comes from",
+      "required": ["node", "mode", "version"],
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "Path of the node that set it, for example devleaps.opco-nl.team-platform"
+        },
+        "mode": {
+          "$ref": "#/$defs/Mode"
+        },
+        "version": {
+          "type": "string",
+          "description": "Config version that set it"
+        }
+      }
+    },
+    "TenantRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notice": {
+          "type": ["string", "null"],
+          "maxLength": 300,
+          "description": "One neutral line for the session summary, when the tenant turned it on (TEMPA-075): the organisation is over a limit of its plan. Never a reason to stop"
+        }
+      }
+    },
+    "NodeRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "kind"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "description": "Dotted path from the tenant, for example devleaps.opco-nl.team-platform"
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        }
+      }
+    },
+    "NodeKind": {
+      "type": "string",
+      "enum": ["tenant", "opco", "dept", "team", "project"]
+    },
+    "Asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A standard, skill, command or subagent",
+      "required": ["name", "content", "content_hash", "why"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "description": {
+          "type": ["string", "null"]
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown body (SKILL.md for skills)"
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Extra files of a skill, keyed by path relative to the skill folder"
+        },
+        "content_hash": {
+          "type": "string",
+          "description": "sha256 of content and files"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        }
+      }
+    },
+    "Policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bundles", "default_decision"],
+      "properties": {
+        "bundles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PolicyBundle"
+          }
+        },
+        "default_decision": {
+          "type": "string",
+          "enum": ["allow", "deny", "ask"],
+          "description": "Decision when no policy matches"
+        },
+        "allow_external_mcp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Let MCP servers other than the tempa proxy through to the harness's own permissions"
+        },
+        "wasm": {
+          "anyOf": [{ "$ref": "#/$defs/PolicyWasm" }, { "type": "null" }],
+          "description": "The config version's policy bundles compiled to one WebAssembly module, for local evaluation; null when the server has none (the CLI asks /v1/decide)"
+        },
+        "exceptions": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/PolicyException" },
+          "description": "Policy exceptions (the policy_exceptions setting): shell commands the named policies no longer deny or ask about; null or absent when there are none"
+        }
+      }
+    },
+    "PolicyException": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "command", "waives", "why"],
+      "properties": {
+        "tool": {
+          "type": "string",
+          "enum": ["Bash"]
+        },
+        "command": {
+          "type": "string",
+          "description": "An exact command line, or <prefix>:* for the command and any arguments after it"
+        },
+        "waives": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The policy ids it overrides; a call decided by any other policy stays decided"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "request": {
+          "type": ["string", "null"],
+          "description": "The exception request it came from"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        }
+      }
+    },
+    "PolicyWasm": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A compiled policy module, fetched from GET /v1/policy/wasm/{sha256} and verified against sha256",
+      "required": ["sha256", "size", "abi", "opa", "entrypoints"],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Hex sha256 of the module bytes"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Module size in bytes"
+        },
+        "abi": {
+          "type": "string",
+          "description": "OPA WebAssembly ABI version of the module, major.minor"
+        },
+        "opa": {
+          "type": "string",
+          "description": "OPA version that compiled the module"
+        },
+        "entrypoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Compiled entrypoints, <package path>/<rule>, for example universal/decisions"
+        }
+      }
+    },
+    "PolicyBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "why"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        }
+      }
+    },
+    "McpEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "url", "why"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "description": {
+          "type": ["string", "null"]
+        },
+        "url": {
+          "type": "string",
+          "description": "Streamable HTTP URL, normally an Orq virtual MCP"
+        },
+        "auth": {
+          "type": "string",
+          "enum": ["tempa-device", "per-user", "none"],
+          "default": "tempa-device",
+          "description": "How the tempa mcp proxy authenticates: with the tenant's shared upstream credential (tempa-device), with the person's own sign-in to the server brokered by tempa-api (per-user, TEMPA-283), or not at all"
+        },
+        "tools": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "string"
+          },
+          "description": "Allowlist of tool names; null exposes every tool the endpoint offers"
+        },
+        "why": {
+          "$ref": "#/$defs/Why"
+        }
+      }
+    },
+    "Permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Harness permission rules, for Claude Code rendered into settings.local.json",
+      "required": ["allow", "ask", "deny"],
+      "properties": {
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ask": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "why"],
+      "properties": {
+        "value": {},
+        "why": {
+          "$ref": "#/$defs/Why"
+        },
+        "needs_plan": {
+          "type": ["string", "null"],
+          "maxLength": 100,
+          "description": "The plan the setting needs and the tenant's plan does not include, for example Enterprise (#678): the value is then off whatever the config says"
+        }
+      }
+    },
+    "Telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "log_prompts", "log_tool_details"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "log_prompts": {
+          "type": "boolean",
+          "description": "Send prompt text; off unless a node opted in"
+        },
+        "log_tool_details": {
+          "type": "boolean",
+          "description": "Send tool inputs; off unless a node opted in"
+        }
+      }
+    },
+    "OfflineRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the CLI decides on its own when the control plane cannot be reached",
+      "required": ["allow_tools", "default_decision"],
+      "properties": {
+        "allow_tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Read-only tools allowed without a remote decision, for example Read, Glob, Grep"
+        },
+        "default_decision": {
+          "type": "string",
+          "enum": ["allow", "deny", "ask"]
+        }
+      }
+    },
+    "Signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alg", "key_id", "value"],
+      "properties": {
+        "alg": {
+          "type": "string",
+          "const": "Ed25519"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "base64url signature over the canonical JSON of the profile without signature"
+        }
+      }
+    },
+    "Steps": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The SDLC step model of the tenant, for the work board (steps.yaml, or the default)",
+      "required": ["steps", "rules"],
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepRule"
+          },
+          "description": "First match wins"
+        }
+      }
+    },
+    "Step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "sub_steps"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sub_steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SubStep"
+          }
+        }
+      }
+    },
+    "SubStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "StepRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Infer a step from a tool call: a regex on the tool name (whole match) and on its command or file path",
+      "required": ["step", "tool"],
+      "properties": {
+        "step": {
+          "type": "string",
+          "description": "step or step.sub_step"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "command": {
+          "type": ["string", "null"]
+        },
+        "path": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

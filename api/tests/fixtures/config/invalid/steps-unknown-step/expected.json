@@ -1,0 +1,5 @@
+{
+  "file": "steps.yaml",
+  "line": 1,
+  "message": "rules[0].step 'develop.lint' is not a step or sub-step in steps"
+}

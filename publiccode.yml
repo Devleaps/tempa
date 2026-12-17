@@ -1,0 +1,113 @@
+# publiccode.yml for public-sector software catalogues (https://yml.publiccode.tools, standard 0.4).
+# CI checks it with publiccode-parser (the `publiccode` job in .github/workflows/ci.yml, TEMPA-316).
+publiccodeYmlVersion: "0.4"
+
+name: Tempa
+url: "https://github.com/Devleaps/tempa"
+landingURL: "https://tempa.devleaps.nl"
+logo: docs/Tempa-visuals/mark/svg/tempa-mark-forest.svg
+
+platforms:
+  - web
+  - linux
+  - mac
+  - windows
+
+categories:
+  - it-development
+  - it-security
+  - it-management
+  - compliance-management
+
+developmentStatus: beta
+softwareType: standalone/web
+
+description:
+  en:
+    localisedName: Tempa
+    shortDescription: >-
+      Control plane for AI coding agents: shared standards, guardrails, company context and insight for every
+      developer's own harness.
+    longDescription: >
+      Tempa is a control plane for AI coding agents such as Claude Code, GitHub Copilot, Codex and Gemini. Every
+      developer keeps their own coding harness and subscription; Tempa pushes the organisation's standards,
+      workflows, skills, guardrails and company context into each harness, and collects telemetry back.
+
+
+      An organisation describes its configuration once, as a tree of teams and repositories, in Git or in the web
+      console. The tempa command-line interface and the harness plugins keep every developer's machine in step
+      with it. Guardrails are policies written in Rego that allow, ask about or deny an agent's tool calls, and
+      are evaluated locally and on the server. Every change to the configuration is versioned and reviewed, and
+      an append-only audit log records who changed what.
+
+
+      Telemetry from the harnesses (OpenTelemetry) shows adoption, policy decisions and the work agents deliver,
+      per team. An organisation runs Tempa as its own installation, or uses Tempa Cloud, the hosted service by
+      Devleaps.
+    features:
+      - One configuration for standards, skills, MCP servers and guardrails across coding harnesses
+      - Guardrail policies in Rego, evaluated locally and on the server, with exceptions that are reviewed
+      - Configuration in Git or in the web console, with drafts, approvals, versions and rollback
+      - Organisation tree of teams and repositories with roles per node
+      - Append-only audit log and exports for auditors
+      - Telemetry on adoption and policy decisions through OpenTelemetry
+      - Command-line interface and plugins for Claude Code, GitHub Copilot, Codex and Gemini
+      - MCP server with the same actions as the web console
+  nl:
+    localisedName: Tempa
+    shortDescription: >-
+      Regiecentrum voor AI-programmeeragenten: gedeelde standaarden, vangrails, bedrijfskennis en inzicht in de
+      eigen omgeving van elke ontwikkelaar.
+    longDescription: >
+      Tempa is een regiecentrum voor AI-programmeeragenten zoals Claude Code, GitHub Copilot, Codex en Gemini.
+      Elke ontwikkelaar houdt zijn eigen omgeving en abonnement; Tempa brengt de standaarden, werkwijzen,
+      vaardigheden, vangrails en bedrijfskennis van de organisatie naar elke omgeving, en verzamelt telemetrie
+      terug.
+
+
+      Een organisatie beschrijft haar configuratie één keer, als een boom van teams en repositories, in Git of in
+      de webconsole. De tempa-opdrachtregel en de plugins houden de machine van elke ontwikkelaar daarmee in de
+      pas. Vangrails zijn beleidsregels in Rego die de acties van een agent toestaan, eerst laten bevestigen of
+      weigeren, lokaal en op de server. Elke wijziging van de configuratie krijgt een versie en een review, en een
+      onveranderbaar auditlog legt vast wie wat heeft gewijzigd.
+
+
+      Telemetrie uit de omgevingen (OpenTelemetry) toont per team het gebruik, de beslissingen van de
+      beleidsregels en het werk dat agenten opleveren. Een organisatie draait Tempa als eigen installatie, of
+      gebruikt Tempa Cloud, de gehoste dienst van Devleaps.
+    features:
+      - Eén configuratie voor standaarden, vaardigheden, MCP-servers en vangrails in alle omgevingen
+      - Beleidsregels in Rego, lokaal en op de server geëvalueerd, met uitzonderingen die worden beoordeeld
+      - Configuratie in Git of in de webconsole, met concepten, goedkeuring, versies en terugdraaien
+      - Organisatieboom van teams en repositories met rollen per onderdeel
+      - Onveranderbaar auditlog en exports voor auditors
+      - Telemetrie over gebruik en beleidsbeslissingen via OpenTelemetry
+      - Opdrachtregel en plugins voor Claude Code, GitHub Copilot, Codex en Gemini
+      - MCP-server met dezelfde acties als de webconsole
+
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Devleaps B.V.
+  repoOwner: Devleaps B.V.
+
+maintenance:
+  type: internal
+  contacts:
+    - name: Devleaps B.V.
+      email: hello@devleaps.nl
+      affiliation: Devleaps B.V.
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - en
+
+dependsOn:
+  open:
+    - name: PostgreSQL
+      versionMin: "16"
+      optional: false
+    - name: ClickHouse
+      optional: true
+    - name: OpenTelemetry Collector
+      optional: true

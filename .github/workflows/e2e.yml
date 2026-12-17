@@ -1,0 +1,85 @@
+name: e2e
+
+# The whole chain (TEMPA-029): api, Postgres, OTEL Collector and ClickHouse in docker compose, a test device,
+# and Claude Code headless in a fixture repo with the Tempa plugin. Nightly and on demand.
+# With the ANTHROPIC_API_KEY secret it runs the real `claude -p`; without it, the recorded hook payloads go
+# through the plugin's own hook command (everything but the model). The real GitHub Copilot CLI runs with a
+# scripted model (Copilot's BYOK setting, e2e/copilot_model.py), so it needs no secret (TEMPA-167). Codex's and
+# Antigravity's recorded payloads go through their plugins' own hook lines (TEMPA-149, TEMPA-208).
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      harness:
+        description: "claude, simulated, simulated-copilot, simulated-codex, simulated-antigravity or copilot (default: claude when the API key secret is set)"
+        required: false
+        default: ""
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+          # The stack runs uv inside its images, so a run without a restored cache has nothing to save; without this
+          # the post step fails the job after every check passed.
+          ignore-nothing-to-cache: true
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Claude Code
+        if: env.ANTHROPIC_API_KEY != ''
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install the GitHub Copilot CLI (pinned; TEMPA-167)
+        run: npm install -g @github/copilot@1.0.105
+      - name: Run the end-to-end test
+        run: python3 e2e/run.py ${{ inputs.harness && format('--harness {0}', inputs.harness) || '' }}
+      # Where the tree has the demo (the public snapshot does not, TEMPA-327).
+      - name: Run the demo orchestrator against the stack (TEMPA-041)
+        if: ${{ always() && hashFiles('demo/e2e.py') != '' }}
+        run: python3 demo/e2e.py
+      - name: Run the end-to-end test with GitHub Copilot's payloads (TEMPA-137)
+        if: always()
+        run: |
+          cp e2e/.work/transcript.txt e2e/.work/transcript-claude.txt || true
+          python3 e2e/run.py --harness simulated-copilot
+      - name: Run the end-to-end test with Codex's payloads (TEMPA-149)
+        if: always()
+        run: |
+          cp e2e/.work/transcript.txt e2e/.work/transcript-copilot.txt || true
+          python3 e2e/run.py --harness simulated-codex
+      - name: Run the end-to-end test with Antigravity's payloads (TEMPA-208)
+        if: always()
+        run: |
+          cp e2e/.work/transcript.txt e2e/.work/transcript-codex.txt || true
+          python3 e2e/run.py --harness simulated-antigravity
+      - name: Run the end-to-end test with a real Copilot CLI and a scripted model (TEMPA-167)
+        if: always()
+        run: |
+          cp e2e/.work/transcript.txt e2e/.work/transcript-antigravity.txt || true
+          python3 e2e/run.py --harness copilot
+      - name: Keep the transcripts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-transcript
+          path: |
+            e2e/.work/transcript.txt
+            e2e/.work/transcript-claude.txt
+            e2e/.work/transcript-copilot.txt
+            e2e/.work/transcript-codex.txt
+            e2e/.work/transcript-antigravity.txt
+            e2e/.work/copilot-model/
+            e2e/.work/demo-transcript.txt
+          if-no-files-found: ignore

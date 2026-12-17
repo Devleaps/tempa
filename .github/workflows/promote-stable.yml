@@ -1,0 +1,127 @@
+---
+name: Promote to stable
+
+# The `stable` channel (TEMPA-339, docs/releases.md#stable): a maintainer promotes an existing release after it ran on
+# Tempa Cloud prd, about monthly. This tags its commit `stable-<version>`, moves the `stable` image tag of the images
+# this repository releases (scripts/release-editions.sh: the community images, and the enterprise and cloud images
+# where the modules are) to that release's images (the same digests, so signatures and attestations still match), and
+# marks the GitHub release. Nothing is rebuilt. `dry_run` checks and prints without changing anything. Only the
+# repository Devleaps/tempa promotes (TEMPA-348), as only it releases (release.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to promote, vX.Y.Z (it must have run on Tempa Cloud prd first)
+        required: true
+      allow_older:
+        description: Allow moving stable back to an older release than the current stable one
+        type: boolean
+        default: false
+      dry_run:
+        description: Only check and print what would happen
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: promote-stable
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote ${{ inputs.version }}
+    if: github.repository == 'Devleaps/tempa'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ inputs.version }}
+      ALLOW_OLDER: ${{ inputs.allow_older }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: The release exists and is not older than stable
+        run: |
+          set -euo pipefail
+          if ! [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a release version vX.Y.Z."; exit 1
+          fi
+          git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null || { echo "::error::No tag $VERSION."; exit 1; }
+          gh release view "$VERSION" -R "$REPO" > /dev/null || { echo "::error::No GitHub release $VERSION."; exit 1; }
+          current=$(bash scripts/release-version.sh stable)
+          echo "Current stable: ${current:-none}"
+          if [ -n "$current" ] && [ "$ALLOW_OLDER" != true ] &&
+            [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "::error::$VERSION is older than the current stable $current; set allow_older to move stable back."
+            exit 1
+          fi
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f7ce87c1d6bead3e36075b2ce75da1f6cc28aaca # v3.9.0
+
+      # The images this repository releases (TEMPA-326, TEMPA-348, docs/releases.md "Images"). A release from before
+      # the editions has only tempa-<service>, so a missing image is skipped; a release with none of them fails.
+      - name: Move the stable image tags
+        run: |
+          set -euo pipefail
+          found=0
+          for name in $(bash scripts/release-editions.sh images); do
+            for service in api web; do
+              image=ghcr.io/devleaps/$name-$service
+              if docker buildx imagetools inspect "$image:$VERSION" > /dev/null 2>&1; then
+                echo "$image"
+                found=$((found + 1))
+              else
+                echo "No $image:$VERSION (a release from before the editions), skipped." >&2
+              fi
+            done
+          done > "$RUNNER_TEMP/images"
+          if [ "$found" = 0 ]; then echo "::error::No image of $VERSION was found."; exit 1; fi
+          while read -r image; do
+            if [ "$DRY_RUN" = true ]; then
+              echo "Would tag $image:$VERSION as $image:stable"
+              continue
+            fi
+            docker buildx imagetools create --tag "$image:stable" "$image:$VERSION"
+            # The same bytes, so the same digest: the release's signature and attestations hold for `stable`.
+            want=$(docker buildx imagetools inspect --raw "$image:$VERSION" | sha256sum)
+            got=$(docker buildx imagetools inspect --raw "$image:stable" | sha256sum)
+            if [ "$want" != "$got" ]; then
+              echo "::error::$image:stable does not have the digest of $image:$VERSION"; exit 1
+            fi
+          done < "$RUNNER_TEMP/images"
+
+      - name: Tag the commit and mark the release
+        run: |
+          set -euo pipefail
+          tag="stable-$VERSION"
+          if [ "$DRY_RUN" = true ]; then
+            echo "Would push tag $tag at $(git rev-parse "$VERSION^{commit}") and mark release $VERSION as stable."
+            exit 0
+          fi
+          if ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            git tag "$tag" "$VERSION^{commit}"
+            git push origin tag "$tag"
+          fi
+          body=$(gh release view "$VERSION" -R "$REPO" --json body --jq .body)
+          marker="**Stable channel**"
+          if [[ $body != "$marker"* ]]; then
+            # shellcheck disable=SC2016 # Markdown backticks, not a command substitution
+            gh release edit "$VERSION" -R "$REPO" --title "$VERSION (stable)" \
+              --notes "$(printf '%s since %s (the images of this release are tagged `stable`).\n\n%s' "$marker" "$(date -u +%F)" "$body")"
+          fi

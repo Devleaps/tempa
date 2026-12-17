@@ -1,0 +1,10 @@
+{
+  "session_id": "019a3c1e-7b2d-7c40-9f1e-000000000001",
+  "turn_id": "019a3c1e-7b2d-7c40-9f1e-000000000002",
+  "transcript_path": "/Users/example/.codex/sessions/2026/11/05/rollout-2026-11-05T08-39-11-019a3c1e-7b2d-7c40-9f1e-000000000001.jsonl",
+  "cwd": "/Users/example/code/project",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-6-astra",
+  "permission_mode": "bypassPermissions",
+  "prompt": "Do exactly these steps and nothing else. 1) Run the shell command: ls -a  2) Use apply_patch to create the file notes.txt containing the single line: hello  3) Run the shell command: rm notes.txt  If any step is blocked, quote the exact reason you were given, word for word, and stop."
+}

@@ -1,0 +1,159 @@
+# Local development stack: tempa-api, Postgres and the telemetry pipeline.
+#   docker compose up --build
+#   docker compose run --rm migrate          (once, and after new migrations)
+#   docker compose run --rm clickhouse-init  (once the collector is up, and after upgrading it)
+# Telemetry: clients send OTLP to http://localhost:8000/v1/otlp (tempa-api), which forwards to the collector,
+# which writes ClickHouse (http://localhost:8123, user tempa). See docs/telemetry.md.
+
+# tempa-api's environment; it connects as the app role, the migrations as the owner (TEMPA-172).
+x-api-env: &api-env
+  TEMPA_DATABASE_URL: postgresql+psycopg://tempa_app:tempa@postgres:5432/tempa_app
+  TEMPA_PUBLIC_URL: http://localhost:8000
+  TEMPA_WEB_URL: http://localhost:3100
+  TEMPA_OTEL_ENDPOINT: http://localhost:8000/v1/otlp
+  TEMPA_OTEL_COLLECTOR_URL: http://otel-collector:4318
+  # /readyz also reports rls and db_role (CI checks them); never on dev or prd (TEMPA-232).
+  TEMPA_READYZ_DETAILS: "true"
+  # Development-only values; real ones come from the deployment's secrets.
+  TEMPA_OTEL_COLLECTOR_TOKEN: ${TEMPA_OTEL_COLLECTOR_TOKEN:-dev-collector-token}
+  TEMPA_TELEMETRY_TOKEN_SECRET: ${TEMPA_TELEMETRY_TOKEN_SECRET:-dev-telemetry-token-secret-change-me-000000}
+  TEMPA_TELEMETRY_PSEUDONYM_SECRET: ${TEMPA_TELEMETRY_PSEUDONYM_SECRET:-dev-pseudonym-secret-change-me-000000}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tempa
+      POSTGRES_PASSWORD: tempa
+      POSTGRES_DB: tempa
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tempa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # The roles and database (deploy/compose/postgres-roles.sql), like on dev and prd: the migrations run as the
+  # owner `tempa_owner`, tempa-api connects as `tempa_app` with row grants only (TEMPA-172), so row-level
+  # security applies and the schema cannot be changed from the app. The superuser `tempa` stays for
+  # administration and the test databases.
+  postgres-init:
+    image: postgres:16-alpine
+    command:
+      [
+        "psql",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-h",
+        "postgres",
+        "-U",
+        "tempa",
+        "-d",
+        "tempa",
+        "-f",
+        "/init/roles.sql",
+      ]
+    environment:
+      PGPASSWORD: tempa
+    volumes:
+      - ./deploy/compose/postgres-roles.sql:/init/roles.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *api-env
+      # The owner runs the migrations and grants the app role (TEMPA-172).
+      TEMPA_DATABASE_URL: postgresql+psycopg://tempa_owner:tempa@postgres:5432/tempa_app
+      TEMPA_DB_APP_ROLE: tempa_app
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment: *api-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.28.14
+    environment:
+      CLICKHOUSE_DB: tempa
+      CLICKHOUSE_USER: tempa
+      CLICKHOUSE_PASSWORD: tempa
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      # Shell form: podman flattens exec-form arguments, which split "SELECT 1".
+      test: ["CMD-SHELL", "clickhouse-client --user tempa --password tempa --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./deploy/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    environment:
+      TEMPA_COLLECTOR_TOKEN: ${TEMPA_OTEL_COLLECTOR_TOKEN:-dev-collector-token}
+      CLICKHOUSE_ENDPOINT: tcp://clickhouse:9000
+      CLICKHOUSE_DATABASE: tempa
+      CLICKHOUSE_USERNAME: tempa
+      CLICKHOUSE_PASSWORD: tempa
+    ports:
+      - "4318:4318"
+      - "13133:13133"
+    restart: on-failure
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+  # Applies deploy/clickhouse/views.sql (retention and the Tempa views) once the collector made its tables.
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:26.8.28.14
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        ch() { clickhouse-client --host clickhouse --user tempa --password tempa --database tempa "$$@"; }
+        until [ "$$(ch --query 'EXISTS TABLE otel_logs')" = 1 ] && [ "$$(ch --query 'EXISTS TABLE otel_metrics_sum')" = 1 ] && [ "$$(ch --query 'EXISTS TABLE otel_traces')" = 1 ]; do
+          echo "waiting for the collector to create its tables"; sleep 2
+        done
+        # The read-only KPI user, which a managed setup creates next to the writer; views.sql grants it SELECT.
+        ch --query "CREATE USER IF NOT EXISTS tempa_reader IDENTIFIED BY 'tempa'"
+        ch --queries-file /sql/views.sql
+        echo "views and retention applied"
+    volumes:
+      - ./deploy/clickhouse:/sql:ro
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+volumes:
+  postgres:
+  clickhouse:

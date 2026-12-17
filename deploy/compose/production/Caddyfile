@@ -1,0 +1,29 @@
+# TLS and routing for Tempa on one machine (compose.yaml). TEMPA_TLS is an e-mail address for Let's Encrypt
+# (ports 80 and 443 reachable from the internet, a DNS record for TEMPA_HOST pointing here) or `internal` for
+# Caddy's own CA (a test machine). tempa-api gets the machine paths, tempa-web everything else.
+#
+# No access log on purpose: query strings can hold sign-in codes and invite tokens, and tempa-api already logs
+# every request with those redacted (docs/operations.md "Logging").
+{
+	admin off
+}
+
+{$TEMPA_HOST} {
+	tls {$TEMPA_TLS}
+
+	# /.well-known/security.txt is tempa-web's; the rest of /.well-known/ (discovery, OAuth metadata) tempa-api's.
+	@web_wellknown path /.well-known/security.txt
+	@api path /v1/* /.well-known/* /device /device/* /mcp /mcp/* /healthz /readyz
+
+	handle @web_wellknown {
+		reverse_proxy web:3100
+	}
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3100
+	}
+
+	encode zstd gzip
+}

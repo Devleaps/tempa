@@ -1,0 +1,34 @@
+# Triaged gitleaks findings (TEMPA-314): fingerprints of findings that are not secrets. Format:
+# <commit>:<file>:<rule>:<line>. Add one only with the reason above it; a real secret is rotated first.
+# Scan of 2026-12-01: every branch and every pull request head. Fingerprints on commits that are not in main's
+# history (the pre-squash commits of merged pull requests) are listed too, for a scan with --log-opts=--all.
+
+# The e2e stack's throwaway signing key: the bytes 0 to 31, base64 (e2e/docker-compose.e2e.yml).
+db75dc3f89b301991b0dea1bca21113af9cecca7:e2e/docker-compose.e2e.yml:generic-api-key:12
+0dac47dd52e69f6cc6b2b7b4a763926666ea209f:e2e/docker-compose.e2e.yml:generic-api-key:12
+d6f31487ec88d9cef816fb70d75996003e917674:e2e/docker-compose.e2e.yml:generic-api-key:12
+e7056674a186ef4e0a79e46d56f24acc54b3c0ad:e2e/docker-compose.e2e.yml:generic-api-key:12
+
+# Type names (Ed25519PrivateKey | RSAPrivateKey), not a key.
+e5d83fd548b5337b9b5c47a4191624522381a331:api/tempa_api/services/tenant_secrets.py:generic-api-key:119
+e5d83fd548b5337b9b5c47a4191624522381a331:api/tempa_api/services/tenant_secrets.py:generic-api-key:137
+4ed4082ef67e5f3407e3355c456427307c0842ad:api/tempa_api/services/tenant_secrets.py:generic-api-key:119
+4ed4082ef67e5f3407e3355c456427307c0842ad:api/tempa_api/services/tenant_secrets.py:generic-api-key:137
+
+# A made-up GitHub token in the CLI's secret-redaction test.
+0dac47dd52e69f6cc6b2b7b4a763926666ea209f:client/test/secrets.test.ts:github-pat:11
+7e5ec69e86a011d171b1f186f7b79e6acc990584:client/test/secrets.test.ts:github-pat:11
+
+# Test-only secrets: the telemetry samples' pseudonym secret, a wrong webhook token in the sync webhook tests, a
+# session secret in the web login test, and a GitLab-style token in the git source tests (a local bare repository).
+0577a8aac678b95a5459c9273cb2414441c8eee9:api/tests/telemetry_samples.py:generic-api-key:24
+37f8be38e040779766269095ab76e028db374f5b:api/tests/telemetry_samples.py:generic-api-key:24
+dc7b7a740223759f8cfbe9d45ae7e6f2306aa173:api/tests/test_sync_webhooks.py:generic-api-key:224
+dc7b7a740223759f8cfbe9d45ae7e6f2306aa173:api/tests/test_sync_webhooks.py:generic-api-key:249
+9acb288db04805846c74a13ce7deedc418065ba9:web/src/lib/tempa-login.test.ts:generic-api-key:125
+8ec1eeb48692c4b17050babb6160bab1152d0e62:api/tests/test_git_source.py:gitlab-pat:52
+
+# The local compose stack's ClickHouse login (tempa:tempa), documented for development.
+0577a8aac678b95a5459c9273cb2414441c8eee9:docs/telemetry.md:curl-auth-user:231
+83f8bd9c54fd19dffaa4e2465e507b72d33ed2b1:docs/telemetry.md:curl-auth-user:250
+7e74ba559011255dbb70f096edb1dfec66792929:docs/telemetry.md:curl-auth-user:219

@@ -1,0 +1,238 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy -}}
+{{- $api := include "tempa.name" (dict "root" . "component" "api") -}}
+{{- $web := include "tempa.name" (dict "root" . "component" "web") -}}
+{{- $col := include "tempa.name" (dict "root" . "component" "otel-collector") -}}
+{{- $ch := include "tempa.name" (dict "root" . "component" "clickhouse") -}}
+{{- $pg := include "tempa.name" (dict "root" . "component" "postgresql") -}}
+{{- $mig := include "tempa.name" (dict "root" . "component" "migrate") -}}
+{{- $audit := include "tempa.name" (dict "root" . "component" "audit") -}}
+{{- $test := include "tempa.name" (dict "root" . "component" "test") -}}
+{{- $private := list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" "169.254.0.0/16" "127.0.0.0/8" -}}
+# Ingress default-deny for each workload: only the callers it needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $web }}
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $web }} }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 3100 }
+      {{- if $np.ingressFrom }}
+      from:
+        {{- toYaml $np.ingressFrom | nindent 8 }}
+        - podSelector: { matchLabels: { app: {{ $test }} } }
+      {{- end }}
+---
+# tempa-api: from the ingress controller (the public paths) and from tempa-web, which calls it for the signed-in
+# person.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $api }}
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $api }} }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8000 }
+      {{- if $np.ingressFrom }}
+      from:
+        {{- toYaml $np.ingressFrom | nindent 8 }}
+        - podSelector: { matchLabels: { app: {{ $web }} } }
+        - podSelector: { matchLabels: { app: {{ $test }} } }
+      {{- end }}
+{{- if .Values.collector.enabled }}
+---
+# The collector: tempa-api only. Clients never reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $col }}
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $col }} }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: {{ $api }} } }
+      ports:
+        - { protocol: TCP, port: 4318 }
+{{- end }}
+{{- if .Values.clickhouse.bundled.enabled }}
+---
+# ClickHouse: reads from tempa-api (HTTP), writes from the collector and the views Job (native).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $ch }}
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $ch }} }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: {{ $api }} } }
+      ports:
+        - { protocol: TCP, port: 8123 }
+    - from:
+        - podSelector: { matchLabels: { app: {{ $col }} } }
+        - podSelector: { matchLabels: { app: {{ $ch }}-client } }
+      ports:
+        - { protocol: TCP, port: 9000 }
+{{- end }}
+{{- if .Values.postgresql.bundled.enabled }}
+---
+# The bundled Postgres: tempa-api and its migrations only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $pg }}
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $pg }} }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: {{ $api }} } }
+        - podSelector: { matchLabels: { app: {{ $mig }} } }
+        - podSelector: { matchLabels: { app: {{ $audit }}-verify } }
+        - podSelector: { matchLabels: { app: {{ $audit }}-purge } }
+      ports:
+        - { protocol: TCP, port: 5432 }
+{{- end }}
+---
+# The audit jobs and the migrations Job serve nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tempa.fullname" . }}-jobs
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [{{ $audit }}-verify, {{ $audit }}-purge, {{ $mig }}] }
+  policyTypes: [Ingress]
+{{- if $np.egress.enabled }}
+---
+# Egress, tempa-api, the migrations and the audit jobs: DNS, the collector and ClickHouse of this release, Postgres, and the public
+# internet on the ports Tempa uses (HTTPS for the sign-in providers, mail APIs and tenants' Git hosts; SSH for Git;
+# SMTP submission), never a private, shared or link-local address: no pivot into the cluster, the nodes or the
+# cloud metadata service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $api }}-egress
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [{{ $api }}, {{ $mig }}, {{ $audit }}-verify, {{ $audit }}-purge] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- toYaml $np.egress.dns | nindent 8 }}
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector: { matchLabels: { app: {{ $col }} } }
+      ports:
+        - { protocol: TCP, port: 4318 }
+    - to:
+        - podSelector: { matchLabels: { app: {{ $ch }} } }
+      ports:
+        - { protocol: TCP, port: 8123 }
+    - to:
+        - podSelector: { matchLabels: { app: {{ $pg }} } }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    {{- with $np.egress.databaseCidr }}
+    - to:
+        - ipBlock: { cidr: {{ . }} }
+      ports:
+        - { protocol: TCP, port: {{ $np.egress.databasePort }} }
+    {{- end }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: {{ toJson $private }}
+      ports:
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 22 }
+        - { protocol: TCP, port: 587 }
+        - { protocol: TCP, port: 465 }
+    {{- with $np.egress.extraApi }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+---
+# Egress, tempa-web: DNS, tempa-api, HTTPS to public addresses (the sign-in providers' token endpoints).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $web }}-egress
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $web }} }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- toYaml $np.egress.dns | nindent 8 }}
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector: { matchLabels: { app: {{ $api }} } }
+      ports:
+        - { protocol: TCP, port: 8000 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: {{ toJson $private }}
+      ports:
+        - { protocol: TCP, port: 443 }
+{{- if .Values.clickhouse.bundled.enabled }}
+---
+# Egress, the collector and the views Job: DNS and ClickHouse's native port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $ch }}-clients-egress
+  labels:
+    {{- include "tempa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [{{ $col }}, {{ $ch }}-client] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- toYaml $np.egress.dns | nindent 8 }}
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector: { matchLabels: { app: {{ $ch }} } }
+      ports:
+        - { protocol: TCP, port: 9000 }
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gemini CLI extension hooks/hooks.json",
+  "x-source": "https://geminicli.com/docs/hooks/reference/ and the Gemini CLI source, read 2026-11-04: packages/core/src/hooks/types.ts (HookEventName, HookDefinition, CommandHookConfig) and packages/cli/src/config/extension-manager.ts (loadExtensionHooks reads hooks/hooks.json, ${extensionPath} and ${/} are substituted). `timeout` is in milliseconds (default 60000); a matcher of `*` or empty matches every tool (hookPlanner.ts).",
+  "x-unverified": "That an installed extension's hooks run without a trust step (only project hooks are fingerprinted, trustedHooks.ts); TEMPA-158.",
+  "type": "object",
+  "required": ["hooks"],
+  "additionalProperties": false,
+  "properties": {
+    "hooks": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "SessionStart",
+          "SessionEnd",
+          "BeforeAgent",
+          "AfterAgent",
+          "BeforeModel",
+          "AfterModel",
+          "BeforeToolSelection",
+          "BeforeTool",
+          "AfterTool",
+          "PreCompress",
+          "Notification"
+        ]
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["hooks"],
+          "additionalProperties": false,
+          "properties": {
+            "matcher": { "type": "string" },
+            "sequential": { "type": "boolean" },
+            "hooks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["type", "command"],
+                "additionalProperties": false,
+                "properties": {
+                  "type": { "const": "command" },
+                  "command": { "type": "string", "minLength": 1 },
+                  "timeout": { "type": "integer", "minimum": 1 },
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "env": { "type": "object", "additionalProperties": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

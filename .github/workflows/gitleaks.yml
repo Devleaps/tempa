@@ -1,0 +1,36 @@
+name: gitleaks
+
+# No secrets in the code or its history (TEMPA-314). Every pull request and every push to main scans the whole
+# history of the change (main plus the pull request's commits), so a secret that is committed and then removed
+# again is still caught. Findings are printed redacted (rule, file, line, commit; never the value). A finding that
+# was triaged as not a secret, or that was rotated, goes into .gitleaksignore by its fingerprint, with the reason.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$GITLEAKS_VERSION" -R gitleaks/gitleaks \
+            -p "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -D "$RUNNER_TEMP"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      # To scan every branch and pull request head once (as on 2026-12-01), fetch
+      # '+refs/heads/*:refs/remotes/origin/*' '+refs/pull/*/head:refs/prheads/*' and add --log-opts=--all.
+      - name: Scan the history, redacted
+        run: '"$RUNNER_TEMP/gitleaks" git . --redact --verbose --no-banner'

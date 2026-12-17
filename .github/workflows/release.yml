@@ -1,0 +1,410 @@
+---
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+  workflow_dispatch:
+    inputs:
+      major:
+        description: >-
+          Make this release vN.0.0 instead of the next version from the commits (on main only). TEMPA-347 sets 1
+          at the public release; leave empty otherwise.
+        required: false
+        default: ""
+
+# Every push to main gets the next semver tag, the api and web images go to ghcr.io/devleaps/tempa-<edition>-<service>
+# with that version, the Helm chart to oci://ghcr.io/devleaps/charts/tempa, and a GitHub release is made.
+# Installations that follow the edge channel pick the new version up from the registry.
+#
+# Only the repository Devleaps/tempa releases (TEMPA-348): a fork, or a copy of these files in another repository,
+# runs none of the jobs below, so it never tags or pushes images under Devleaps' names.
+#
+# Editions (TEMPA-326, TEMPA-348, docs/releases.md "Images"): scripts/release-editions.sh decides from the modules
+# this checkout holds. Community (no modules) is always built. Where modules/evidence is present the enterprise
+# images are built too, and where modules/cloud is present as well the cloud images, which are also pushed under the
+# older name tempa-<service>. The public core has no modules/, so it releases Community only; the Enterprise and
+# Cloud images are then built by the repositories that hold the modules (docs/releases.md "Repositories").
+#
+# Channels (TEMPA-339, docs/releases.md): a push to main is an `edge` release (images also tagged `latest` and
+# `edge`); a push to release/X.Y is an `lts` patch release vX.Y.Z (images tagged `lts-X.Y`, and `lts` on the newest
+# line; never `latest`). `stable` is moved by hand with promote-stable.yml. The versions come from
+# scripts/release-version.sh, so main and a release branch never compete for a tag.
+
+# One release at a time per branch: two merges in quick succession otherwise release side by side, and when they build
+# the same image (same digest) the second run's cosign signature replaces the first's while the first verifies it
+# ("no signatures found", v0.58.5). A running release is never cancelled; GitHub keeps one waiting run per group, so a
+# third merge replaces the waiting one and its release then carries both merges.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Tag
+    if: github.repository == 'Devleaps/tempa'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
+      channel: ${{ steps.channel.outputs.channel }}
+      line: ${{ steps.channel.outputs.line }}
+      newest_line: ${{ steps.version.outputs.newest_line }}
+      editions: ${{ steps.editions.outputs.editions }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Editions
+        id: editions
+        run: |
+          set -euo pipefail
+          editions=$(bash scripts/release-editions.sh matrix)
+          echo "editions=$editions" >> "$GITHUB_OUTPUT"
+          echo "Editions: $(jq -r '[.[].name] | join(", ")' <<< "$editions")"
+
+      - name: Channel
+        id: channel
+        env:
+          REF: ${{ github.ref_name }}
+          MAJOR: ${{ inputs.major }}
+        run: |
+          case "$REF" in
+            main) echo "channel=edge" >> "$GITHUB_OUTPUT" ;;
+            release/*)
+              if [ -n "$MAJOR" ]; then
+                echo "::error title=No major release on a release branch::$REF only gets patch releases."
+                exit 1
+              fi
+              echo "channel=lts" >> "$GITHUB_OUTPUT"
+              echo "line=${REF#release/}" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error title=Not a release branch::Releases run on main and release/X.Y, not $REF."
+              exit 1
+              ;;
+          esac
+
+      - name: Last release on main
+        id: base
+        if: steps.channel.outputs.channel == 'edge'
+        run: echo "tag=$(bash scripts/release-version.sh base)" >> "$GITHUB_OUTPUT"
+
+      - name: Next version from the commits
+        id: semver
+        if: steps.channel.outputs.channel == 'edge' && !inputs.major
+        uses: ietf-tools/semver-action@1c7c3f023f427188333afc94c8b91c76d63ec799 # v1.9.0
+        with:
+          token: ${{ github.token }}
+          branch: main
+          # Compare against main's own last release: a release branch's patch tag can be newer by date.
+          fromTag: ${{ steps.base.outputs.tag }}
+          fallbackTag: v0.0.0
+          noVersionBumpBehavior: patch
+          # CLI releases tag main as cli-vX.Y.Z; skip those so the app version continues from the newest vX.Y.Z.
+          skipInvalidTags: true
+
+      - name: Version
+        id: version
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          REF: ${{ github.ref_name }}
+          MAJOR: ${{ inputs.major }}
+          PROPOSED: ${{ steps.semver.outputs.next }}
+          BASE: ${{ steps.base.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = lts ]; then
+            previous=$(bash scripts/release-version.sh lts-base "$REF")
+            version=$(bash scripts/release-version.sh lts "$REF")
+          elif [ -n "$MAJOR" ]; then
+            previous=$BASE
+            version=$(bash scripts/release-version.sh major "$MAJOR")
+          else
+            previous=$BASE
+            version=$(bash scripts/release-version.sh main "$PROPOSED")
+          fi
+          {
+            echo "version=$version"
+            echo "previous=$previous"
+            echo "newest_line=$(bash scripts/release-version.sh newest-line)"
+          } >> "$GITHUB_OUTPUT"
+          echo "$CHANNEL release $version (previous $previous)"
+
+      - name: Git tag
+        env:
+          GIT_TAG: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$(git tag --list "$GIT_TAG")" ]; then
+            git tag "$GIT_TAG"
+            git push origin tag "$GIT_TAG"
+          fi
+
+  build-and-push:
+    # Every image is signed with cosign, keyless (the workflow's OIDC identity through Sigstore), gets an SPDX SBOM
+    # from syft as a signed cosign attestation and as a release asset, and SLSA provenance from buildx (mode=max, in
+    # the image index). GitHub artifact attestations (provenance and SBOM) need a public repository on our plan, so
+    # they start when the repository is public (TEMPA-347). Verification: docs/releases.md#verifying-a-release.
+    #
+    # One job per service and edition (TEMPA-326), the editions from the version job (scripts/release-editions.sh).
+    # `modules` is the build argument TEMPA_MODULES (api/Dockerfile, web/Dockerfile): empty for Community, the
+    # enterprise modules for Enterprise (scripts/check-image-edition.py names the same), `all` for Cloud. The cloud
+    # build is pushed under a second name, `alias`, tempa-<service>: one build, one digest, signed and attested under
+    # both names. The alias gets no GitHub attestations: at the public release tempa-<service> becomes the Community
+    # image (docs/releases.md "Images"). The cloud build keeps the cache scopes `api` and `web`, which CI reads; the
+    # others read it too, as their dependency layers are the same.
+    name: Build ${{ matrix.edition.name }} ${{ matrix.service }}
+    needs: version
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/devleaps/tempa-${{ matrix.edition.name }}-${{ matrix.service }}
+      ALIAS: ${{ matrix.edition.alias && format('ghcr.io/devleaps/tempa-{0}', matrix.service) || '' }}
+      SBOM: ${{ github.workspace }}/../tempa-${{ matrix.edition.name }}-${{ matrix.service }}.spdx.json
+      CACHE: ${{ matrix.service }}${{ matrix.edition.cache }}
+      IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
+      ISSUER: https://token.actions.githubusercontent.com
+    strategy:
+      # An edition that fails must not cancel the others.
+      fail-fast: false
+      matrix:
+        service: [api, web]
+        edition: ${{ fromJSON(needs.version.outputs.editions) }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f7ce87c1d6bead3e36075b2ce75da1f6cc28aaca # v3.9.0
+
+      - name: Compute image tags
+        id: tags
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          LINE: ${{ needs.version.outputs.line }}
+          NEWEST_LINE: ${{ needs.version.outputs.newest_line }}
+        run: |
+          set -euo pipefail
+          tags=""
+          for image in $IMAGE $ALIAS; do
+            tags="${tags:+$tags,}${image}:${VERSION}"
+            if [ "$CHANNEL" = edge ]; then
+              tags="${tags},${image}:latest,${image}:edge"
+            else
+              tags="${tags},${image}:lts-${LINE}"
+              # `lts` follows the newest line only: a fix on an older line must not move it back.
+              if [ "$LINE" = "$NEWEST_LINE" ]; then tags="${tags},${image}:lts"; fi
+            fi
+          done
+          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push ${{ matrix.edition.name }} ${{ matrix.service }} image
+        id: build
+        uses: docker/build-push-action@0adf9959216b96bec444f325f1e493d4aa344497 # v6.14.0
+        with:
+          context: .
+          file: ${{ matrix.service }}/Dockerfile
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            TEMPA_VERSION=${{ needs.version.outputs.version }}
+            TEMPA_MODULES=${{ matrix.edition.modules }}
+          cache-from: |
+            type=gha,scope=${{ env.CACHE }}
+            type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ env.CACHE }}
+          provenance: mode=max
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for image in $IMAGE $ALIAS; do cosign sign --yes "$image@$DIGEST"; done
+
+      - name: SBOM with syft
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: ${{ env.SBOM }}
+          artifact-name: tempa-${{ matrix.edition.name }}-${{ matrix.service }}.spdx.json
+          upload-release-assets: false
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attach the SBOM as a signed attestation
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for image in $IMAGE $ALIAS; do
+            cosign attest --yes --type spdxjson --predicate "$SBOM" "$image@$DIGEST"
+          done
+
+      - name: Provenance as a GitHub attestation
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: SBOM as a GitHub attestation
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: ${{ env.SBOM }}
+          push-to-registry: true
+
+      # The checks docs/releases.md gives users, so a release that cannot be verified fails here.
+      - name: Verify the signature and the SBOM attestation
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for image in $IMAGE $ALIAS; do
+            cosign verify "$image@$DIGEST" --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" > /dev/null
+            cosign verify-attestation "$image@$DIGEST" --type spdxjson \
+              --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" > /dev/null
+            echo "verified $image@$DIGEST as signed by $IDENTITY"
+          done
+
+  chart:
+    # The Helm chart (deploy/helm/tempa, TEMPA-332) as an OCI artifact: oci://ghcr.io/devleaps/charts/tempa, chart
+    # version = the release without its `v`, appVersion = the release, so the chart runs the images just pushed.
+    # A new package on ghcr starts private; its visibility is a person's decision in the package settings.
+    # Signed with cosign like the images (keyless), with GitHub provenance once the repository is public.
+    name: Publish the Helm chart
+    needs: [version, build-and-push]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      CHART: ghcr.io/devleaps/charts/tempa
+      IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # cosign reads Docker's credentials; helm has its own.
+      - name: Log in to the Container registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Package and push
+        id: push
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          helm package deploy/helm/tempa --version "${VERSION#v}" --app-version "$VERSION" -d "$RUNNER_TEMP/chart"
+          helm push "$RUNNER_TEMP/chart/tempa-${VERSION#v}.tgz" oci://ghcr.io/devleaps/charts 2>&1 | tee "$RUNNER_TEMP/push.log"
+          digest=$(grep -oE 'sha256:[0-9a-f]{64}' "$RUNNER_TEMP/push.log" | head -n 1)
+          [ -n "$digest" ] || { echo "::error::helm push printed no digest"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign and verify the chart
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$CHART@$DIGEST"
+          cosign verify "$CHART@$DIGEST" --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" > /dev/null
+
+      - name: Provenance as a GitHub attestation
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.CHART }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    # GitHub's generated release notes, grouped by .github/release.yml, from the previous release on the same line.
+    # Only an edge release becomes the repository's "latest" release. The images' SBOMs are attached as assets.
+    name: Create release
+    needs: [version, build-and-push]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the SBOMs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: tempa-*.spdx.json
+          path: ${{ runner.temp }}/sbom
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          EDITIONS: ${{ needs.version.outputs.editions }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" -R "$REPO" > /dev/null 2>&1; then
+            echo "Release $VERSION exists already."
+            exit 0
+          fi
+          latest=false
+          if [ "$CHANNEL" = edge ]; then latest=true; fi
+          images=$(jq -r --arg v "$VERSION" '[.[] | "`ghcr.io/devleaps/tempa-\(.name)-{api,web}:\($v)`"] | join(", ")' <<< "$EDITIONS")
+          if [ "$(jq '[.[] | select(.alias)] | length' <<< "$EDITIONS")" -gt 0 ]; then
+            images="$images, and \`ghcr.io/devleaps/tempa-{api,web}:$VERSION\` (the cloud images)"
+          fi
+          notes="Channel: \`$CHANNEL\`. Images $images; chart \`oci://ghcr.io/devleaps/charts/tempa\` version \`${VERSION#v}\`. Signed with cosign, SBOMs attached; how to verify: docs/releases.md."
+          args=(--title "$VERSION" --notes "$notes" --generate-notes --verify-tag --latest="$latest")
+          if [ -n "$PREVIOUS" ]; then args+=(--notes-start-tag "$PREVIOUS"); fi
+          assets=()
+          for edition in $(jq -r '.[].name' <<< "$EDITIONS"); do
+            for service in api web; do
+              file=$(find "$RUNNER_TEMP/sbom/tempa-$edition-$service.spdx.json" -type f -name '*.json' | head -n 1)
+              cp "$file" "$RUNNER_TEMP/tempa-$edition-$service-$VERSION.spdx.json"
+              assets+=("$RUNNER_TEMP/tempa-$edition-$service-$VERSION.spdx.json")
+              # tempa-<service> is the cloud build under its older name: the same image, so the same SBOM.
+              if [ "$edition" = cloud ]; then
+                cp "$file" "$RUNNER_TEMP/tempa-$service-$VERSION.spdx.json"
+                assets+=("$RUNNER_TEMP/tempa-$service-$VERSION.spdx.json")
+              fi
+            done
+          done
+          gh release create "$VERSION" -R "$REPO" "${args[@]}" "${assets[@]}"

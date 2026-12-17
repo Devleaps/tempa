@@ -1,0 +1,7 @@
+kind: opco
+id: opco-nl
+name: Devleaps NL
+groups:
+  - { id: grp-nl-admins, role: node_admin }
+settings:
+  standards: { mode: extendable, add: [security-basics] }

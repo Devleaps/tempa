@@ -1,0 +1,129 @@
+{{- if .Values.collector.enabled }}
+{{- $c := dict "root" . "component" "otel-collector" -}}
+{{- $config := "" -}}
+{{- if .Values.collector.config -}}
+{{- $config = toYaml .Values.collector.config -}}
+{{- else -}}
+{{- $config = .Files.Get "files/otel-collector-config.yaml" -}}
+{{- end -}}
+# The internal OpenTelemetry Collector. Only tempa-api sends to it (its bearer token and the NetworkPolicy):
+# clients send OTLP to tempa-api's /v1/otlp, which authenticates, pseudonymises and stamps every record first.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+data:
+  config.yaml: |
+    {{- $config | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.collector.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "tempa.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tempa.componentLabels" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ $config | sha256sum }}
+        {{- with .Values.collector.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: otel-collector
+          image: {{ .Values.collector.image.repository }}:{{ .Values.collector.image.tag }}
+          imagePullPolicy: {{ .Values.collector.image.pullPolicy }}
+          args: ["--config=/etc/otelcol-contrib/config.yaml"]
+          ports:
+            - name: otlp-http
+              containerPort: 4318
+            - name: health
+              containerPort: 13133
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          {{- with .Values.collector.envFromSecrets }}
+          envFrom:
+            {{- range . }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          {{- end }}
+          env:
+            # The same value as tempa-api's TEMPA_OTEL_COLLECTOR_TOKEN, from tempa-api's Secret.
+            - name: TEMPA_COLLECTOR_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tempa.secretName" (dict "root" . "which" "api") }}
+                  key: TEMPA_OTEL_COLLECTOR_TOKEN
+            {{- if eq .Values.telemetry.store "clickhouse" }}
+            - { name: CLICKHOUSE_ENDPOINT, value: {{ include "tempa.clickhouseNative" . | quote }} }
+            - { name: CLICKHOUSE_DATABASE, value: tempa }
+            - { name: CLICKHOUSE_USERNAME, value: {{ .Values.clickhouse.auth.writerUser | quote }} }
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "tempa.clickhouseSecret" . }}, key: writer } }
+            {{- end }}
+            {{- with .Values.collector.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/otelcol-contrib
+              readOnly: true
+          readinessProbe:
+            httpGet: { path: /, port: health }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: health }
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.collector.resources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "tempa.name" $c }}
+      {{- with .Values.collector.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.collector.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.collector.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  selector:
+    {{- include "tempa.selector" $c | nindent 4 }}
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+{{- end }}

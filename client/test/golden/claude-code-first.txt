@@ -1,0 +1,133 @@
+=== .claude/agents/tempa-planner.md
+---
+name: tempa-planner
+description: >
+  Plans work
+  in steps
+tools: Read
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:planner. tempa sync overwrites changes. -->
+
+Plan.
+
+=== .claude/agents/tempa-reviewer.md
+---
+name: tempa-reviewer
+description: "Reviews: code"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:reviewer. tempa sync overwrites changes. -->
+
+Review code.
+
+=== .claude/commands/tempa-plain.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:plain. tempa sync overwrites changes. -->
+
+Plain command.
+
+=== .claude/commands/tempa-review.md
+---
+allowed-tools: Bash(git diff:*)
+description: Review
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:review. tempa sync overwrites changes. -->
+
+Review the diff.
+
+=== .claude/rules/tempa-python-fastapi.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:0b1d. tempa sync overwrites changes. -->
+
+# Python and FastAPI
+
+Use uv.
+
+=== .claude/rules/tempa-security.md
+---
+paths: src/**
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:security. tempa sync overwrites changes. -->
+
+# Security
+
+No secrets.
+
+=== .claude/rules/tempa-windows.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:windows. tempa sync overwrites changes. -->
+
+Line one
+Line two
+
+=== .claude/settings.json
+{"permissions":{"allow":["Bash(make lint)"]}}
+
+=== .claude/settings.local.json
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls)"
+    ],
+    "defaultMode": "plan",
+    "ask": [
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Bash(terraform apply:*)"
+    ]
+  },
+  "model": "opus"
+}
+
+=== .claude/skills/tempa-release/SKILL.md
+---
+name: tempa-release
+description: "Cut a release: tag, notes"
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:release. tempa sync overwrites changes. -->
+
+Release steps.
+
+=== .claude/skills/tempa-release/docs/notes.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:release. tempa sync overwrites changes. -->
+
+# Notes
+
+=== .claude/skills/tempa-release/scripts/release.sh
+#!/bin/sh
+echo release
+
+=== .claude/skills/tempa-tdd-workflow/SKILL.md
+---
+name: tempa-tdd-workflow
+description: Test first
+---
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+
+Write the test first.
+
+=== .claude/skills/tempa-tdd-workflow/checklist.md
+<!-- tempa: managed by Tempa, profile golden-1, content sha256:77aa. tempa sync overwrites changes. -->
+
+- red
+- green
+- refactor
+
+=== .git/info/exclude
+# git ls-files --others --exclude-from=.git/info/exclude
+*.swp
+
+# >>> tempa (managed by tempa sync; do not edit this block)
+/.claude/agents/tempa-planner.md
+/.claude/agents/tempa-reviewer.md
+/.claude/commands/tempa-plain.md
+/.claude/commands/tempa-review.md
+/.claude/rules/tempa-python-fastapi.md
+/.claude/rules/tempa-security.md
+/.claude/rules/tempa-windows.md
+/.claude/settings.local.json
+/.claude/skills/tempa-release/SKILL.md
+/.claude/skills/tempa-release/docs/notes.md
+/.claude/skills/tempa-release/scripts/release.sh
+/.claude/skills/tempa-tdd-workflow/SKILL.md
+/.claude/skills/tempa-tdd-workflow/checklist.md
+# <<< tempa
+

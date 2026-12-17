@@ -1,0 +1,7 @@
+# Sample events for deploys: evaluated against a node's profile on every change to a draft.
+# Each one: a command (or tool, kind, type, input), and what it should get (expect, reason, policy_ids).
+samples:
+  - name: example-tool delete asks
+    command: example-tool delete everything
+    expect: ask
+    policy_ids: [deploys]

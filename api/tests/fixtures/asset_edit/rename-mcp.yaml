@@ -1,0 +1,5 @@
+name: atlas
+description: The company's documents through an MCP gateway
+url: https://mcp.orq.ai/v1/devleaps/company-docs
+auth: tempa-device
+tools: [search, fetch]

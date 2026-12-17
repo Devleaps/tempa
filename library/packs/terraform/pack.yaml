@@ -1,0 +1,23 @@
+id: terraform
+name: Terraform and OpenTofu
+description: >-
+  Infrastructure as code with Terraform, OpenTofu and Terragrunt: module and environment layout, pinned
+  versions and secrets kept out of code; remote, locked and protected state; plans reviewed resource by
+  resource and applied by the pipeline, not a laptop; and the tf_guardrails bundle that allows fmt, validate
+  and plan, asks before apply, destroy and state changes, and denies -auto-approve.
+publisher: tempa
+version: 1.0.0
+changelog:
+  - version: 1.0.0
+    date: 2026-11-01
+    changes:
+      - "First release: module, state and plan and apply standards, and the tf_guardrails policy bundle"
+requires:
+  tempa: 0.1.0
+contents:
+  standards: [tf-modules, tf-plan-and-apply, tf-state]
+  policies: [tf_guardrails]
+defaults:
+  settings:
+    standards: { mode: extendable, add: [tf-modules, tf-plan-and-apply, tf-state] }
+    policies: { mode: locked, bundles: [tf_guardrails] }

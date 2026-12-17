@@ -1,0 +1,34 @@
+# Splunk Observability Cloud with the core `otlphttp` exporter (its OTLP intake takes an access token in
+# X-SF-Token). docs/telemetry.md, "Sending telemetry to your own OTEL product".
+#
+# Environment:
+#   SPLUNK_REALM          your realm, for example eu0 or us1
+#   SPLUNK_ACCESS_TOKEN   an ingest access token (a secret)
+
+exporters:
+  otlphttp/splunk:
+    traces_endpoint: https://ingest.${env:SPLUNK_REALM}.signalfx.com/v2/trace/otlp
+    metrics_endpoint: https://ingest.${env:SPLUNK_REALM}.signalfx.com/v2/datapoint/otlp
+    logs_endpoint: https://ingest.${env:SPLUNK_REALM}.signalfx.com/v1/log/otlp
+    headers:
+      X-SF-Token: ${env:SPLUNK_ACCESS_TOKEN}
+    sending_queue:
+      enabled: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
+
+service:
+  pipelines:
+    logs/splunk:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [otlphttp/splunk]
+    metrics/splunk:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [otlphttp/splunk]
+    traces/splunk:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [otlphttp/splunk]

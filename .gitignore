@@ -1,0 +1,22 @@
+.DS_Store
+*.zip
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+.claude/worktrees/
+.cache/
+e2e/.work/
+demo/.work/
+demo-e2e.log
+client/test/.parity/
+# The modules' console pages, copied in by web/scripts/modules.mjs (TEMPA-319).
+web/src/app/(app)/(modules)/
+web/src/app/(public-modules)/
+web/src/generated/

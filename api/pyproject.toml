@@ -1,0 +1,98 @@
+[project]
+name = "tempa-api"
+version = "0.1.0"
+description = "Tempa control plane API"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.118",
+    "uvicorn[standard]>=0.37",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "regopy>=1.2",
+    "pyyaml>=6.0.2",
+    "pyjwt[crypto]>=2.10",
+    "cryptography>=46",
+    "opentelemetry-proto>=1.38",
+    "httpx>=0.28",
+    "python-multipart>=0.0.20",
+    "mcp>=2.3",
+    "dnspython>=2.9.0",
+    "tree-sitter>=0.25",
+    "tree-sitter-bash>=0.25",
+]
+
+[project.scripts]
+# The admin command of an installation (TEMPA-335, docs/operations.md "tempa-admin").
+tempa-admin = "tempa_api.admin.__main__:main"
+
+[dependency-groups]
+# The monorepo's modules (TEMPA-324, TEMPA-325, docs/modules.md), each a package of its own under ../modules with
+# its entry point in `tempa.modules`. The dev environment, the test suite and the release images run with all of
+# them, as dev does; the images take `TEMPA_MODULES` (api/Dockerfile). Without them tempa-api runs as Community.
+dev = [
+    "datamodel-code-generator>=0.85",
+    "httpx2>=2.13",
+    "jsonschema>=4.23",
+    "mypy>=1.13",
+    "pytest>=8.4",
+    "ruff>=0.8",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-protobuf>=5.29",
+    "types-pyyaml>=6.0.12.20260906",
+]
+
+[tool.uv.sources]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tempa_api", "tempa_config", "policy"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+# policy/ is a copy of Devleaps/agent-policies-server, kept as close to upstream as possible.
+extend-exclude = ["policy"]
+# The modules (../modules) are checked with the same rules: `uv run ruff check . ../modules`.
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Generated from schema/ by `make schema`; descriptions make long lines.
+"tempa_api/schema/*" = ["E501"]
+"migrations/versions/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["regopy", "regopy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Copied from agent-policies-server; typed loosely upstream.
+module = ["policy", "policy.*"]
+ignore_errors = true
+follow_imports = "silent"
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+warn_return_any = false
+
+[tool.pytest.ini_options]
+# The modules' tests run with the core's (TEMPA-324): their conftest loads the core's fixtures (tests/plugin.py).
+# Without modules/ (the public core) the pattern matches nothing.
+testpaths = ["tests", "policy/tests", "../modules/*/tests"]
+markers = [
+  "integration: needs the compose telemetry stack (TEMPA_CLICKHOUSE_URL)",
+  "keycloak: needs Keycloak with the test realm (TEMPA_TEST_KEYCLOAK_URL)",
+]

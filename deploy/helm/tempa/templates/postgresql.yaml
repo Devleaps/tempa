@@ -1,0 +1,137 @@
+{{- if .Values.postgresql.bundled.enabled }}
+{{- $c := dict "root" . "component" "postgresql" -}}
+{{- $pg := .Values.postgresql.bundled -}}
+{{- $secret := include "tempa.postgresSecret" . -}}
+# FOR EVALUATION ONLY (postgresql.bundled): one Postgres pod, no backups, no high availability, no tuning. Run a
+# managed Postgres 16 or later in production and put its URLs in tempa-api's and the migrations' Secrets.
+#
+# Two logins, as in production: tempa_owner owns the database and runs the migrations; tempa_app is what tempa-api
+# connects as, granted rows only by the migrations, so row-level security applies and the schema cannot change.
+{{- if not $pg.existingSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  {{- range $key := list "postgres-password" "owner-password" "app-password" }}
+  {{ $key }}: {{ include "tempa.keptPassword" (dict "root" $ "secret" $secret "key" $key) | quote }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tempa.name" $c }}-init
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+data:
+  # Sourced once by the image's entrypoint, on an empty volume (/docker-entrypoint-initdb.d).
+  roles.sh: |
+    psql -v ON_ERROR_STOP=1 --username postgres --dbname postgres \
+      -v owner_password="$TEMPA_OWNER_PASSWORD" -v app_password="$TEMPA_APP_PASSWORD" <<'SQL'
+    CREATE ROLE tempa_owner LOGIN PASSWORD :'owner_password' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE ROLE tempa_app LOGIN PASSWORD :'app_password' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE DATABASE {{ $pg.database }} OWNER tempa_owner;
+    GRANT CONNECT ON DATABASE {{ $pg.database }} TO tempa_app;
+    SQL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  selector:
+    {{- include "tempa.selector" $c | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "tempa.name" $c }}
+  labels:
+    {{- include "tempa.componentLabels" $c | nindent 4 }}
+spec:
+  serviceName: {{ include "tempa.name" $c }}
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "tempa.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tempa.componentLabels" $c | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The postgres user of the alpine image.
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ $pg.image.repository }}:{{ $pg.image.tag }}
+          imagePullPolicy: {{ $pg.image.pullPolicy }}
+          env:
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $secret }}, key: postgres-password } }
+            - name: TEMPA_OWNER_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $secret }}, key: owner-password } }
+            - name: TEMPA_APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ $secret }}, key: app-password } }
+          ports:
+            - name: postgres
+              containerPort: 5432
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"] }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"] }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            {{- toYaml $pg.resources | nindent 12 }}
+      volumes:
+        - name: init
+          configMap:
+            name: {{ include "tempa.name" $c }}-init
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $pg.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $pg.persistence.size }}
+{{- end }}

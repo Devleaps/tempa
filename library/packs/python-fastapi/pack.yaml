@@ -1,0 +1,25 @@
+id: python-fastapi
+name: Python and FastAPI
+description: >-
+  Python services with uv, ruff, mypy and pytest, HTTP APIs with FastAPI and Pydantic v2, and Postgres with
+  SQLAlchemy 2 and Alembic; skills for a test-first endpoint and a safe migration; and the py_uv guardrails
+  that keep Python work on uv (no pip, poetry or bare python, tools through uv run, only dependencies that
+  have been on PyPI for a year).
+publisher: tempa
+version: 1.0.0
+changelog:
+  - version: 1.0.0
+    date: 2026-11-01
+    changes:
+      - "First release: three standards, two skills and the py_uv policy bundle"
+requires:
+  tempa: 0.1.0
+contents:
+  standards: [py-fastapi, py-postgres, py-python]
+  skills: [py-alembic-migration, py-fastapi-endpoint]
+  policies: [py_uv]
+defaults:
+  settings:
+    standards: { mode: extendable, add: [py-fastapi, py-postgres, py-python] }
+    skills: { mode: open, add: [py-alembic-migration, py-fastapi-endpoint] }
+    policies: { mode: locked, bundles: [py_uv] }

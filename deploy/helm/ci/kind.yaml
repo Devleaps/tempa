@@ -1,0 +1,29 @@
+# CI: the install test in kind (.github/workflows/ci.yml, job helm-kind). The images built from the pull request,
+# loaded into the cluster under the tag `ci`; the bundled Postgres; tempa-api's Secret made from
+# `tempa-admin init-secrets` (plus TEMPA_OTEL_COLLECTOR_TOKEN's value, used by nothing here).
+host: tempa.ci.example.com
+tenant:
+  id: acme
+api:
+  image: { tag: ci, pullPolicy: Never }
+  replicas: 1
+  env:
+    TEMPA_CONFIG_REPO: ""
+    # /readyz also says rls and db_role, which the job checks (local stacks and CI only).
+    TEMPA_READYZ_DETAILS: "true"
+web:
+  image: { tag: ci, pullPolicy: Never }
+  replicas: 1
+migrate:
+  # The bundled Postgres has its own owner login; tempa-api connects as tempa_app.
+  appRole: tempa_app
+postgresql:
+  bundled:
+    enabled: true
+secrets:
+  api:
+    existingSecret: tempa-api
+  web:
+    existingSecret: tempa-web
+ingress:
+  enabled: false

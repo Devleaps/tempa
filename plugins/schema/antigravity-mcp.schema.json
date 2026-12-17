@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity plugin mcp_config.json",
+  "x-source": "https://antigravity.google/docs/mcp/ and https://antigravity.google/docs/build-plugins/ (read 2026-11-05, TEMPA-176 spike): `mcpServers` with `command`, `args`, `env`, `cwd` (stdio) or `serverUrl` / `url` (Streamable HTTP; `httpUrl` and SSE do not work), `headers`, `oauth`, `variables`, `disabled`, `disabledTools`, `enabledTools`, `timeoutSeconds`. `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` are expanded in `args`, `cwd` and `env`, and exported to every plugin MCP server. A plugin's servers are renamed `<plugin>_<server>` (Tempa's: `tempa_tempa`).",
+  "x-unverified": "Whether a relative `command` resolves against the plugin root (the overlay runs `node` with `${PLUGIN_ROOT}` in `args` instead), and the server's working directory (TEMPA-181, TEMPA-185).",
+  "type": "object",
+  "required": ["mcpServers"],
+  "additionalProperties": false,
+  "properties": {
+    "mcpServers": {
+      "type": "object",
+      "additionalProperties": { "anyOf": [{ "$ref": "#/$defs/stdio" }, { "$ref": "#/$defs/http" }] }
+    }
+  },
+  "$defs": {
+    "stdio": {
+      "type": "object",
+      "required": ["command"],
+      "additionalProperties": false,
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cwd": { "type": "string" },
+        "variables": { "type": "array", "items": { "type": "object" } },
+        "disabled": { "type": "boolean" },
+        "disabledTools": { "type": "array", "items": { "type": "string" } },
+        "enabledTools": { "type": "array", "items": { "type": "string" } },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "http": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serverUrl": { "type": "string", "pattern": "^https?://" },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "oauth": { "type": "object" },
+        "variables": { "type": "array", "items": { "type": "object" } },
+        "disabled": { "type": "boolean" },
+        "disabledTools": { "type": "array", "items": { "type": "string" } },
+        "enabledTools": { "type": "array", "items": { "type": "string" } },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,247 @@
+# Tempa on one machine (TEMPA-334): tempa-api, tempa-web, the migrations, Postgres and Caddy for TLS, with the
+# collector and ClickHouse as an option (profile `clickhouse`). install.sh writes .env (mode 0600) next to this
+# file and starts it; upgrade.sh moves it to a new release. Run every command from this folder:
+#
+#   docker compose ps
+#   docker compose logs -f api
+#   docker compose run --rm api tempa-admin doctor
+#
+# Every value comes from .env; this file holds no secret. Each service gets only the variables it needs.
+
+name: tempa
+
+x-api-env: &api-env
+  TEMPA_DATABASE_URL: postgresql+psycopg://tempa_app:${TEMPA_DB_APP_PASSWORD:?run install.sh}@postgres:5432/tempa
+  TEMPA_PUBLIC_URL: https://${TEMPA_HOST:?run install.sh}
+  TEMPA_WEB_URL: https://${TEMPA_HOST}
+  TEMPA_OTEL_ENDPOINT: https://${TEMPA_HOST}/v1/otlp
+  TEMPA_PRODUCTION_HOSTS: '["${TEMPA_HOST}"]'
+  # One tenant (TEMPA-322): no signup, no second tenant.
+  TEMPA_MODE: single
+  TEMPA_TENANT_ID: ${TEMPA_TENANT_ID:?run install.sh}
+  TEMPA_CONFIG_REPO: ${TEMPA_CONFIG_REPO:-}
+  TEMPA_CSP_MODE: enforce
+  # Caddy is the one proxy in front of tempa-api.
+  TEMPA_TRUSTED_PROXY_HOPS: "1"
+  FORWARDED_ALLOW_IPS: "*"
+  TEMPA_TOKEN_SECRET: ${TEMPA_TOKEN_SECRET:?run install.sh}
+  TEMPA_SIGNING_KEY_ID: ${TEMPA_SIGNING_KEY_ID:?run install.sh}
+  TEMPA_SIGNING_PRIVATE_KEY: ${TEMPA_SIGNING_PRIVATE_KEY:?run install.sh}
+  TEMPA_TELEMETRY_TOKEN_SECRET: ${TEMPA_TELEMETRY_TOKEN_SECRET:?run install.sh}
+  TEMPA_TELEMETRY_PSEUDONYM_SECRET: ${TEMPA_TELEMETRY_PSEUDONYM_SECRET:?run install.sh}
+  TEMPA_SECRETS_KEK: ${TEMPA_SECRETS_KEK:?run install.sh}
+  # Telemetry: Postgres (tempa-api's own database) unless install.sh chose ClickHouse; an empty collector URL
+  # forwards nothing.
+  TEMPA_TELEMETRY_STORE: ${TEMPA_TELEMETRY_STORE:-postgres}
+  TEMPA_OTEL_COLLECTOR_URL: ${TEMPA_OTEL_COLLECTOR_URL:-}
+  TEMPA_OTEL_COLLECTOR_TOKEN: ${TEMPA_OTEL_COLLECTOR_TOKEN:?run install.sh}
+  TEMPA_CLICKHOUSE_URL: ${TEMPA_CLICKHOUSE_URL:-}
+  TEMPA_CLICKHOUSE_USER: tempa_reader
+  TEMPA_CLICKHOUSE_PASSWORD: ${CLICKHOUSE_READER_PASSWORD:-}
+  TEMPA_CLICKHOUSE_WRITER_USER: ${TEMPA_CLICKHOUSE_WRITER_USER:-}
+  TEMPA_CLICKHOUSE_WRITER_PASSWORD: ${CLICKHOUSE_DELETER_PASSWORD:-}
+  # Mail (install.sh: SMTP, or none).
+  TEMPA_MAIL_TRANSPORT: ${TEMPA_MAIL_TRANSPORT:-none}
+  TEMPA_MAIL_FROM: ${TEMPA_MAIL_FROM:-Tempa <tempa@localhost>}
+  TEMPA_SMTP_HOST: ${TEMPA_SMTP_HOST:-}
+  TEMPA_SMTP_PORT: ${TEMPA_SMTP_PORT:-587}
+  TEMPA_SMTP_SECURITY: ${TEMPA_SMTP_SECURITY:-starttls}
+  TEMPA_SMTP_USERNAME: ${TEMPA_SMTP_USERNAME:-}
+  TEMPA_SMTP_PASSWORD: ${TEMPA_SMTP_PASSWORD:-}
+  # Login (install.sh: Microsoft Entra, your own OIDC provider, or e-mail only).
+  TEMPA_ENTRA_TENANT_ID: ${TEMPA_ENTRA_TENANT_ID:-}
+  TEMPA_ENTRA_CLIENT_ID: ${TEMPA_ENTRA_CLIENT_ID:-}
+  TEMPA_ENTRA_CLIENT_SECRET: ${TEMPA_ENTRA_CLIENT_SECRET:-}
+  TEMPA_ENTRA_AUDIENCES: ${TEMPA_ENTRA_AUDIENCES:-[]}
+  TEMPA_OIDC_ISSUER: ${TEMPA_OIDC_ISSUER:-}
+  TEMPA_OIDC_CLIENT_ID: ${TEMPA_OIDC_CLIENT_ID:-}
+  TEMPA_OIDC_CLIENT_SECRET: ${TEMPA_OIDC_CLIENT_SECRET:-}
+  TEMPA_OIDC_DISPLAY_NAME: ${TEMPA_OIDC_DISPLAY_NAME:-Single sign-on}
+  TEMPA_READYZ_DETAILS: ${TEMPA_READYZ_DETAILS:-false}
+
+x-api-image: &api-image ${TEMPA_IMAGE_REGISTRY:-ghcr.io/devleaps}/tempa-api:${TEMPA_VERSION:?run install.sh}
+
+# The hardening the Kubernetes manifests use, as far as compose has it.
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh}
+      TEMPA_OWNER_PASSWORD: ${TEMPA_DB_OWNER_PASSWORD:?run install.sh}
+      TEMPA_APP_PASSWORD: ${TEMPA_DB_APP_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      # Run once, on an empty volume: the owner and app logins and the database.
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/tempa.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: "5" }
+
+  # The schema, as the owner; ends by granting tempa_app rows only. install.sh and upgrade.sh run it before the
+  # api starts: `docker compose run --rm migrate`.
+  migrate:
+    <<: *hardening
+    image: *api-image
+    restart: "no"
+    profiles: [tools]
+    command: ["tempa-admin", "migrate"]
+    environment:
+      <<: *api-env
+      TEMPA_DATABASE_URL: postgresql+psycopg://tempa_owner:${TEMPA_DB_OWNER_PASSWORD}@postgres:5432/tempa
+      TEMPA_DB_APP_ROLE: tempa_app
+    tmpfs: [/tmp]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *hardening
+    image: *api-image
+    environment: *api-env
+    tmpfs: ["/tmp:size=256m"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    <<: *hardening
+    image: ${TEMPA_IMAGE_REGISTRY:-ghcr.io/devleaps}/tempa-web:${TEMPA_VERSION}
+    environment:
+      TEMPA_WEB_URL: https://${TEMPA_HOST}
+      TEMPA_API_URL: http://api:8000
+      TEMPA_WEB_SESSION_SECRET: ${TEMPA_WEB_SESSION_SECRET:?run install.sh}
+      TEMPA_WEB_CSP_MODE: enforce
+      TEMPA_WEB_ENTRA_TENANT_ID: ${TEMPA_ENTRA_TENANT_ID:-}
+      TEMPA_WEB_ENTRA_CLIENT_ID: ${TEMPA_ENTRA_CLIENT_ID:-}
+      TEMPA_WEB_ENTRA_CLIENT_SECRET: ${TEMPA_ENTRA_CLIENT_SECRET:-}
+      TEMPA_WEB_ENTRA_SCOPES: ${TEMPA_WEB_ENTRA_SCOPES:-}
+      TEMPA_WEB_OIDC_ISSUER: ${TEMPA_OIDC_ISSUER:-}
+    tmpfs: ["/tmp:size=64m", "/app/web/.next/cache:uid=10001,gid=10001"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  # TLS and the routing: tempa-api's machine paths, everything else tempa-web (Caddyfile).
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "${TEMPA_HTTP_PORT:-80}:80"
+      - "${TEMPA_HTTPS_PORT:-443}:443"
+    environment:
+      TEMPA_HOST: ${TEMPA_HOST}
+      # An e-mail address: a certificate from Let's Encrypt; `internal`: Caddy's own CA (a test machine).
+      TEMPA_TLS: ${TEMPA_TLS:?run install.sh}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_started }
+
+  # Optional (profile `clickhouse`, install.sh's ClickHouse choice): the collector writes ClickHouse, tempa-api reads.
+  otel-collector:
+    <<: *hardening
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    profiles: [clickhouse]
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ../../otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    environment:
+      TEMPA_COLLECTOR_TOKEN: ${TEMPA_OTEL_COLLECTOR_TOKEN}
+      CLICKHOUSE_ENDPOINT: tcp://clickhouse:9000
+      CLICKHOUSE_DATABASE: tempa
+      CLICKHOUSE_USERNAME: tempa_writer
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_WRITER_PASSWORD:-}
+    depends_on:
+      clickhouse: { condition: service_healthy }
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.28.14
+    profiles: [clickhouse]
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:-}
+      CLICKHOUSE_WRITER_PASSWORD: ${CLICKHOUSE_WRITER_PASSWORD:-}
+      CLICKHOUSE_DELETER_PASSWORD: ${CLICKHOUSE_DELETER_PASSWORD:-}
+    volumes:
+      - clickhouse:/var/lib/clickhouse
+      - ./clickhouse-users.xml:/etc/clickhouse-server/users.d/tempa.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'clickhouse-client --user tempa_admin --password "$$CLICKHOUSE_ADMIN_PASSWORD" --query ''SELECT 1''',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    security_opt: ["no-new-privileges:true"]
+
+  # The database, the reader and deploy/clickhouse/views.sql, once the collector made its tables. Idempotent:
+  # install.sh and upgrade.sh run it with the clickhouse profile.
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:26.8.28.14
+    profiles: [clickhouse-init]
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        ch() { clickhouse-client --host clickhouse --user tempa_admin --password "$$CLICKHOUSE_ADMIN_PASSWORD" "$$@"; }
+        ch --query 'CREATE DATABASE IF NOT EXISTS tempa'
+        ch --query "CREATE USER IF NOT EXISTS tempa_reader IDENTIFIED BY '$$CLICKHOUSE_READER_PASSWORD'"
+        ch --query "ALTER USER tempa_reader IDENTIFIED BY '$$CLICKHOUSE_READER_PASSWORD'"
+        for _ in $$(seq 90); do
+          [ "$$(ch --database tempa --query 'EXISTS TABLE otel_logs')" = 1 ] &&
+            [ "$$(ch --database tempa --query 'EXISTS TABLE otel_metrics_sum')" = 1 ] &&
+            [ "$$(ch --database tempa --query 'EXISTS TABLE otel_traces')" = 1 ] &&
+            [ "$$(ch --database tempa --query 'EXISTS TABLE otel_traces_trace_id_ts')" = 1 ] && break
+          echo "waiting for the collector to create its tables"; sleep 2
+        done
+        ch --database tempa --queries-file /sql/views.sql
+        echo "ClickHouse views applied"
+    environment:
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:-}
+      CLICKHOUSE_READER_PASSWORD: ${CLICKHOUSE_READER_PASSWORD:-}
+    volumes:
+      - ../../clickhouse:/sql:ro
+    depends_on:
+      clickhouse: { condition: service_healthy }
+
+volumes:
+  postgres:
+  clickhouse:
+  caddy-data:
+  caddy-config:

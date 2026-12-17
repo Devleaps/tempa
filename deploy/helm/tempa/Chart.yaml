@@ -1,0 +1,24 @@
+apiVersion: v2
+name: tempa
+description: >-
+  Tempa, the control plane for AI coding harnesses: tempa-api, tempa-web, the database migrations, an optional
+  OpenTelemetry Collector and an optional ClickHouse.
+type: application
+# The release workflow sets both from the release tag (helm package --version X.Y.Z --app-version vX.Y.Z), so the
+# chart published with a release always runs that release's images. The values below are for a checkout.
+version: 0.47.0
+appVersion: "v0.47.0"
+kubeVersion: ">=1.27.0-0"
+home: https://tempa.devleaps.nl
+sources:
+  - https://github.com/Devleaps/tempa
+keywords:
+  - tempa
+  - ai
+  - coding-agents
+  - governance
+maintainers:
+  - name: Devleaps
+    url: https://devleaps.nl
+annotations:
+  artifacthub.io/license: EUPL-1.2

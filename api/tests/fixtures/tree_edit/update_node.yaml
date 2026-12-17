@@ -1,0 +1,9 @@
+kind: team
+id: team-data
+name: Data & AI
+repos:
+  - github.com/Devleaps/analytics
+  - github.com/Devleaps/Data-Warehouse
+groups:
+  - {id: grp-data, role: developer, default: true}
+  - {id: 11111111-2222-3333-4444-555555555555, role: team_lead}

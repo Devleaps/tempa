@@ -1,0 +1,314 @@
+{
+  "$comment": "What Tempa's telemetry keeps (TEMPA-292), for the public page /privacy/collected, and ingest's allowlist: ingest drops every attribute not listed here (#648). api/tests/test_collected_page.py generates api/tempa_api/telemetry/listed.py from this file, derives the fields from the code and fails when one reaches ClickHouse without being listed here, or when a scrub list changes without this file.",
+  "retention": {
+    "events_days": 90,
+    "aggregates_days": 396,
+    "plans": [
+      { "id": "free", "name": "Free", "max_days": 14 },
+      { "id": "team", "name": "Team", "max_days": 90 },
+      { "id": "business", "name": "Business", "max_days": 396 },
+      { "id": "enterprise", "name": "Enterprise", "max_days": null }
+    ]
+  },
+  "groups": [
+    {
+      "id": "stamped",
+      "title": "Added by Tempa to every row",
+      "summary": "Tempa adds these on arrival, from the device's sign-in and the repository's profile. A device cannot set them itself.",
+      "kept": "always",
+      "fields": [
+        { "key": "tempa.tenant", "what": "Your organisation in Tempa." },
+        { "key": "tempa.node", "what": "The team, department or project whose profile the repository got." },
+        { "key": "tempa.node_path", "what": "Where that node sits in your organisation's tree." },
+        { "key": "tempa.team", "what": "The nearest team at or above that node." },
+        { "key": "tempa.profile_version", "what": "The version of the profile the device used." },
+        {
+          "key": "tempa.device",
+          "what": "The device's id in Tempa. Tempa's main database links it to the person and to the computer's name, so someone who can read both can tell whose row it is."
+        },
+        {
+          "key": "tempa.user",
+          "what": "A code for the person: the same in all of your organisation's rows, and a different code in another organisation."
+        },
+        {
+          "key": "tempa.content",
+          "what": "Whether the repository's profile switched on prompt text or tool details."
+        },
+        { "key": "tempa.retention_days", "what": "How many days the row is kept." },
+        {
+          "key": "tempa.work_board",
+          "what": "Whether the work board may show the person's name (named) or only their team (team)."
+        },
+        {
+          "key": "tempa.harness",
+          "what": "The coding agent the row came from, such as Claude Code or Codex."
+        }
+      ]
+    },
+    {
+      "id": "personal",
+      "title": "Replaced by a code",
+      "summary": "Coding agents and the tempa CLI send these. Tempa keeps the field but replaces its value with a code per organisation on arrival, so counts per person or per repository still work and the value itself never reaches the database.",
+      "kept": "pseudonymised",
+      "fields": [
+        {
+          "key": "repo",
+          "what": "The repository's remote, when a sync put Tempa's files back. The same repository gets the same code in all of your organisation's rows."
+        },
+        { "key": "user.email", "what": "An e-mail address." },
+        { "key": "user.account_uuid", "what": "A coding agent's account id." },
+        { "key": "user.account_id", "what": "An account id." },
+        { "key": "user.id", "what": "A user or installation id." },
+        { "key": "user.name", "what": "A user name." },
+        { "key": "enduser.id", "what": "A user id." },
+        { "key": "enduser.directory_id", "what": "A user's directory id." },
+        { "key": "enduser.pseudo.id", "what": "GitHub Copilot's user id." },
+        { "key": "host.name", "what": "The computer's name." }
+      ]
+    },
+    {
+      "id": "prompts",
+      "title": "Prompt text: dropped unless switched on",
+      "summary": "Dropped on arrival unless the repository's profile turns on log_prompts.",
+      "kept": "log_prompts",
+      "fields": [
+        { "key": "prompt", "what": "What the developer typed." },
+        { "key": "prompt_text", "what": "What the developer typed." },
+        { "key": "user_prompt", "what": "What the developer typed." },
+        { "key": "response", "what": "What the model answered." },
+        { "key": "response.model_output", "what": "What the model answered." },
+        { "key": "new_context", "what": "Text added to the conversation." },
+        { "key": "system_prompt", "what": "The instructions the agent gives the model." },
+        { "key": "gen_ai.prompt", "what": "The conversation (GitHub Copilot)." },
+        { "key": "gen_ai.completion", "what": "The model's answer (GitHub Copilot)." },
+        { "key": "gen_ai.input.messages", "what": "The messages sent to the model (GitHub Copilot)." },
+        { "key": "gen_ai.output.messages", "what": "The model's messages (GitHub Copilot)." },
+        {
+          "key": "gen_ai.system_instructions",
+          "what": "The instructions the agent gives the model (GitHub Copilot)."
+        },
+        { "key": "request_text", "what": "The text sent to the model (Gemini CLI)." },
+        { "key": "response_text", "what": "The model's answer (Gemini CLI)." },
+        { "key": "content", "what": "What one Codex agent sends another." }
+      ]
+    },
+    {
+      "id": "tool_details",
+      "title": "Tool details: dropped unless switched on",
+      "summary": "What tools saw and did, error messages, and the title, link and branch of the issue being worked on. Dropped on arrival unless the repository's profile turns on log_tool_details.",
+      "kept": "log_tool_details",
+      "fields": [
+        { "key": "tool_parameters", "what": "A tool call's input, such as a command or a file path." },
+        { "key": "tool_input", "what": "A tool call's input." },
+        { "key": "tool.output", "what": "A tool's output." },
+        { "key": "full_command", "what": "A whole shell command." },
+        { "key": "hook_definitions", "what": "The agent's hook settings." },
+        { "key": "workspace.host_paths", "what": "Folders on the developer's computer." },
+        { "key": "function_args", "what": "A tool call's arguments (Gemini CLI)." },
+        { "key": "arguments", "what": "A tool call's code or command (Codex)." },
+        { "key": "output", "what": "A tool call's output (Codex)." },
+        { "key": "gen_ai.tool.call.arguments", "what": "A tool call's arguments (GitHub Copilot)." },
+        { "key": "gen_ai.tool.call.result", "what": "A tool call's result (GitHub Copilot)." },
+        { "key": "gen_ai.tool.definitions", "what": "The tools offered to the model (GitHub Copilot)." },
+        {
+          "key": "decision_reason",
+          "what": "Why a Tempa policy said no or asked, which can quote the command. The tempa CLI shortens it and leaves out paths, links, e-mail addresses and quoted values."
+        },
+        {
+          "key": "error",
+          "what": "The error message a coding agent reports. Whether something failed (yes or no) is always kept."
+        },
+        { "key": "title", "what": "The title of the issue being worked on." },
+        { "key": "url", "what": "The link to that issue." },
+        { "key": "branch", "what": "The git branch's name." }
+      ]
+    },
+    {
+      "id": "raw",
+      "title": "Raw requests: dropped unless both are switched on",
+      "summary": "Hold prompt text and tool details together, so they are kept only when the repository's profile turns on both.",
+      "kept": "both",
+      "fields": [
+        { "key": "body", "what": "A raw request to or answer from the model (Claude Code)." },
+        { "key": "body_ref", "what": "A reference to such a raw request (Claude Code)." }
+      ]
+    },
+    {
+      "id": "tempa",
+      "title": "Tempa's own events",
+      "summary": "The tempa CLI and its hooks report syncs, decisions and the work in progress. Never a prompt, a command's arguments or a tool's input or output: of a call Tempa asked about, only what kind of call it was (the program and its subcommand, such as git push).",
+      "kept": "always",
+      "fields": [
+        { "key": "event.name", "what": "What happened, such as policy.decision or profile.synced." },
+        { "key": "session.id", "what": "The coding agent's session." },
+        { "key": "harness", "what": "The coding agent a hook event came from." },
+        { "key": "decision", "what": "A decision on a tool call: allow, ask or deny, or the agent's own." },
+        { "key": "policy_ids", "what": "The policies that decided." },
+        { "key": "bundle_version", "what": "The version of the policies." },
+        { "key": "tool_name", "what": "The tool's name, such as Bash or an MCP tool. Never its input." },
+        {
+          "key": "command_shape",
+          "what": "What a call Tempa asked about was, without what it said: the program and its subcommand (git push), the MCP server and tool, or the tool's name, with the kind of path it names (home, outside the repo). Never an argument, a value, a link or a file name; Tempa drops anything else on arrival."
+        },
+        {
+          "key": "tool_use_id",
+          "what": "The coding agent's id for one tool call, to match an ask with the developer's answer. A random code."
+        },
+        { "key": "latency_ms", "what": "How long the decision took." },
+        {
+          "key": "source",
+          "what": "Where a decision or a work item came from, such as local, remote or config."
+        },
+        { "key": "policy_module", "what": "The policy module that decided on the laptop (its checksum)." },
+        { "key": "evaluator", "what": "Which process on the laptop decided." },
+        { "key": "local_fallback", "what": "Why a shell call was not decided on the laptop." },
+        { "key": "profile_version", "what": "The profile version a sync received." },
+        { "key": "changed", "what": "Whether a sync changed the profile." },
+        { "key": "duration_ms", "what": "How long something took." },
+        { "key": "cache_age_seconds", "what": "How old the saved profile was while Tempa was out of reach." },
+        { "key": "files", "what": "How many of Tempa's files a sync put back." },
+        { "key": "key", "what": "The issue or story a session works on, such as TEMPA-292." },
+        { "key": "tracker", "what": "Where that issue lives, such as GitHub or Jira." },
+        { "key": "previous_key", "what": "The issue the session worked on before." },
+        { "key": "cleared", "what": "Work on the issue stopped." },
+        { "key": "step", "what": "The step of the work, such as develop or deliver." },
+        { "key": "sub_step", "what": "The part of that step, such as build or merged." },
+        { "key": "previous_step", "what": "The step before." },
+        { "key": "harness_version", "what": "The coding agent's version." },
+        { "key": "blocked", "what": "Tempa stopped a prompt because it held a secret. Never the prompt." },
+        { "key": "invocation", "what": "The model call's number in a turn." },
+        { "key": "tool_kind", "what": "The kind of tool, such as shell or MCP." },
+        { "key": "answer", "what": "What Tempa answered a tool call." },
+        { "key": "termination_reason", "what": "Why a turn ended, as a code." }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "The coding agent and the computer",
+      "summary": "What the coding agents say about themselves.",
+      "kept": "always",
+      "fields": [
+        { "key": "service.name", "what": "The program that sent the row, such as claude-code or tempa-cli." },
+        { "key": "service.version", "what": "Its version." },
+        { "key": "app.version", "what": "The coding agent's version (Codex)." },
+        { "key": "os.type", "what": "The operating system, such as macOS or Linux." },
+        { "key": "terminal.type", "what": "The terminal program." },
+        { "key": "env", "what": "The environment the agent reports under; Tempa sets tempa." },
+        { "key": "telemetry.sdk.language", "what": "The telemetry library's language." },
+        { "key": "telemetry.sdk.name", "what": "The telemetry library." },
+        { "key": "telemetry.sdk.version", "what": "The telemetry library's version." },
+        {
+          "key": "organization.id",
+          "what": "The coding agent's organisation id, such as your Claude organisation."
+        },
+        { "key": "installation.id", "what": "The coding agent's installation id (Gemini CLI)." },
+        { "key": "originator", "what": "Which Codex program started the session." },
+        { "key": "auth_mode", "what": "How the agent signs in, such as a ChatGPT login or an API key." },
+        {
+          "key": "auth.env_codex_api_key_enabled",
+          "what": "Whether Codex may use an API key from the environment. Yes or no, never the key."
+        },
+        {
+          "key": "auth.env_codex_api_key_present",
+          "what": "Whether a Codex API key is set in the environment. Yes or no, never the key."
+        },
+        {
+          "key": "auth.env_openai_api_key_present",
+          "what": "Whether an OpenAI API key is set in the environment. Yes or no, never the key."
+        },
+        {
+          "key": "auth.env_refresh_token_url_override_present",
+          "what": "Whether a different sign-in address is set in the environment. Yes or no."
+        },
+        { "key": "provider_name", "what": "The model provider, such as OpenAI." },
+        { "key": "gen_ai.provider.name", "what": "The model provider (GitHub Copilot)." },
+        { "key": "server.address", "what": "The address the agent reached the model through." },
+        { "key": "server.port", "what": "The port the agent reached the model through." }
+      ]
+    },
+    {
+      "id": "usage",
+      "title": "Sessions, models and usage",
+      "summary": "Counts, models, timings and costs.",
+      "kept": "always",
+      "fields": [
+        { "key": "conversation.id", "what": "Codex's session." },
+        { "key": "gen_ai.conversation.id", "what": "GitHub Copilot's session." },
+        { "key": "event.kind", "what": "The kind of a Codex event." },
+        { "key": "event.timestamp", "what": "When the event happened." },
+        { "key": "model", "what": "The model, such as claude-opus-5-5." },
+        { "key": "slug", "what": "The model's name (Codex)." },
+        { "key": "gen_ai.request.model", "what": "The model asked for (GitHub Copilot)." },
+        { "key": "gen_ai.response.model", "what": "The model that answered (GitHub Copilot)." },
+        {
+          "key": "gen_ai.operation.name",
+          "what": "The kind of step: an agent turn, a model call or a tool call."
+        },
+        { "key": "type", "what": "What a count is of, such as input or output tokens." },
+        { "key": "gen_ai.token.type", "what": "What a token count is of, such as input or output." },
+        { "key": "gen_ai.token.modality", "what": "What a token count is of, such as text." },
+        { "key": "start_type", "what": "How a session started, such as fresh or resumed." },
+        { "key": "prompt_length", "what": "How long a prompt was, in characters. Never its text." },
+        { "key": "tool_input_size_bytes", "what": "How large a tool's input was. Never the input." },
+        { "key": "input_tokens", "what": "Tokens sent to the model." },
+        { "key": "output_tokens", "what": "Tokens the model sent back." },
+        { "key": "input_token_count", "what": "Tokens sent to the model (Codex)." },
+        { "key": "output_token_count", "what": "Tokens the model sent back (Codex)." },
+        { "key": "cached_token_count", "what": "Tokens read from the model's cache (Codex)." },
+        { "key": "cache_write_token_count", "what": "Tokens written to the model's cache (Codex)." },
+        { "key": "reasoning_token_count", "what": "Tokens the model used to reason (Codex)." },
+        { "key": "tool_token_count", "what": "Tokens for tool use (Codex)." },
+        { "key": "gen_ai.usage.input_tokens", "what": "Tokens sent to the model (GitHub Copilot)." },
+        { "key": "gen_ai.usage.output_tokens", "what": "Tokens the model sent back (GitHub Copilot)." },
+        { "key": "cost_usd", "what": "The cost in US dollars, as the agent estimates it." },
+        { "key": "github.copilot.nano_aiu", "what": "GitHub Copilot's AI units." },
+        { "key": "github.copilot.turn_count", "what": "How many turns an agent run took (GitHub Copilot)." },
+        { "key": "ttft_ms", "what": "How long until the model's first token." },
+        {
+          "key": "status_code",
+          "what": "The HTTP status code of a model call that failed, such as 429 or 529. A number, never the error message."
+        },
+        { "key": "reasoning_effort", "what": "How hard the model was asked to reason." },
+        { "key": "model_reasoning_effort", "what": "How hard the model was asked to reason (Codex)." },
+        { "key": "reasoning_summary", "what": "Whether the model summarises its reasoning (Codex)." },
+        { "key": "approval_policy", "what": "When Codex asks before it acts." },
+        { "key": "sandbox_policy", "what": "Codex's sandbox setting." },
+        {
+          "key": "mcp_servers",
+          "what": "The names of the MCP servers Codex has. Tempa keeps the names only and drops anything else, such as a link, a command or its settings."
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "Tool calls and the agents' own decisions",
+      "summary": "Which tools ran, whether they worked and what the agent decided. Never their input or output, unless tool details are switched on.",
+      "kept": "always",
+      "fields": [
+        { "key": "function_name", "what": "The tool's name (Gemini CLI)." },
+        { "key": "gen_ai.tool.name", "what": "The tool's name (GitHub Copilot)." },
+        { "key": "gen_ai.tool.type", "what": "The kind of tool (GitHub Copilot)." },
+        { "key": "tool_namespace", "what": "The group a tool belongs to (Codex)." },
+        { "key": "call_id", "what": "The tool call's id." },
+        { "key": "success", "what": "Whether the tool call worked." },
+        { "key": "error.type", "what": "Why a call failed, such as denied." },
+        { "key": "output_truncated", "what": "Whether a tool's output was cut short." },
+        { "key": "tool_result_seq", "what": "The tool result's number in the session." },
+        { "key": "mcp_server", "what": "The MCP server a tool belongs to." },
+        { "key": "mcp_server_origin", "what": "Where that MCP server was set up." },
+        { "key": "github.copilot.permission.kind", "what": "What checked a tool call (GitHub Copilot)." },
+        {
+          "key": "github.copilot.permission.tool_name",
+          "what": "The tool that was checked (GitHub Copilot)."
+        },
+        { "key": "github.copilot.permission.result", "what": "The outcome of that check (GitHub Copilot)." },
+        { "key": "agent_name", "what": "The name of a Codex agent that sends or receives a message." },
+        { "key": "kind", "what": "The kind of a message between Codex agents." },
+        { "key": "state", "what": "The state of that message." },
+        { "key": "communication_id", "what": "That message's id." },
+        { "key": "sender_thread_id", "what": "The id of the Codex agent that sent it." },
+        { "key": "receiver_thread_id", "what": "The id of the Codex agent that received it." }
+      ]
+    }
+  ]
+}

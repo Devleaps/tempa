@@ -1,0 +1,87 @@
+# OTEL Collector for Tempa telemetry (docker compose; Kubernetes uses values.yaml, keep the two in sync).
+#
+# Only tempa-api writes here: it authenticates devices, stamps the tempa.* attributes, pseudonymises personal
+# attributes and drops content before forwarding (docs/telemetry.md). The collector guards that contract
+# (static bearer token, drop anything tempa-api did not stamp, drop content again unless opted in) and
+# writes ClickHouse.
+#
+# Environment:
+#   TEMPA_COLLECTOR_TOKEN   bearer token tempa-api sends (TEMPA_OTEL_COLLECTOR_TOKEN on the API side)
+#   CLICKHOUSE_ENDPOINT     tcp://clickhouse:9000 in dev, a managed ClickHouse endpoint in production
+#   CLICKHOUSE_DATABASE     default tempa
+#   CLICKHOUSE_USERNAME, CLICKHOUSE_PASSWORD
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  bearertokenauth:
+    token: ${env:TEMPA_COLLECTOR_TOKEN}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        auth:
+          authenticator: bearertokenauth
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  # Everything that reaches ClickHouse must carry the attributes tempa-api stamps.
+  filter/unstamped:
+    error_mode: ignore
+    log_conditions:
+      - resource.attributes["tempa.tenant"] == nil or resource.attributes["tempa.device"] == nil
+    metric_conditions:
+      - resource.attributes["tempa.tenant"] == nil or resource.attributes["tempa.device"] == nil
+    trace_conditions:
+      - resource.attributes["tempa.tenant"] == nil or resource.attributes["tempa.device"] == nil
+  # Backstop for tempa-api's content rule: prompt and tool content only for nodes that opted in.
+  transform/content:
+    error_mode: ignore
+    log_statements:
+      - delete_matching_keys(log.attributes, "^(prompt|prompt_text|user_prompt|response|response.model_output|tool_parameters|tool_input|tool.output|full_command|body|body_ref|hook_definitions|new_context|system_prompt|workspace.host_paths|function_args|request_text|response_text|arguments|output|content|decision_reason|title|url|branch)$") where resource.attributes["tempa.content"] != "true"
+      # An error message goes; a yes or no (the tempa CLI's hook events) stays (#648).
+      - delete_key(log.attributes, "error") where resource.attributes["tempa.content"] != "true" and not IsBool(log.attributes["error"])
+      # An ask's command shape (#679) only in its format, never an argument or a value: tempa-api's SHAPE.
+      - 'delete_key(log.attributes, "command_shape") where log.attributes["command_shape"] != nil and not IsMatch(log.attributes["command_shape"], "^(?:mcp:[A-Za-z0-9_.-]{1,64}(?:/[A-Za-z0-9_.-]{1,64})?:[A-Za-z0-9_.-]{1,64}|(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,63}|<script>)(?: [a-z][a-z0-9_-]{0,30}){0,2}(?: path:(?:absolute|home|outside-repo|repo-relative))?(?: [+] (?:[A-Za-z0-9][A-Za-z0-9._+-]{0,63}|<script>)(?: [a-z][a-z0-9_-]{0,30}){0,2}(?: path:(?:absolute|home|outside-repo|repo-relative))?){0,2})$")'
+    # GitHub Copilot's spans (TEMPA-165) carry content as GenAI attributes.
+    trace_statements:
+      - delete_matching_keys(span.attributes, "^(gen_ai.prompt|gen_ai.completion|gen_ai.input.messages|gen_ai.output.messages|gen_ai.system_instructions|gen_ai.tool.call.arguments|gen_ai.tool.call.result|gen_ai.tool.definitions)$") where resource.attributes["tempa.content"] != "true"
+
+exporters:
+  clickhouse:
+    endpoint: ${env:CLICKHOUSE_ENDPOINT}
+    database: ${env:CLICKHOUSE_DATABASE:-tempa}
+    username: ${env:CLICKHOUSE_USERNAME}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    # The exporter owns the otel_* tables; deploy/clickhouse/views.sql adds retention and the Tempa views.
+    create_schema: true
+    async_insert: true
+    timeout: 10s
+    sending_queue:
+      batch:
+        flush_timeout: 5s
+        min_size: 5000
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
+
+service:
+  extensions: [health_check, bearertokenauth]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [clickhouse]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped]
+      exporters: [clickhouse]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/unstamped, transform/content]
+      exporters: [clickhouse]

@@ -1,0 +1,5 @@
+{
+  "file": "policies/python_uv/uv.rego",
+  "line": 1,
+  "message": "package must be 'python_uv'"
+}
