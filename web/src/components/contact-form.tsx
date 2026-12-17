@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import type { ContactKind } from "@/lib/api-types";
 import { CONTACT_ERRORS, CONTACT_KINDS, TEAM_SIZES } from "@/lib/contact";
-import { CONTACT, PRODUCT } from "@/lib/product";
-import { ContactLinks } from "./contact-links";
+import { contactLabel } from "@/lib/product";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 /**
@@ -14,7 +13,7 @@ const areaClass =
   "min-h-32 w-full min-w-0 rounded-md border border-line bg-bg-elev px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent";
 
 export interface ContactPageState {
-  /** Whether tempa-api files requests in Bridge. */
+  /** Whether tempa-api takes contact requests (a module files them). */
   open: boolean;
   sent: boolean;
   error: string | null;
@@ -54,9 +53,8 @@ export function ContactContent({ state }: { state: ContactPageState }) {
       <p className="tempa-eyebrow">Contact</p>
       <h1 className="mt-2 font-display text-3xl font-semibold text-fg">Talk to us about Tempa</h1>
       <p className="mt-3 text-fg-muted">
-        Access for your team, an enterprise offer or a question: tell us what you need and a person at
-        Devleaps gets back to you. We are open to a limited set of customers for now. We do not send automatic
-        e-mails.
+        Access for your team, an offer or a question: tell us what you need and a person gets back to you. We
+        do not send automatic e-mails.
       </p>
 
       {state.sent ? (
@@ -158,8 +156,7 @@ export function ContactContent({ state }: { state: ContactPageState }) {
             <input id="contact-website" name="website" tabIndex={-1} autoComplete="off" />
           </div>
           <p className="text-xs text-fg-muted">
-            We use what you send only to answer you. It goes to Devleaps&apos; sales system; no cookies, no
-            tracking.
+            We use what you send only to answer you. No cookies, no tracking.
           </p>
           <div>
             <button type="submit" className={`${buttonClass} h-11 px-5 text-base`}>
@@ -173,15 +170,11 @@ export function ContactContent({ state }: { state: ContactPageState }) {
         <h2 id="direct" className="text-sm font-medium text-fg">
           {state.open ? "Or reach us directly" : "Reach us directly"}
         </h2>
-        <p className="mt-1 text-sm text-fg-muted">We reply within one business day.</p>
-        <ContactLinks className="mt-4" />
-        {state.contact !== `mailto:${CONTACT.email}` ? (
-          <p className="mt-3 text-sm text-fg-muted">
-            <a href={state.contact} className="text-fg underline underline-offset-2">
-              Contact {PRODUCT.maker}
-            </a>
-          </p>
-        ) : null}
+        <p className="mt-2 text-sm text-fg-muted">
+          <a href={state.contact} className="text-fg underline underline-offset-2">
+            {contactLabel(state.contact)}
+          </a>
+        </p>
       </section>
     </article>
   );

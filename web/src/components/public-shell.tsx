@@ -3,9 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Action } from "@/lib/home";
 import { trustPages } from "@/lib/module-slots";
-import { PRODUCT, PUBLIC_NAV, sourceUrl } from "@/lib/product";
+import { PRODUCT, PUBLIC_NAV, contactLabel, contactUrl, sourceUrl } from "@/lib/product";
 import { TempaLockup } from "./brand";
-import { ContactRow } from "./contact-links";
 import { buttonClass, cn, secondaryButtonClass } from "./ui";
 
 /**
@@ -108,6 +107,7 @@ export function PublicHeader({ action, current }: { action: Action; current?: st
 }
 
 export function PublicFooter() {
+  const contact = contactUrl();
   return (
     <footer className="border-t border-line">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 md:flex-row md:items-start md:justify-between">
@@ -116,7 +116,11 @@ export function PublicFooter() {
           <p className="mt-3 text-sm text-fg-muted">
             {PRODUCT.fullName}. {PRODUCT.promise}
           </p>
-          <ContactRow className="mt-4" />
+          <p className="mt-4 text-sm">
+            <a href={contact} className={navLink}>
+              {contactLabel(contact)}
+            </a>
+          </p>
         </div>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-6 gap-y-3">

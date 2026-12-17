@@ -319,7 +319,7 @@ def notification_draft(
         "",
         "You receive this as a platform owner of a Tempa organisation. Reply to this e-mail with questions.",
         "",
-        "The Tempa team at Devleaps",
+        "The operators of this Tempa installation",
     ]
     return {
         "sent": False,

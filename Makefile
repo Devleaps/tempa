@@ -35,7 +35,9 @@ schema:
 
 # The starter packs (TEMPA-119) as library/dist/<id>-<version>.tar.gz, validated with the forbid list first.
 # Publishing them is an operator's step: docs/library.md#the-starter-packs-tempa-119.
-LIBRARY_FORBID := $(foreach word,$(shell cat library/forbidden-words.txt),--forbid $(word))
+# Plus TEMPA_LIBRARY_FORBID from the environment (words kept out of this repository; spaces or commas).
+comma := ,
+LIBRARY_FORBID := $(foreach word,$(shell cat library/forbidden-words.txt) $(subst $(comma), ,$(TEMPA_LIBRARY_FORBID)),--forbid $(word))
 
 library-packs:
 	cd api && uv run python -m tempa_config pack-archive $(addprefix ../,$(wildcard library/packs/*)) --out ../library/dist $(LIBRARY_FORBID)

@@ -343,7 +343,7 @@ access token's audience.
 | `TEMPA_WEB_SECURITY_POLICY_URL` | none | an `https://` URL of the disclosure policy (`Policy:`) |
 | `TEMPA_WEB_CSP_MODE` | `report-only` | the Content-Security-Policy: `report-only` reports violations without blocking them, `enforce` blocks them ([Content-Security-Policy](#content-security-policy-tempa-175)) |
 | `TEMPA_WEB_THEME` | `orange` | the site's theme: `orange` (Forge orange), `temper` (Temper blue) or `red` (Devleaps red). The public pages always wear it; it is also the console's theme for anyone who has not picked one ([Themes](#themes)). Any other value is a configuration error: every page fails until it is fixed |
-| `TEMPA_WEB_CONTACT_URL` | `mailto:hello@devleaps.nl` | where public pages send a visitor who wants to talk to someone: an `https://` or `mailto:` URL; anything else falls back to the default (TEMPA-105) |
+| `TEMPA_WEB_CONTACT_URL` | `mailto:hello@devleaps.nl` (the maker's mailbox) | where public pages send a visitor who wants to talk to someone, in the footer, on the contact page and on the "what we collect" page: an `https://` or `mailto:` URL; anything else falls back to the default (TEMPA-105). An installation run by anyone else sets its own |
 | `TEMPA_WEB_SOURCE_URL` | none | the open-source repository, an `https://` URL such as `https://github.com/Devleaps/tempa`. Set: the public header links to it ("GitHub"), and a module's home page may use it (`sourceUrl()`) to say Tempa is open source. Unset or not https: neither appears. Leave it unset while the repository is private (until the go-public review, TEMPA-347) |
 
 Entra sign-in is off until tenant, client id, secret and a redirect (`TEMPA_WEB_URL` or the explicit URI) are
@@ -470,10 +470,9 @@ HTML (no script, no cookie) and posts to `/api/contact`, which:
 4. redirects (303) to `/contact?sent=1`, or `?error=invalid|rate_limited|unavailable|failed`: an error code,
    never the visitor's data.
 
-Below the form (or in its place while it is off), the contact page offers the contact options of
-devleaps.nl's "talk to us" section: e-mail, WhatsApp, Signal and LinkedIn, then the office on one line
-(`CONTACT` in `lib/product.ts`, `components/contact-links.tsx`). The home page has the same block in a "Talk to
-us" section, and the footer of every public page has the four links in a row.
+Below the form (or in its place while it is off), the contact page links to the installation's contact
+(`TEMPA_WEB_CONTACT_URL`, shown as its address when it is a `mailto:`), and so does the footer of every public
+page. A module's home page may offer more channels of its own.
 
 A hidden honeypot field (`website`) goes along; tempa-api drops a request that fills it, answering as if it
 were filed. Each page view carries a fresh `request_id`, so a double submit files one opportunity. The

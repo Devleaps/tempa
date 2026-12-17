@@ -1,6 +1,7 @@
 """The starter packs under library/packs/ (TEMPA-119) stay valid, publishable and free of one organisation's
 names. Their policy bundles are tested in test_library_policies.py."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -15,7 +16,11 @@ from tempa_config.pack import PackModel, load_and_validate_pack
 
 LIBRARY = Path(__file__).parents[2] / "library"
 PACKS = sorted(p for p in (LIBRARY / "packs").iterdir() if p.is_dir())
-FORBIDDEN = (LIBRARY / "forbidden-words.txt").read_text().split()
+# The public list, plus words the maintainers keep out of this repository (their internal systems' names):
+# `TEMPA_LIBRARY_FORBID`, separated by spaces or commas, which CI sets from a repository variable.
+FORBIDDEN = (LIBRARY / "forbidden-words.txt").read_text().split() + os.environ.get(
+    "TEMPA_LIBRARY_FORBID", ""
+).replace(",", " ").split()
 BUILT_IN_BUNDLES = Path(__file__).parents[1] / "policy" / "bundles"
 TYPICAL_CONFIG = Path(__file__).parent / "fixtures" / "config" / "valid"
 

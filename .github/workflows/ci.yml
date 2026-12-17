@@ -131,6 +131,9 @@ jobs:
     env:
       TEMPA_TEST_DATABASE_URL: postgresql+psycopg://tempa:tempa@127.0.0.1:5432/tempa_test
       TEMPA_TEST_SHARD: ${{ matrix.shard }}/8
+      # Words the starter library must not contain beyond library/forbidden-words.txt: a repository variable,
+      # so the names of the maintainers' internal systems stay out of the code (test_library_packs.py).
+      TEMPA_LIBRARY_FORBID: ${{ vars.TEMPA_LIBRARY_FORBID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0

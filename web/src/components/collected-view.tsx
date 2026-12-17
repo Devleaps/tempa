@@ -187,7 +187,7 @@ export function CollectedView({
         for its platform owners and auditors.
         <SeeAlso pages={related} /> Questions?{" "}
         <a href={contact} className="text-fg underline underline-offset-2">
-          Contact Devleaps
+          Contact us
         </a>
         .
       </p>

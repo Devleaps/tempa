@@ -59,25 +59,20 @@ describe("the contact page (TEMPA-109)", () => {
     expect(render({ error: "<script>" })).not.toContain("<script>");
   });
 
-  it("offers devleaps.nl's contact options: e-mail, WhatsApp, Signal and LinkedIn", () => {
+  it("offers the installation's contact link, open or closed, and no one company's channels", () => {
     for (const html of [render(), render({ open: false })]) {
-      expect(html).toContain('href="mailto:hello@devleaps.nl"');
-      expect(html).toContain('href="https://wa.me/31612264319"');
-      expect(html).toContain('href="https://signal.me/#p/+31612264319"');
-      expect(html).toContain('href="https://www.linkedin.com/company/devleaps"');
-      expect(html).toContain('target="_blank" rel="noopener noreferrer"');
-      expect(html).toContain("Bijlmermeerstraat 18A · 2131 HG Hoofddorp · NL");
-      expect(html).not.toContain("KvK");
+      expect(html).toContain('href="https://example.com/contact"');
+      expect(html).not.toMatch(/devleaps|wa\.me|signal\.me|linkedin|\+31/i);
     }
-    // The default contact link is that same e-mail address, so it is not shown twice.
-    expect(render({ contact: "mailto:hello@devleaps.nl" }).match(/mailto:hello@devleaps\.nl/g)).toHaveLength(
-      1,
-    );
+    const mail = render({ contact: "mailto:hello@example.com" });
+    expect(mail).toContain('href="mailto:hello@example.com"');
+    expect(mail).toContain(">hello@example.com</a>");
   });
 
   it("promises no automatic e-mail and no tracking", () => {
     const html = render();
     expect(html).toContain("We do not send automatic e-mails");
-    expect(html).toContain("no cookies, no tracking");
+    expect(html).toContain("No cookies, no tracking");
+    expect(html).not.toContain("Devleaps");
   });
 });

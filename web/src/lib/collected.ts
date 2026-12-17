@@ -104,8 +104,8 @@ export const PER_PERSON: Point[] = [
     body: "Each developer sees what Tempa decided on their own tool calls, so they can ask for an exception.",
   },
   {
-    title: "Devleaps holds the key to the codes",
-    body: "The code that replaces an e-mail address, a computer's name or a repository's address is made with a key per organisation that Devleaps holds. Tempa uses it to show names on a work board that may name people, and to show developers their own decisions.",
+    title: "The installation holds the key to the codes",
+    body: "The code that replaces an e-mail address, a computer's name or a repository's address is made with a key per organisation that this Tempa installation keeps, in the hands of the people who run it. Tempa uses it to show names on a work board that may name people, and to show developers their own decisions.",
   },
 ];
 

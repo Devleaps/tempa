@@ -82,10 +82,13 @@ export const PRODUCT = {
   fullName: "Tempa by Devleaps",
   domain: "tempa.devleaps.nl",
   tagline: "One set of standards and guardrails for every coding agent your developers use.",
-  /** Hosted and owned in the EU; say "evidence of controlled, documented use", never "AI Act compliance". */
-  promise: "EU-hosted and EU-owned. It works with the subscriptions your developers already have.",
+  /**
+   * True of every installation; where and by whom one is hosted is the installation's own story (a module's
+   * pages). Say "evidence of controlled, documented use", never "AI Act compliance".
+   */
+  promise: "It works with the subscriptions your developers already have.",
   /** The one-sentence description for search results and link previews. */
-  description: `Tempa is one control plane for the coding agents your developers use: standards, skills, guardrails and company context for ${listNames(GENERAL_HARNESSES)}${EARLY_ACCESS_HARNESSES.length ? ` (${listNames(EARLY_ACCESS_HARNESSES)} in early access)` : ""}, per team, EU-hosted.`,
+  description: `Tempa is one control plane for the coding agents your developers use: standards, skills, guardrails and company context for ${listNames(GENERAL_HARNESSES)}${EARLY_ACCESS_HARNESSES.length ? ` (${listNames(EARLY_ACCESS_HARNESSES)} in early access)` : ""}, per team.`,
 } as const;
 
 /**
@@ -102,28 +105,19 @@ export const PUBLIC_NAV: readonly { href: string; label: string }[] = [
   { href: "/status", label: "Status" },
 ];
 
-/**
- * The maker's contact options, as devleaps.nl's "talk to us" section lists them (2026-11-13): e-mail, WhatsApp,
- * Signal and LinkedIn, then the office on one line.
- */
-export const CONTACT = {
-  email: "hello@devleaps.nl",
-  links: [
-    { kind: "email", label: "hello@devleaps.nl", href: "mailto:hello@devleaps.nl" },
-    { kind: "whatsapp", label: "WhatsApp", href: "https://wa.me/31612264319" },
-    { kind: "signal", label: "Signal", href: "https://signal.me/#p/+31612264319" },
-    { kind: "linkedin", label: "LinkedIn", href: "https://www.linkedin.com/company/devleaps" },
-  ],
-  office: "Bijlmermeerstraat 18A · 2131 HG Hoofddorp · NL",
-} as const;
+/** The maker's public mailbox: where a visitor writes when the installation names no contact of its own. */
+export const MAKER_EMAIL = "hello@devleaps.nl";
 
-export type ContactChannel = (typeof CONTACT.links)[number]["kind"];
-
-/** Where a visitor reaches the people behind the product; `TEMPA_WEB_CONTACT_URL` overrides it. */
+/** Where a visitor reaches the people behind this site; `TEMPA_WEB_CONTACT_URL` overrides it. */
 export function contactUrl(env: Record<string, string | undefined> = process.env): string {
   const configured = env.TEMPA_WEB_CONTACT_URL?.trim();
   if (configured && /^(https:\/\/|mailto:)/.test(configured)) return configured;
-  return `mailto:${CONTACT.email}`;
+  return `mailto:${MAKER_EMAIL}`;
+}
+
+/** The contact URL as people read it: the address of a `mailto:`, else "Contact". */
+export function contactLabel(url: string): string {
+  return url.startsWith("mailto:") ? url.slice("mailto:".length) : "Contact";
 }
 
 /**

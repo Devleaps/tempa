@@ -338,7 +338,9 @@ own config and stripped of everything that belongs to one organisation (Java/Spr
   init and plan allowed; apply, destroy, state changes and printing state asked; `-auto-approve` (also through
   `TF_CLI_ARGS` or Terragrunt's `--non-interactive`) denied. `py_uv` is the generalised `python_uv`.
 - **Checks** (CI, `api/tests/test_library_packs.py` and `test_library_policies.py`): every pack validates
-  without warnings with the words in `library/forbidden-words.txt` forbidden, every bundle passes
+  without warnings with the words in `library/forbidden-words.txt` forbidden, plus those in
+  `TEMPA_LIBRARY_FORBID` (spaces or commas; CI sets it from a repository variable, so the names of the
+  maintainers' own internal systems stay out of this repository), every bundle passes
   `opa check --strict` and its Rego unit tests in `library/tests/<bundle>/`, and the bundles are run through
   the policy engine on real command lines.
 - **Changing a pack**: bump `version` in its `pack.yaml` and add a changelog entry on top; a published version
@@ -357,7 +359,7 @@ own config and stripped of everything that belongs to one organisation (Java/Spr
 3. Publish each pack to **dev** first, private, with the same forbid list the server checks again:
 
    ```sh
-   FORBID=$(paste -sd, library/forbidden-words.txt)
+   FORBID=$(paste -sd, library/forbidden-words.txt)${TEMPA_LIBRARY_FORBID:+,$TEMPA_LIBRARY_FORBID}
    for pack in tempa-baseline python-fastapi typescript-nextjs java-spring terraform; do
      tempa library publish library/packs/$pack --endpoint https://tempa.example.com --visibility private --forbid "$FORBID"
    done

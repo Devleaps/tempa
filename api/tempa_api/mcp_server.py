@@ -90,7 +90,7 @@ DOC_RESOURCES = {
 JSON = "application/json"
 
 INSTRUCTIONS = (
-    "Tempa is Devleaps' control plane for AI coding harnesses. Use these tools to read the "
+    "Tempa is a control plane for AI coding harnesses. Use these tools to read the "
     "organisation tree, effective profiles (with why each item applies and, per coding harness, whether it "
     "is enforced, degraded or only advisory), fleet health, KPIs and the "
     "audit log, to inspect config versions (get_config_version with its origin, author, draft and files, "
