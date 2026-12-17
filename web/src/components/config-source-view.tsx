@@ -16,7 +16,7 @@ import { disconnectBody, githubChoice, sourceError, sourceText } from "@/lib/git
 import { HOST_LABELS, OUTCOME_LABELS, hasQueued, outcomeTone, resultText, triggerText } from "@/lib/sync";
 import { CopyButton } from "./copy-button";
 import { Dialog } from "./dialog";
-import { ConnectSourceDialog } from "./git-source-dialog";
+import { ConnectSourceDialog, TemplateHint } from "./git-source-dialog";
 import { SourceSwitchView } from "./source-switch-view";
 import {
   Badge,
@@ -292,6 +292,7 @@ export function ConfigSourceView({
         <EmptyState title="No config repository">
           <NoSourceText canConnect />
         </EmptyState>
+        <TemplateHint />
         {switchView}
         {dialogs}
       </div>

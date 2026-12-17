@@ -115,6 +115,12 @@ export function contactUrl(env: Record<string, string | undefined> = process.env
   return `mailto:${MAKER_EMAIL}`;
 }
 
+/**
+ * A public template for a config repository (MIT, fictional `example` tenant): what a platform owner copies to
+ * start one. Never a default source: a config source is what Tempa enforces, so each tenant syncs its own copy.
+ */
+export const CONFIG_TEMPLATE_URL = "https://github.com/Devleaps/tempa-config-template";
+
 /** The contact URL as people read it: the address of a `mailto:`, else "Contact". */
 export function contactLabel(url: string): string {
   return url.startsWith("mailto:") ? url.slice("mailto:".length) : "Contact";

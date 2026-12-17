@@ -10,7 +10,8 @@ subscription (Claude Code, GitHub Copilot, Codex, Gemini CLI, Antigravity), and 
 with the same standards, skills, guardrails, company context and insight:
 
 - **Config as code.** Standards, skills, commands, subagents, MCP endpoints and policies live in a Git repo (or
-  in drafts in the console), arranged as a tree of organisation, teams and repos ([config.md](docs/config.md)).
+  in drafts in the console), arranged as a tree of organisation, teams and repos ([config.md](docs/config.md));
+  start one from the template [Devleaps/tempa-config-template](https://github.com/Devleaps/tempa-config-template).
 - **Signed profiles.** tempa-api resolves what applies to a repo and signs it; the `tempa` CLI and the plugins
   render it into each harness without touching the repo's committed files ([profiles.md](docs/profiles.md)).
 - **Guardrails.** Every tool call is checked against Rego policies, locally and on the server, and a refusal says
