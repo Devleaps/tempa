@@ -1,57 +1,101 @@
 ---
 name: Backport
 
-# Our own backport bot (TEMPA-339, docs/releases.md#backports): no third-party action, app or token. A pull request
-# merged into main with the label backport-X.Y (added before or after the merge) gets a cherry-pick pull request into
-# release/X.Y, opened with the GITHUB_TOKEN. On a conflict, or when the token may not push the change (it touches
-# .github/workflows/), the bot comments on the original pull request with the commands to do it by hand. The git
-# side is scripts/backport.sh (tested by scripts/test-backport.sh in CI).
+# Our own backport bot (docs/releases.md#backports): no third-party action, app or token. A pull request merged
+# into main with the label backport-X.Y gets a cherry-pick pull request into release/X.Y, opened with the
+# GITHUB_TOKEN. On a conflict, or when the token may not push the change (it touches .github/workflows/), the bot
+# comments on the original pull request with the commands to do it by hand. The git side is scripts/backport.sh
+# (tested by scripts/test-backport.sh in CI).
 #
-# pull_request_target runs this file and the script from main with a write token. It never checks out or runs the
-# pull request's code: it cherry-picks the merge commit, which is already on main, and passes the title through the
-# environment. Pull requests opened with the GITHUB_TOKEN do not start workflows: close and reopen the backport pull
-# request to run CI (and the sign-off check) on it.
+# It runs on the push of the merge commit to main, for the labels the pull request has at that moment, and by hand
+# (Actions, Backport, Run workflow, with the pull request's number) for a label added after the merge. Nothing a pull
+# request does starts it, so no pull request event ever runs with its write token; it runs this file and the script
+# from main, never the pull request's code, and passes the title through the environment. Pull requests opened with
+# the GITHUB_TOKEN do not start workflows: close and reopen the backport pull request to run CI (and the sign-off
+# check) on it.
 #
 # Sign-off (REQUIRE_SIGNOFF, scripts/check-signoff.sh): the cherry-pick keeps the squash commit's author and its
 # message, which carries the author's Signed-off-by from the original pull request, so the check passes as it did
 # there. The bot only commits as the committer and never adds a Signed-off-by of its own.
 on:
-  pull_request_target:
-    types: [closed, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The number of a merged pull request into main whose backport-X.Y label was added after the merge
+        required: true
 
 permissions: {}
 
 jobs:
   backport:
-    if: >-
-      github.repository == 'Devleaps/tempa' &&
-      github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main' &&
-      (github.event.action == 'closed' && contains(join(github.event.pull_request.labels.*.name, ' '), 'backport-') ||
-      github.event.action == 'labeled' && startsWith(github.event.label.name, 'backport-'))
+    if: github.repository == 'Devleaps/tempa'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       pull-requests: write
     concurrency:
-      group: backport-${{ github.event.pull_request.number }}
+      group: backport
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      PR: ${{ github.event.pull_request.number }}
-      TITLE: ${{ github.event.pull_request.title }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      ACTION: ${{ github.event.action }}
-      LABEL: ${{ github.event.label.name }}
-      LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
     steps:
+      # The merged pull request: the one whose merge commit this push is, or the one asked for by hand.
+      - name: Find the pull request and its backport labels
+        id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          INPUT_PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            pr=$(gh api --method GET "repos/$REPO/commits/$SHA/pulls" \
+              --jq ".[] | select(.merged_at != null and .base.ref == \"main\" and .merge_commit_sha == \"$SHA\") | .number" | head -n 1)
+            if [ -z "$pr" ]; then
+              echo "$SHA is not the merge commit of a pull request: nothing to backport."
+              exit 0
+            fi
+          else
+            if [[ ! $INPUT_PR =~ ^[0-9]+$ ]]; then
+              echo "::error title=Not a pull request number::$INPUT_PR"
+              exit 1
+            fi
+            pr=$INPUT_PR
+          fi
+          info=$(gh pr view "$pr" -R "$REPO" --json state,baseRefName,mergeCommit,title,labels)
+          if [ "$(jq -r '.state + " " + .baseRefName' <<<"$info")" != "MERGED main" ]; then
+            echo "::error title=Not merged into main::#$pr is not a pull request merged into main."
+            exit 1
+          fi
+          labels=$(jq -r '[.labels[].name | select(startswith("backport-"))] | join(" ")' <<<"$info")
+          if [ -z "$labels" ]; then
+            echo "#$pr has no backport-X.Y label: nothing to backport."
+            exit 0
+          fi
+          {
+            echo "pr=$pr"
+            echo "merge_sha=$(jq -r .mergeCommit.oid <<<"$info")"
+            echo "title=$(jq -r .title <<<"$info" | tr -d '\r\n')"
+            echo "labels=$labels"
+          } >>"$GITHUB_OUTPUT"
+
       - name: Check out main
+        if: steps.find.outputs.labels != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           fetch-depth: 0
 
       - name: Open the backport pull requests
+        if: steps.find.outputs.labels != ''
+        env:
+          PR: ${{ steps.find.outputs.pr }}
+          TITLE: ${{ steps.find.outputs.title }}
+          MERGE_SHA: ${{ steps.find.outputs.merge_sha }}
+          LABELS: ${{ steps.find.outputs.labels }}
         run: |
           set -uo pipefail
           git config user.name "github-actions[bot]"
@@ -111,9 +155,8 @@ jobs:
             fi
           }
 
-          if [ "$ACTION" = labeled ]; then labels=$LABEL; else labels=$LABELS; fi
           set -f # the labels are words, never globs
           # shellcheck disable=SC2086 # split into one argument per label on purpose
-          for line in $(bash "$RUNNER_TEMP/backport.sh" lines $labels); do
+          for line in $(bash "$RUNNER_TEMP/backport.sh" lines $LABELS); do
             backport "$line"
           done

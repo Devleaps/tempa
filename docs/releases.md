@@ -218,9 +218,10 @@ Run it locally against a kind cluster that has both sets of images loaded:
 
 The backport bot is `backport.yml`, our own: no third-party app or token.
 
-1. Label a pull request into `main` with `backport-X.Y`, before or after it is merged. Several labels backport to
-   several lines.
-2. When it is merged (or when the label is added to a merged pull request), the bot cherry-picks its merge commit
+1. Label a pull request into `main` with `backport-X.Y` before it is merged. Several labels backport to several
+   lines. For a label added after the merge, run the workflow by hand (Actions, **Backport**, Run workflow) with
+   the pull request's number.
+2. When it is merged (the push of its merge commit to `main`) or run by hand, the bot cherry-picks its merge commit
    (`git cherry-pick -x`) onto `backport/<pr>-to-X.Y` from `release/X.Y` and opens a pull request
    `[X.Y] <title>` into `release/X.Y` with the GITHUB_TOKEN, and links it in a comment on the original.
 3. **Close and reopen the backport pull request** to start CI and the sign-off check on it: GitHub does not start
