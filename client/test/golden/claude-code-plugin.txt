@@ -42,11 +42,13 @@
 # 0.1.13: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.13.
 100644 86a3cbf25ddeb6aaedb8a42b879d9c963f954ce9 .claude-plugin/plugin.json
 100644 98536441e46dc35a6c2f217d57e8101d7cc2b1ed .mcp.json
-100755 c7ecddc914673496a1596dfa40535c6fbd69f4b8 bin/tempa-launch
+100755 0bef57d850d2f4354bfcff7da2ccf4229a6a60fb bin/tempa-launch
 100644 56fb5828175d824f7361dc57227a5257b394a723 bin/tempa-launch.cmd
-100644 1faeddcf116fc70ea5fff0f96580a06b593e30d7 bin/tempa-launch.ps1
+100644 3b7afec16f38429eba7cd1280a8ac50832e9337f bin/tempa-launch.ps1
 100644 0bf1bbebc965c46cdfe24b816d72dac79d1ea048 commands/install-cli.md
 100644 ab9c69b94efb82806586738bae4e98807f7a842f commands/login.md
 100644 e3a879c69dbb2de9e0fff165327cf2c60e52f1a2 hooks/hooks.json
 100755 aca5e6d73ba671b966ff3acbdbf19350bb44cdcb scripts/tempa
 100644 4cdb6e69fadb36bdfba1ed10c27a99b0dbbee32b scripts/tempa.cmd
+# plugin repositories: bin/tempa-launch and bin/tempa-launch.ps1 changed on purpose: the fix they print for Codex
+# and Antigravity installs from their own repositories (Devleaps/tempa-codex, Devleaps/tempa-antigravity).

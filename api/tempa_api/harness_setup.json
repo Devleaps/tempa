@@ -27,7 +27,7 @@
       "name": "Codex",
       "support": "supported",
       "commands": [
-        "codex plugin marketplace add Devleaps/tempa",
+        "codex plugin marketplace add Devleaps/tempa-codex",
         "codex plugin add tempa@devleaps"
       ],
       "next": "then trust Tempa's hooks in Codex: /hooks"
@@ -37,7 +37,7 @@
       "name": "Gemini CLI",
       "support": "supported",
       "commands": [
-        "gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent"
+        "gemini extensions install https://github.com/Devleaps/tempa-gemini-cli --consent"
       ],
       "next": null
     },
@@ -46,7 +46,7 @@
       "name": "Antigravity",
       "support": "supported",
       "commands": [
-        "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity"
+        "agy plugin install https://github.com/Devleaps/tempa-antigravity"
       ],
       "next": null
     }

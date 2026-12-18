@@ -1,0 +1,17 @@
+{
+  "name": "devleaps",
+  "interface": {
+    "displayName": "Devleaps"
+  },
+  "plugins": [
+    {
+      "name": "tempa",
+      "source": "./",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

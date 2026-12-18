@@ -1,4 +1,5 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-  "displayName": "Devleaps Tempa"
+  "displayName": "Tempa",
+  "repository": "https://github.com/Devleaps/tempa-antigravity"
 }

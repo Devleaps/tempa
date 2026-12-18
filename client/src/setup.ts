@@ -17,11 +17,14 @@ export const PLUGIN_ID = "tempa@devleaps";
 
 /**
  * The plugin repositories that carry their own `devleaps` marketplace (TEMPA-171; PLUGIN_SPECS in
- * client/plugins/build.ts, a test keeps them in step). Codex, Gemini CLI and Antigravity still install from
- * Devleaps/tempa's release branches.
+ * client/plugins/build.ts, a test keeps them in step). Gemini CLI and Antigravity have no marketplace: they
+ * install the repository root.
  */
 export const CLAUDE_CODE_PLUGIN_REPO = "Devleaps/tempa-claude-code";
 export const COPILOT_PLUGIN_REPO = "Devleaps/tempa-copilot";
+export const CODEX_PLUGIN_REPO = "Devleaps/tempa-codex";
+export const GEMINI_PLUGIN_REPO = "Devleaps/tempa-gemini-cli";
+export const ANTIGRAVITY_PLUGIN_REPO = "Devleaps/tempa-antigravity";
 
 interface HarnessInstall {
   /** The harness's command on the PATH. */
@@ -71,16 +74,11 @@ export const geminiHome = (ctx: Context) => join(ctx.home, ".gemini");
 /** Where `gemini extensions install` puts Tempa's extension: a copy, named after its manifest's `name`. */
 export const geminiExtensionDir = (ctx: Context) => join(geminiHome(ctx), "extensions", "tempa");
 
-/** The Gemini extension's release branch (PLUGIN_SPECS in client/plugins/build.ts). */
-export const GEMINI_RELEASE_BRANCH = "plugin-release-gemini-cli";
-
 export const GEMINI_INSTALL = [
   "gemini",
   "extensions",
   "install",
-  "https://github.com/Devleaps/tempa",
-  "--ref",
-  GEMINI_RELEASE_BRANCH,
+  `https://github.com/${GEMINI_PLUGIN_REPO}`,
   "--consent",
 ] as const;
 
@@ -93,14 +91,11 @@ export const antigravityConfigDir = (ctx: Context) => join(home(ctx, "GEMINI_HOM
 /** Where `agy plugin install` puts Tempa's plugin: a read-only copy, named after its manifest's `name`. */
 export const antigravityPluginDir = (ctx: Context) => join(antigravityConfigDir(ctx), "plugins", "tempa");
 
-/** The Antigravity plugin's release branch (PLUGIN_SPECS in client/plugins/build.ts). */
-export const ANTIGRAVITY_RELEASE_BRANCH = "plugin-release-antigravity";
-
 export const ANTIGRAVITY_INSTALL = [
   "agy",
   "plugin",
   "install",
-  `https://github.com/Devleaps/tempa/tree/${ANTIGRAVITY_RELEASE_BRANCH}`,
+  `https://github.com/${ANTIGRAVITY_PLUGIN_REPO}`,
 ] as const;
 
 async function claudePluginInstalled(ctx: Context, exec: ExecFn): Promise<boolean | undefined> {
@@ -150,7 +145,7 @@ export const INSTALLS: Record<HarnessId, HarnessInstall> = {
     configDir: codexHome,
     // `codex plugin add` installs without the /plugins screen (Codex CLI 0.157, TEMPA-149).
     install: [
-      ["codex", "plugin", "marketplace", "add", "Devleaps/tempa"],
+      ["codex", "plugin", "marketplace", "add", CODEX_PLUGIN_REPO],
       ["codex", "plugin", "add", PLUGIN_ID],
     ],
     // Hooks that are not managed run only once trusted (TEMPA-145).
@@ -160,27 +155,25 @@ export const INSTALLS: Record<HarnessId, HarnessInstall> = {
   "gemini-cli": {
     binary: "gemini",
     configDir: geminiHome,
-    // From the release branch, by git clone (TEMPA-151). --consent: `tempa setup --yes` cannot answer Gemini's
-    // prompts (the install's own, and whether to clone when the repo has no GitHub release by that name).
+    // From the plugin repository, by git clone (TEMPA-151). --consent: `tempa setup --yes` cannot answer Gemini's
+    // prompts (the install's own, and how to install from a github.com repository).
     install: [[...GEMINI_INSTALL]],
     pluginInstalled: async (ctx) => existsSync(join(geminiExtensionDir(ctx), "gemini-extension.json")),
   },
   antigravity: {
     binary: "agy",
     configDir: antigravityConfigDir,
-    // A GitHub subpath with the release branch (TEMPA-177). The App installs the same folder; its marketplace does
-    // not list Tempa.
+    // The plugin repository (TEMPA-177). The App installs the same folder; its marketplace does not list Tempa.
     install: [[...ANTIGRAVITY_INSTALL]],
-    // Without `agy` (the App or the IDE alone): the release branch cloned into the plugins folder they read (TEMPA-184).
+    // Without `agy` (the App or the IDE alone): the plugin repository cloned into the plugins folder they read
+    // (TEMPA-184).
     installWithoutBinary: (ctx) => [
       [
         "git",
         "clone",
-        "--branch",
-        ANTIGRAVITY_RELEASE_BRANCH,
         "--depth",
         "1",
-        "https://github.com/Devleaps/tempa.git",
+        `https://github.com/${ANTIGRAVITY_PLUGIN_REPO}.git`,
         antigravityPluginDir(ctx),
       ],
     ],

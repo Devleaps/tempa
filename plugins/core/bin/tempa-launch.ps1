@@ -185,9 +185,9 @@ function Exit-Explained([string]$problem, [string]$harness) {
   $install = switch ($harness) {
     'claude-code' { 'claude plugin install tempa@devleaps' }
     'copilot' { 'copilot plugin install tempa@devleaps' }
-    'codex' { 'codex plugin marketplace add Devleaps/tempa, then Tempa from /plugins in Codex' }
+    'codex' { 'codex plugin marketplace add Devleaps/tempa-codex, then Tempa from /plugins in Codex' }
     'gemini-cli' { 'gemini extensions update tempa' }
-    'antigravity' { 'agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity' }
+    'antigravity' { 'agy plugin install https://github.com/Devleaps/tempa-antigravity' }
     default { 'reinstall the Tempa plugin' }
   }
   $fix = "Install Node.js 20 or newer, and install or update the plugin ($install), which carries the CLI. Guide: https://tempa.devleaps.nl/docs/install"

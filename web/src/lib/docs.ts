@@ -6,7 +6,7 @@
  * puts exactly these files into the image) and the files in step.
  */
 import { headingSlug, parseMarkdown, plainText, type Block } from "./markdown";
-import { EARLY_ACCESS_HARNESSES, GENERAL_HARNESSES, listNames } from "./product";
+import { ALPHA_HARNESSES, GENERAL_HARNESSES, listNames } from "./product";
 
 export interface DocPage {
   slug: string;
@@ -29,7 +29,7 @@ export const DOC_GROUPS: DocGroup[] = [
         slug: "install",
         file: "install.md",
         title: "Install",
-        summary: `The plugin for ${listNames(GENERAL_HARNESSES)}, and for ${listNames(EARLY_ACCESS_HARNESSES)} in early access; logging in, updates and troubleshooting.`,
+        summary: `The plugin for ${listNames(GENERAL_HARNESSES)}, and for ${listNames(ALPHA_HARNESSES)} in alpha; logging in, updates and troubleshooting.`,
       },
       {
         slug: "cli",
@@ -88,7 +88,7 @@ export const DOC_GROUPS: DocGroup[] = [
         slug: "hooks",
         file: "hooks.md",
         title: "Hooks per harness",
-        summary: `What Tempa does on each hook event in ${listNames([...GENERAL_HARNESSES, ...EARLY_ACCESS_HARNESSES])}.`,
+        summary: `What Tempa does on each hook event in ${listNames([...GENERAL_HARNESSES, ...ALPHA_HARNESSES])}.`,
       },
     ],
   },

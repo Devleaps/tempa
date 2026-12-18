@@ -119,7 +119,7 @@ export function updateCommand(harness: Harness | undefined): string {
       return "gemini extensions update tempa";
     case "antigravity":
       // An update path for a GitHub install is not documented: installing again replaces the folder (TEMPA-185).
-      return "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity";
+      return "agy plugin install https://github.com/Devleaps/tempa-antigravity";
     default:
       return "claude plugin marketplace update devleaps && claude plugin update tempa@devleaps";
   }

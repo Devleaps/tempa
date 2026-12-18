@@ -142,7 +142,7 @@ describe("release branches and marketplaces", () => {
     expect(copilot.name).toBe(claude.name);
   });
 
-  it("installs Codex's tempa from plugin-release-codex, under the same marketplace name (TEMPA-141)", () => {
+  it("installs Codex's tempa from its own repository, under the same marketplace name (TEMPA-141)", () => {
     const codex = JSON.parse(readFileSync(join(repoRoot, ".agents/plugins/marketplace.json"), "utf8")) as {
       name: string;
       plugins: { name: string; source: { source: string; url: string; ref?: string } }[];
@@ -150,8 +150,8 @@ describe("release branches and marketplaces", () => {
     const tempa = codex.plugins.find((p) => p.name === "tempa");
     expect(tempa?.source).toEqual({
       source: "url",
-      url: "https://github.com/Devleaps/tempa.git",
-      ref: PLUGIN_SPECS.codex.releaseBranch,
+      url: `https://github.com/${PLUGIN_SPECS.codex.repo?.name}.git`,
+      ref: "main",
     });
     expect(codex.name).toBe(marketplace(".claude-plugin/marketplace.json").name);
     const schema = schemas.get("codex-marketplace.schema.json");
@@ -394,7 +394,7 @@ describe("the antigravity plugin (TEMPA-177)", () => {
       $schema: "https://antigravity.google/schemas/v1/plugin.json",
       name: "tempa",
       version,
-      displayName: "Devleaps Tempa",
+      displayName: "Tempa",
     });
     const schema = schemas.get("antigravity-plugin.schema.json");
     if (!schema) throw new Error("no antigravity-plugin schema");
@@ -511,9 +511,7 @@ describe("the antigravity plugin (TEMPA-177)", () => {
         const answer = JSON.parse(r.stdout) as { decision: string; reason: string };
         expect(answer.decision).toBe("deny");
         expect(answer.reason).toMatch(/^Tempa is not running: the tempa CLI was not found\./);
-        expect(answer.reason).toContain(
-          "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity",
-        );
+        expect(answer.reason).toContain("agy plugin install https://github.com/Devleaps/tempa-antigravity");
         expect(r.stderr).toContain("fail closed");
       }
     });
@@ -607,7 +605,12 @@ describe("every harness's plugin", () => {
     expect(copilot).toEqual({ ...core, version, repository: "https://github.com/Devleaps/tempa-copilot" });
     const fields = { ...(core as Record<string, unknown>) };
     delete fields.$schema;
-    expect(codex).toMatchObject({ ...fields, version, hooks: "./hooks/hooks.json" });
+    expect(codex).toMatchObject({
+      ...fields,
+      version,
+      hooks: "./hooks/hooks.json",
+      repository: "https://github.com/Devleaps/tempa-codex",
+    });
   });
 
   it("builds the Gemini CLI extension manifest from the core", () => {
@@ -861,7 +864,10 @@ describe("build-plugins.mjs", () => {
       encoding: "utf8",
     });
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe("claude-code Devleaps/tempa-claude-code\ncopilot Devleaps/tempa-copilot\n");
+    expect(r.stdout).toBe(
+      "claude-code Devleaps/tempa-claude-code\ncodex Devleaps/tempa-codex\ncopilot Devleaps/tempa-copilot\n" +
+        "gemini-cli Devleaps/tempa-gemini-cli\nantigravity Devleaps/tempa-antigravity\n",
+    );
   });
 
   it("writes each plugin repository's tree with --repos-out", () => {
@@ -896,15 +902,32 @@ describe("plugin repositories (TEMPA-171)", () => {
   const withRepo = Object.values(PLUGIN_SPECS).filter((spec) => spec.repo);
   const cli = fakeCli();
 
-  it("gives Claude Code and Copilot each their own repository; the others keep their branch for now", () => {
+  it("gives every released plugin its own repository", () => {
     expect(pluginRepos()).toEqual([
       "claude-code Devleaps/tempa-claude-code",
+      "codex Devleaps/tempa-codex",
       "copilot Devleaps/tempa-copilot",
+      "gemini-cli Devleaps/tempa-gemini-cli",
+      "antigravity Devleaps/tempa-antigravity",
     ]);
   });
 
+  it("puts Gemini CLI's and Antigravity's plugin at the root, with no marketplace: the harness installs the root", () => {
+    for (const harness of ["gemini-cli", "antigravity"] as const) {
+      const spec = PLUGIN_SPECS[harness];
+      const files = assembleRepo(spec, { repoRoot, version, cli });
+      expect(spec.repo?.marketplace).toBeUndefined();
+      expect(checkRepo(spec, files, schemas)).toEqual([]);
+      const broken = new Map(files);
+      broken.delete(spec.manifest ?? "");
+      expect(checkRepo(spec, broken, schemas)).toEqual([
+        `${spec.manifest}: missing at the repository root, which the harness installs`,
+      ]);
+    }
+  });
+
   it("puts the plugin at the root with a marketplace devleaps that installs it from there", () => {
-    for (const spec of withRepo) {
+    for (const spec of withRepo.filter((s) => s.repo?.marketplace)) {
       const files = assembleRepo(spec, { repoRoot, version, cli });
       expect(checkRepo(spec, files, schemas)).toEqual([]);
       const market = json(files, spec.repo?.marketplace ?? "") as {
@@ -1021,25 +1044,33 @@ describe("plugin repositories (TEMPA-171)", () => {
     expect(security).not.toContain("TODO");
     for (const [i, spec] of withRepo.entries()) {
       const readme = text(trees[i] ?? new Map(), "README.md");
-      expect(readme).toContain(`plugin marketplace add ${spec.repo?.name}`);
-      expect(readme).toContain("tempa@devleaps");
+      // Installed from its marketplace, or (Gemini CLI, Antigravity) from the repository itself.
+      if (spec.repo?.marketplace) {
+        expect(readme).toContain(`plugin marketplace add ${spec.repo.name}`);
+        expect(readme).toContain("tempa@devleaps");
+      } else expect(readme).toContain(`install https://github.com/${spec.repo?.name}`);
       expect(readme).toMatch(/sign-in link Tempa sends to your e-mail address/);
       expect(readme).toContain("https://tempa.devleaps.nl/contact");
       expect(readme).not.toMatch(/Devleaps\/tempa(?![-\w])|docs\/[\w-]+\.md/);
       // What it does on a developer's machine, before they install it.
-      expect(readme).toContain("## What the plugin does on your machine");
-      for (const word of [
-        ".git/info/exclude",
-        "~/.claude/settings.json",
-        "fail closed",
-        "https://tempa.devleaps.nl/docs",
-      ])
+      expect(readme).toMatch(/## What the (plugin|extension) does on your machine/);
+      for (const word of [".git/info/exclude", "fail closed", "https://tempa.devleaps.nl/docs"])
         expect(readme, `${spec.harness}: ${word}`).toContain(word);
+      // Only Claude Code's and Copilot's sync write Claude Code's settings.
+      if (spec.harness === "claude-code" || spec.harness === "copilot")
+        expect(readme, spec.harness).toContain("~/.claude/settings.json");
+      // The harnesses with less use say so up front (alpha).
+      if (!["claude-code", "copilot"].includes(spec.harness))
+        expect(readme.split("\n")[0], spec.harness).toMatch(/\(alpha\)$/);
       expect(readme).toContain("[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)");
       // Logging out works without a tempa on the PATH.
-      expect(readme).toMatch(/tempa-launch(" logout|` logout| logout)/);
+      expect(readme).toMatch(/tempa-launch(\.mjs)?(" logout|` logout| logout)/);
     }
-    const [claude = "", copilot = ""] = trees.map((files) => text(files, "README.md"));
+    const readmes = new Map(
+      withRepo.map((spec, i) => [spec.harness, text(trees[i] ?? new Map(), "README.md")]),
+    );
+    const claude = readmes.get("claude-code") ?? "";
+    const copilot = readmes.get("copilot") ?? "";
     expect(claude).toContain("/tempa:login");
     for (const event of [
       "SessionStart",
@@ -1065,9 +1096,12 @@ describe("plugin repositories (TEMPA-171)", () => {
   it("names in each README exactly the hook events its plugin registers", () => {
     for (const spec of withRepo) {
       const files = assembleRepo(spec, { repoRoot, version, cli });
-      const hooks = json(files, spec.surfaces.hooks ?? "") as { hooks: Record<string, unknown> };
+      // Antigravity's hooks.json keys its events under the group name, `tempa`.
+      const hooks = json(files, spec.surfaces.hooks ?? "") as Record<string, Record<string, unknown>>;
+      const events = Object.keys(hooks.hooks ?? hooks.tempa ?? {});
+      expect(events.length, spec.harness).toBeGreaterThan(0);
       const readme = text(files, "README.md");
-      for (const event of Object.keys(hooks.hooks)) expect(readme, spec.harness).toContain(`\`${event}\``);
+      for (const event of events) expect(readme, spec.harness).toContain(`\`${event}\``);
     }
   });
 
@@ -1101,7 +1135,7 @@ describe("plugin repositories (TEMPA-171)", () => {
     ]);
   });
 
-  it("carries no Devleaps-only assumptions in the Claude Code and Copilot plugins (TEMPA-116)", () => {
+  it("carries no Devleaps-only assumptions in any plugin repository (TEMPA-116)", () => {
     for (const spec of withRepo) {
       for (const [path, file] of assembleRepo(spec, { repoRoot, version, cli })) {
         const content = file.content.toString("utf8");
@@ -1112,12 +1146,9 @@ describe("plugin repositories (TEMPA-171)", () => {
           /Devleaps (standards|account)/,
         ])
           expect(pattern.test(content), `${spec.harness}: ${path} matches ${pattern}`).toBe(false);
-        // The private monorepo only where the launcher tells Codex, Gemini CLI or Antigravity users what to do.
+        // Every plugin installs from its own repository, so none names the monorepo.
         const lines = content.split("\n").filter((l) => /Devleaps\/tempa(?![-\w])/.test(l));
-        expect(
-          lines.filter((l) => !/codex|agy plugin install/.test(l)),
-          `${spec.harness}: ${path}`,
-        ).toEqual([]);
+        expect(lines, `${spec.harness}: ${path}`).toEqual([]);
       }
     }
   });

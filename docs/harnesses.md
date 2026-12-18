@@ -615,10 +615,10 @@ matrices with the CLI; the `.mjs` bundles it with esbuild first, so it runs on N
 | Harness | Output | Released |
 |---------|--------|----------|
 | `claude-code` | `.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`, `commands/`, `bin/tempa-launch` (and its Windows `.cmd` and `.ps1`), `scripts/tempa` | Yes: `Devleaps/tempa-claude-code` (TEMPA-171) and, for a transition, `plugin-release`, installed as `tempa@devleaps` |
-| `codex` | `.codex-plugin/plugin.json`, `hooks/hooks.json`, `skills/login/SKILL.md`, `bin/`, `scripts/` | Yes: `plugin-release-codex`, installed as `tempa@devleaps` from `.agents/plugins/marketplace.json` (since TEMPA-141) |
+| `codex` | `.codex-plugin/plugin.json`, `hooks/hooks.json`, `skills/login/SKILL.md`, `bin/`, `scripts/` | Yes: `Devleaps/tempa-codex` (alpha) and, for a transition, `plugin-release-codex`, installed as `tempa@devleaps` from `.agents/plugins/marketplace.json` (since TEMPA-141) |
 | `copilot` | `plugin.json`, `mcp.json`, `com.github.copilot/hooks/hooks.json`, `bin/`, `scripts/` | Yes: `Devleaps/tempa-copilot` (TEMPA-171) and, for a transition, `plugin-release-copilot`, installed as `tempa@devleaps` from `.github/plugin/marketplace.json` (since TEMPA-160) |
-| `gemini-cli` | `gemini-extension.json`, `hooks/hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `plugin-release-gemini-cli`, installed with `gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli` (since TEMPA-151) |
-| `antigravity` | `plugin.json` (Antigravity's schema), `mcp_config.json`, `hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `plugin-release-antigravity`, installed with `agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity` (since TEMPA-178) |
+| `gemini-cli` | `gemini-extension.json`, `hooks/hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `Devleaps/tempa-gemini-cli` (alpha) and, for a transition, `plugin-release-gemini-cli`, installed with `gemini extensions install https://github.com/Devleaps/tempa-gemini-cli` (since TEMPA-151) |
+| `antigravity` | `plugin.json` (Antigravity's schema), `mcp_config.json`, `hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `Devleaps/tempa-antigravity` (alpha) and, for a transition, `plugin-release-antigravity`, installed with `agy plugin install https://github.com/Devleaps/tempa-antigravity` (since TEMPA-178) |
 
 **Claude Code stays byte for byte the same.** `client/test/golden/claude-code-plugin.txt` holds the mode, git
 blob hash and path of every file the plugin had before TEMPA-140, in the format of
@@ -636,20 +636,22 @@ Claude Code goes to `plugin-release`, as before (the step fails if it is missing
 with its bundled CLI and keeps `dist/plugins/` as the artifact `tempa-plugins` (the zip drops the executable
 bits). Nothing else is published until the harness's epic ships.
 
-**Plugin repositories (TEMPA-171).** A spec with a `repo` (Claude Code: `Devleaps/tempa-claude-code`, Copilot:
-`Devleaps/tempa-copilot`) also gets a repository of its own. `--repos-out <dir>` writes its tree: the plugin
-plus `plugins/repos/<harness>/` (the repository's marketplace and README; a file there may not shadow a plugin
-file), checked by `checkRepo`: the marketplace is `devleaps` with one plugin, `tempa`, whose source is `./` (the
-repository root, checked with `claude plugin validate` and a local `claude plugin install` and `copilot plugin
-install`), and the Copilot one passes its schema. Every text file of the tree (the bundled CLI, launchers,
+**Plugin repositories (TEMPA-171).** Every released spec has a `repo` and so a repository of its own:
+`Devleaps/tempa-claude-code`, `Devleaps/tempa-copilot`, and in alpha `Devleaps/tempa-codex`,
+`Devleaps/tempa-gemini-cli` and `Devleaps/tempa-antigravity`. `--repos-out <dir>` writes its tree: the plugin plus
+`plugins/repos/<harness>/` (the repository's marketplace where it has one, README, LICENSE and SECURITY.md; a file
+there may not shadow a plugin file), checked by `checkRepo`: the marketplace is `devleaps` with one plugin, `tempa`,
+whose source is `./` (the repository root, checked with `claude plugin validate` and a local `claude plugin
+install` and `copilot plugin install`), and the Copilot and Codex ones pass their schemas. Gemini CLI and
+Antigravity have no marketplace: their harness installs the repository root, so the manifest must be there. Every
+text file of the tree (the bundled CLI, launchers,
 hooks and manifests included) goes through `publicText` (TEMPA-240): story ids are dropped and `docs/<page>.md`
 links become the public docs (the page when it is published there, else the docs index); `checkRepo` fails the
 build when a story id or a monorepo docs path is still left. `--repos` prints `<harness> <owner/name>`.
 `publish-plugin-repos.yml` (called by `release-cli.yml` on every tag, or by hand) pushes each tree as one commit
 on the repository's `main`, made in a fresh repository so no history of this one goes along, and tags it
-`v<version>`. The marketplaces in this repository point at those repositories; `plugin-release` and
-`plugin-release-copilot` stay for a transition period. Codex, Gemini CLI and Antigravity keep their branches
-until their own repositories follow. See [install.md](install.md#plugin-repositories).
+`v<version>`. The marketplaces in this repository point at those repositories; the `plugin-release-*` branches
+stay for a transition period, for installs made from them. See [install.md](install.md#plugin-repositories).
 
 ### Capability-driven overlays
 
@@ -781,8 +783,9 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
 
 ### Codex (TEMPA-141)
 
-- **Its own marketplace.** `.agents/plugins/marketplace.json` (marketplace `devleaps`, plugin `tempa` from
-  `plugin-release-codex`, `policy.installation: AVAILABLE`). Codex also reads `.claude-plugin/marketplace.json`
+- **Its own marketplace.** `.agents/plugins/marketplace.json` in `Devleaps/tempa-codex` (marketplace `devleaps`,
+  plugin `tempa` from the repository root, `policy.installation: AVAILABLE`); the one in this repository installs
+  from `Devleaps/tempa-codex` too. Codex also reads `.claude-plugin/marketplace.json`
   as a legacy form, whose `tempa` entry is the Claude Code plugin; the `.agents/plugins/` file wins (checked on
   Codex CLI 0.157.1 with a local marketplace that had both, TEMPA-149). The schema is
   `plugins/schema/codex-marketplace.schema.json`.
@@ -822,9 +825,9 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
 ### Gemini CLI (TEMPA-151)
 
 - **No marketplace.** Gemini installs extensions from git: `gemini extensions install
-  https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent` (what `tempa setup --yes` runs). For
-  a `github.com` URL Gemini first looks for a GitHub release named like the ref and then clones; `--consent`
-  answers that question and the install's own. The copy lands in `~/.gemini/extensions/tempa/`, where `tempa
+  https://github.com/Devleaps/tempa-gemini-cli --consent` (what `tempa setup --yes` runs). For a `github.com` URL
+  Gemini first looks at the repository's GitHub releases and otherwise clones; `--consent` answers the install's
+  questions. The copy lands in `~/.gemini/extensions/tempa/`, where `tempa
   setup` and `tempa doctor` find it (doctor starts its launcher). Install steps: [install.md](install.md#gemini-cli).
 - **One hook command for bash and PowerShell.** Gemini runs a hook's single `command` through `bash -c` on
   macOS and Linux and through PowerShell on Windows (`getShellConfiguration` in Gemini's source), so neither the
@@ -842,7 +845,8 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
   "${extensionPath}${/}bin${/}tempa-launch.mjs" mcp --harness gemini-cli` in `${workspacePath}`, so the proxy asks
   for Gemini's profile ([mcp-proxy.md](mcp-proxy.md#gemini-cli)).
 - **Released since TEMPA-151**, after the hook adapter (TEMPA-152): `released: true` in `PLUGIN_SPECS`, so
-  `release-cli.yml` commits it to `plugin-release-gemini-cli` and checks that the Node launcher answers
+  `release-cli.yml` commits it to `plugin-release-gemini-cli` (and `publish-plugin-repos.yml` to
+  `Devleaps/tempa-gemini-cli`) and checks that the Node launcher answers
   `--version` with the bundled CLI, as the `plugins` CI job does on every pull request.
 
 ### Antigravity (TEMPA-177)
@@ -850,8 +854,8 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
 - **One plugin for the CLI, the App and the IDE.** Antigravity installs a plugin folder into
   `~/.gemini/config/plugins/<name>/`, which the `agy` CLI, the App and the standalone IDE all read
   (TEMPA-176). There is no marketplace file to read: `agy plugin install
-  https://github.com/Devleaps/tempa/tree/plugin-release-antigravity` (a GitHub subpath with the release branch), or
-  `agy plugin install <folder>` from a clone. `tempa setup` and `tempa doctor` look for
+  https://github.com/Devleaps/tempa-antigravity` (the plugin's own repository), or `agy plugin install <folder>`
+  from a clone. `tempa setup` and `tempa doctor` look for
   `~/.gemini/config/plugins/tempa/plugin.json` (under `GEMINI_HOME` when it is set) and doctor starts the plugin's
   launcher. Install steps: [install.md](install.md#antigravity).
 - **Not the Gemini extension.** `agy plugin import gemini` moves an extension's MCP servers and skills over but
@@ -902,7 +906,8 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
   PowerShell on the Windows CI job (`client/test/antigravity-surfaces.test.ts`).
 - **Released since TEMPA-178**, once the hook adapter made the harness supported (before, a planned harness failed
   closed and would have blocked every tool call): `released: true` in `PLUGIN_SPECS`, so `release-cli.yml` commits
-  it to `plugin-release-antigravity` and checks that the Node launcher answers `--version`, as the `plugins` CI job
+  it to `plugin-release-antigravity` (and `publish-plugin-repos.yml` to `Devleaps/tempa-antigravity`) and checks
+  that the Node launcher answers `--version`, as the `plugins` CI job
   does on every pull request.
 
 ### Open points for the per-harness plugin stories

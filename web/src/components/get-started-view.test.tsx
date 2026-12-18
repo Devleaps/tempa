@@ -31,13 +31,17 @@ describe("the Get started page", () => {
         "copilot plugin install tempa@devleaps",
         "~/.copilot/installed-plugins/devleaps/tempa/bin/tempa-launch login",
       ],
-      codex: ["codex plugin marketplace add Devleaps/tempa", "codex plugin add tempa@devleaps", "/hooks"],
+      codex: [
+        "codex plugin marketplace add Devleaps/tempa-codex",
+        "codex plugin add tempa@devleaps",
+        "/hooks",
+      ],
       "gemini-cli": [
-        "gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent",
+        "gemini extensions install https://github.com/Devleaps/tempa-gemini-cli --consent",
         "node ~/.gemini/extensions/tempa/bin/tempa-launch.mjs login",
       ],
       antigravity: [
-        "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity",
+        "agy plugin install https://github.com/Devleaps/tempa-antigravity",
         "node ~/.gemini/config/plugins/tempa/bin/tempa-launch.mjs login",
       ],
     };
