@@ -10,8 +10,8 @@ on:
     inputs:
       major:
         description: >-
-          Make this release vN.0.0 instead of the next version from the commits (on main only). TEMPA-347 sets 1
-          at the public release; leave empty otherwise.
+          Make this release vN.0.0 instead of the next version from the commits (on main only), for a major set by
+          hand; leave empty otherwise.
         required: false
         default: ""
 
@@ -150,7 +150,7 @@ jobs:
     # Every image is signed with cosign, keyless (the workflow's OIDC identity through Sigstore), gets an SPDX SBOM
     # from syft as a signed cosign attestation and as a release asset, and SLSA provenance from buildx (mode=max, in
     # the image index). GitHub artifact attestations (provenance and SBOM) need a public repository on our plan, so
-    # they start when the repository is public (TEMPA-347). Verification: docs/releases.md#verifying-a-release.
+    # their steps skip in a private copy. Verification: docs/releases.md#verifying-a-release.
     #
     # One job per service and edition (TEMPA-326), the editions from the version job (scripts/release-editions.sh).
     # `modules` is the build argument TEMPA_MODULES (api/Dockerfile, web/Dockerfile): empty for Community, the
