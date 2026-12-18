@@ -753,9 +753,8 @@ Which versions stay supported, and how a version is deprecated, is in [cli-versi
 Bump `version` in `client/package.json` and in `plugins/overlays/claude-code/.claude-plugin/plugin.json` (the
 build refuses a mismatch), merge, then tag: `git tag cli-v0.2.0 && git push origin cli-v0.2.0`.
 `.github/workflows/release-cli.yml` tests, builds and publishes the package to GitHub Packages, builds every
-harness's plugin with the CLI inside (`node client/build-plugins.mjs --cli client/dist/tempa.js`), and commits
-each released plugin to its own branch (`node client/build-plugins.mjs --released` lists them), and
-`publish-plugin-repos.yml` pushes each to its own repository after the `plugin-release` approval:
+harness's plugin with the CLI inside (`node client/build-plugins.mjs --cli client/dist/tempa.js`), and
+`publish-plugin-repos.yml` pushes each released plugin to its own repository after the `plugin-release` approval:
 `Devleaps/tempa-claude-code`, `Devleaps/tempa-copilot`, and in alpha `Devleaps/tempa-codex`,
 `Devleaps/tempa-gemini-cli` and `Devleaps/tempa-antigravity`. Every plugin is also built and checked on every pull
 request (the `plugins` CI job, artifact `tempa-plugins`). See [harnesses.md](harnesses.md#plugin-packaging).

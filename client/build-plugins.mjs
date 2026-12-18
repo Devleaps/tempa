@@ -2,7 +2,7 @@
 // The build is TypeScript (client/plugins/) that shares the capability matrices with the CLI, so it is bundled
 // with esbuild into a temporary file first; this runs on Node 20 without a TypeScript loader.
 // Usage: node client/build-plugins.mjs [--out <dir>] [--cli client/dist/tempa.js] [--harness <id>]...
-// [--repos-out <dir>] (each plugin repository's tree, TEMPA-171); --released and --repos list without building.
+// [--repos-out <dir>] (each plugin repository's tree); --repos lists them without building.
 import { build } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

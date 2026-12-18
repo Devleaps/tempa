@@ -89,8 +89,8 @@ rest of Tempa's core:
 - **Alpha.** The Codex, Gemini CLI and Antigravity plugins work and are released with every release, but have had
   less use than the Claude Code and Copilot plugins.
 - **Installed from `Devleaps/tempa` before?** Codex's marketplace there now installs from `Devleaps/tempa-codex`.
-  The `plugin-release-gemini-cli` and `plugin-release-antigravity` branches still get every release for a
-  transition period; install again from the new repository to move.
+  The release branches the Gemini CLI and Antigravity plugins were installed from are gone, so those installs get no
+  updates; install again from the new repository.
 
 ## Updates
 
@@ -243,8 +243,7 @@ delete `~/.tempa`.
 ## GitHub Copilot
 
 The Copilot plugin is released with every CLI release to its own repository, `Devleaps/tempa-copilot`
-(TEMPA-171, [Plugin repositories](#plugin-repositories)), and for a transition period still to the
-`plugin-release-copilot` branch (TEMPA-159, TEMPA-160). Maintainers can try a local build with
+([Plugin repositories](#plugin-repositories)). Maintainers can try a local build with
 `copilot plugin install ./dist/plugins/copilot` (it lands in `~/.copilot/installed-plugins/_direct/copilot`; the
 CLI warns that direct installs are deprecated) or for one session with `copilot --plugin-dir
 ./dist/plugins/copilot`.
@@ -514,9 +513,8 @@ node ~/.gemini/extensions/tempa/bin/tempa-launch.mjs login
 
 - For a `github.com` URL Gemini first looks at the repository's GitHub releases (each Tempa release has one,
   `v<version>`), and otherwise clones; `--consent` answers the install's questions, so it runs without a prompt.
-  Gemini installs a copy in `~/.gemini/extensions/tempa/`. Installed from `Devleaps/tempa --ref
-  plugin-release-gemini-cli` before? That branch still gets every release for a transition period; uninstall and
-  install from the new repository to move.
+  Gemini installs a copy in `~/.gemini/extensions/tempa/`. Installed from a release branch of `Devleaps/tempa`
+  before? That branch is gone and gets no updates; uninstall and install from the new repository.
 - **Updates:** `gemini extensions update tempa` (Gemini compares the newest release with the copy). Install with
   `--auto-update` to have Gemini do it itself.
 - The extension's hooks run once it is installed and enabled; Gemini asks for no trust step for an extension's
@@ -622,8 +620,8 @@ git clone --depth 1 https://github.com/Devleaps/tempa-antigravity.git tempa
 agy plugin install ./tempa
 ```
 
-Installed from `Devleaps/tempa/tree/plugin-release-antigravity` before? That branch still gets every release for a
-transition period; install again from the new repository to move.
+Installed from a release branch of `Devleaps/tempa` before? That branch is gone and gets no updates; install again
+from the new repository.
 
 Then log in once, in a terminal:
 
@@ -738,7 +736,7 @@ Built from `plugins/core` and `plugins/overlays/antigravity` (see
 | Symptom | Fix |
 |---------|-----|
 | Every tool call is denied with "Tempa is not running" | Install Node 20+, or install the plugin again |
-| `agy plugin install` fails on the URL | Clone the release branch and `agy plugin install ./tempa` (above) |
+| `agy plugin install` fails on the URL | Clone the plugin repository and `agy plugin install ./tempa` (above) |
 | Tempa's MCP tools show another repo's context, or none | `tempa doctor` (`Antigravity MCP workspace`); start a conversation in the repo's folder and restart the MCP server |
 | Tempa's MCP server is "Blocked by Admin Policy" (Gemini Enterprise) | Your admin's MCP allowlist does not list `tempa_tempa`; whether it can list a local server is open (TEMPA-185) |
 | Nothing from Tempa in the App or the IDE | `tempa doctor` (`Antigravity user-level hooks`, `Antigravity hooks fired`); `tempa setup --yes --harness antigravity` adds Tempa's user-level group ([below](#the-app-the-ide-and-editor-extensions)) |

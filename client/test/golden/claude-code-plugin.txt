@@ -1,6 +1,6 @@
-# The Claude Code plugin as plugins/claude-code held it before TEMPA-140, and as the plugin-release branch holds
-# it (minus README.md and bin/tempa.mjs, which the release adds): mode, git blob hash and path, the format of
-# `git ls-tree -r origin/plugin-release`. Recorded from origin/main at e6e56d0. Change it only on purpose: every
+# The Claude Code plugin as plugins/claude-code held it before the shared plugin build, and as its released tree
+# holds it (minus the repository files and bin/tempa.mjs, which the release adds): mode, git blob hash and path,
+# the format of `git ls-tree -r`. Recorded from origin/main at e6e56d0. Change it only on purpose: every
 # developer's `tempa@devleaps` update gets exactly these files.
 # TEMPA-159: bin/tempa-launch changed on purpose. When it cannot start tempa it now fails closed with exit 2 for
 # every harness but Claude Code; Claude Code's answers (and every other file) are unchanged.

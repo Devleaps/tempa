@@ -32,7 +32,6 @@ import {
   listing,
   loadSchemas,
   pluginRepos,
-  releases,
   writePlugin,
 } from "../plugins/build.js";
 import { ANTIGRAVITY_EVENTS } from "../src/harness/antigravity.js";
@@ -100,29 +99,23 @@ describe("the claude-code plugin", () => {
     );
   });
 
-  it("is released to plugin-release, the other harnesses' plugins to their own branches", () => {
-    expect(releases()).toEqual([
-      "claude-code plugin-release",
-      "codex plugin-release-codex",
-      "copilot plugin-release-copilot",
-      "gemini-cli plugin-release-gemini-cli",
-      "antigravity plugin-release-antigravity",
+  it("releases every harness's plugin to a repository of its own", () => {
+    expect(pluginRepos()).toEqual([
+      "claude-code Devleaps/tempa-claude-code",
+      "codex Devleaps/tempa-codex",
+      "copilot Devleaps/tempa-copilot",
+      "gemini-cli Devleaps/tempa-gemini-cli",
+      "antigravity Devleaps/tempa-antigravity",
     ]);
   });
 });
 
-describe("release branches and marketplaces", () => {
+describe("marketplaces", () => {
   const marketplace = (path: string) =>
     JSON.parse(readFileSync(join(repoRoot, path), "utf8")) as {
       name: string;
       plugins: { name: string; source: { ref?: string } }[];
     };
-
-  it("gives every harness its own release branch", () => {
-    const branches = Object.values(PLUGIN_SPECS).map((s) => s.releaseBranch);
-    expect(new Set(branches).size).toBe(branches.length);
-    expect(PLUGIN_SPECS.copilot.releaseBranch).toBe("plugin-release-copilot");
-  });
 
   it("installs Claude Code's and Copilot's tempa from their own repositories (TEMPA-171)", () => {
     const claude = marketplace(".claude-plugin/marketplace.json");
@@ -449,7 +442,6 @@ describe("the antigravity plugin (TEMPA-177)", () => {
   });
 
   it("is released once the harness is supported (TEMPA-178): before, its hooks would block every tool call", () => {
-    expect(PLUGIN_SPECS.antigravity.releaseBranch).toBe("plugin-release-antigravity");
     expect(PLUGIN_SPECS.antigravity.released).toBe(HARNESSES.antigravity.descriptor.support === "supported");
     expect(PLUGIN_SPECS.antigravity.released).toBe(true);
   });
@@ -815,9 +807,9 @@ describe("build-plugins.mjs", () => {
     const ok = spawnSync(process.execPath, [script, "--out", out], { encoding: "utf8" });
     expect(ok.stderr).toBe("");
     expect(ok.status).toBe(0);
-    expect(ok.stdout).toContain("claude-code: 10 files (released to plugin-release)");
-    expect(ok.stdout).toMatch(/copilot: \d+ files \(released to plugin-release-copilot\)/);
-    expect(ok.stdout).toMatch(/codex: \d+ files \(released to plugin-release-codex\)/);
+    expect(ok.stdout).toContain("claude-code: 10 files (released to Devleaps/tempa-claude-code)");
+    expect(ok.stdout).toMatch(/copilot: \d+ files \(released to Devleaps\/tempa-copilot\)/);
+    expect(ok.stdout).toMatch(/codex: \d+ files \(released to Devleaps\/tempa-codex\)/);
     expect(ok.stdout).toContain("copilot: ");
     expect(statSync(join(out, "gemini-cli/gemini-extension.json")).isFile()).toBe(true);
 
@@ -842,21 +834,7 @@ describe("build-plugins.mjs", () => {
     );
     expect(r.status).toBe(0);
     expect(r.stdout.trim().split("\n")).toHaveLength(1);
-    expect(r.stdout).toMatch(/^gemini-cli: \d+ files \(released to plugin-release-gemini-cli\)/);
-  });
-
-  it("lists the released plugins and their branches for the release workflow, building nothing", () => {
-    const out = tempDir();
-    const r = spawnSync(
-      process.execPath,
-      [join(repoRoot, "client/build-plugins.mjs"), "--released", "--out", out],
-      { encoding: "utf8" },
-    );
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe(
-      "claude-code plugin-release\ncodex plugin-release-codex\ncopilot plugin-release-copilot\n" +
-        "gemini-cli plugin-release-gemini-cli\nantigravity plugin-release-antigravity\n",
-    );
+    expect(r.stdout).toMatch(/^gemini-cli: \d+ files \(released to Devleaps\/tempa-gemini-cli\)/);
   });
 
   it("lists the plugin repositories for the release workflow, building nothing (TEMPA-171)", () => {
@@ -1297,7 +1275,7 @@ describe("plugin repositories (TEMPA-171)", () => {
     expect(release).toContain('[ "$status" != ahead ] && [ "$status" != identical ]');
     const onMain = release.indexOf("- name: Tag is on main");
     expect(onMain).toBeGreaterThan(0);
-    for (const later of ["publish --no-git-checks", 'push -q origin "$branch"', "plugin-repos:"])
+    for (const later of ["publish --no-git-checks", "plugin-repos:"])
       expect(onMain, later).toBeLessThan(release.indexOf(later));
   });
 });
