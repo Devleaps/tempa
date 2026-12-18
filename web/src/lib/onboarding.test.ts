@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Onboarding, OnboardingStep, RoleBinding } from "./api-types";
-import {
-  REFRESH_SECONDS,
-  installPathNote,
-  nextStep,
-  progressLabel,
-  refreshes,
-  seesOnboarding,
-} from "./onboarding";
+import { REFRESH_SECONDS, nextStep, progressLabel, refreshes, seesOnboarding } from "./onboarding";
 
 function step(id: OnboardingStep["id"], done: boolean): OnboardingStep {
   return { id, title: id, done, detail: "" };
@@ -26,7 +19,7 @@ function onboarding(done: boolean[], over: Partial<Onboarding> = {}): Onboarding
   const count = steps.filter((s) => s.done).length;
   return {
     tenant: "acme",
-    install_path: "private-plugin-repos",
+    install_path: "public",
     steps,
     done: count,
     total: steps.length,
@@ -68,12 +61,5 @@ describe("the first-run checklist (TEMPA-106)", () => {
     expect(refreshes(onboarding([true, true, true, true, true, true]))).toBe(false);
     expect(refreshes(onboarding([true, false], { dismissed: true }))).toBe(false);
     expect(REFRESH_SECONDS).toBeLessThanOrEqual(15);
-  });
-
-  it("says the plugin repositories are private until the public launch (TEMPA-116)", () => {
-    const note = installPathNote(onboarding([]));
-    expect(note).toContain("plugin repositories on GitHub are private");
-    expect(note).not.toContain("Devleaps/tempa");
-    expect(installPathNote(onboarding([], { install_path: "public" }))).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import type { Onboarding, OnboardingStep } from "@/lib/api-types";
 import { BFF_PREFIX } from "@/lib/bff";
 import { CONNECT_REPO_HREF, EDIT_CONFIG_HREF } from "@/lib/config-home";
 import { GET_STARTED_HREF } from "@/lib/nav";
-import { REFRESH_SECONDS, installPathNote, nextStep, progressLabel, refreshes } from "@/lib/onboarding";
+import { REFRESH_SECONDS, nextStep, progressLabel, refreshes } from "@/lib/onboarding";
 import { AutoRefresh } from "./auto-refresh";
 import { Badge, Card, Mono, secondaryButtonClass } from "./ui";
 
@@ -46,8 +46,7 @@ function Commands({ lines, label }: { lines: string[]; label: string }) {
   );
 }
 
-function InstallBody({ step, onboarding }: { step: OnboardingStep; onboarding: Onboarding }) {
-  const note = installPathNote(onboarding);
+function InstallBody({ step }: { step: OnboardingStep }) {
   const [inHarness, ...terminal] = step.login ?? [];
   return (
     <>
@@ -65,7 +64,6 @@ function InstallBody({ step, onboarding }: { step: OnboardingStep; onboarding: O
           </div>
         ))}
       </div>
-      {note ? <p className="mt-2 text-xs text-fg-subtle">{note}</p> : null}
       <p className="mt-2 text-sm text-fg-muted">
         Then log in once: in Claude Code run <Mono>{inHarness ?? "/tempa:login"}</Mono>, or in a terminal{" "}
         {terminal.map((c) => (
@@ -79,10 +77,10 @@ function InstallBody({ step, onboarding }: { step: OnboardingStep; onboarding: O
   );
 }
 
-function StepBody({ step, onboarding }: { step: OnboardingStep; onboarding: Onboarding }) {
+function StepBody({ step }: { step: OnboardingStep }) {
   switch (step.id) {
     case "install_and_login":
-      return <InstallBody step={step} onboarding={onboarding} />;
+      return <InstallBody step={step} />;
     case "first_decision":
       return (
         <p className="mt-1 text-sm text-fg-muted">
@@ -204,7 +202,7 @@ export function OnboardingChecklist({ initial }: { initial: Onboarding }) {
               >
                 {step.detail}
               </p>
-              {step.done ? null : <StepBody step={step} onboarding={onboarding} />}
+              {step.done ? null : <StepBody step={step} />}
             </div>
           </li>
         ))}

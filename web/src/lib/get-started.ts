@@ -34,16 +34,8 @@ export interface HarnessGuide {
 /** Full docs on the same host: the public docs route serves docs/install.md (TEMPA-104). */
 export const INSTALL_DOCS = "/docs/install";
 
-/**
- * The plugin repositories on GitHub that are still private: none. Claude Code's and Copilot's are public since TEMPA-110,
- * and Codex, Gemini CLI and Antigravity have repositories of their own since. A repository listed here adds the git
- * credential to its harness's prerequisites.
- */
-export const PRIVATE_PLUGIN_REPOS: readonly string[] = [];
-
 const NODE = "Node.js 20 or newer (`node -v`).";
 const ACCOUNT = "An account on your company's Tempa tenant: you have one, since you are signed in here.";
-const GIT_CREDENTIAL = "A git credential that needs no prompt: `gh auth login`, then `gh auth setup-git`.";
 
 const GUIDES: Omit<HarnessGuide, "name" | "supported">[] = [
   {
@@ -156,19 +148,6 @@ export function harnessGuides(): HarnessGuide[] {
     const harness = HARNESSES.find((h) => h.id === guide.id)!;
     return { ...guide, name: harness.name, supported: harness.supported };
   });
-}
-
-/**
- * The prerequisites, with the git credential when the harness's plugin repository is private. The page does not
- * mention that it is private: access meanwhile is arranged outside the product.
- */
-export function prerequisites(
-  guide: HarnessGuide,
-  privateRepos: readonly string[] = PRIVATE_PLUGIN_REPOS,
-): string[] {
-  return privateRepos.includes(guide.repository)
-    ? [...guide.prerequisites, GIT_CREDENTIAL]
-    : guide.prerequisites;
 }
 
 /**

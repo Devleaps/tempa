@@ -4,7 +4,6 @@ import {
   CHECK_COMMANDS,
   INSTALL_DOCS,
   loginCommand,
-  prerequisites,
   terminalLogin,
   type HarnessGuide,
 } from "@/lib/get-started";
@@ -123,7 +122,7 @@ function HarnessSection({ guide, ...context }: Context & { guide: HarnessGuide }
         <>
           <ol className="flex flex-col gap-5">
             <Step n={1} title="What you need">
-              <Notes items={prerequisites(guide)} />
+              <Notes items={guide.prerequisites} />
             </Step>
             <Step n={2} title="Install">
               <p>In a terminal:</p>
