@@ -6,7 +6,8 @@
 #
 #   scripts/upgrade-test-helm.sh v0.52.2
 #
-# Needs kubectl on a cluster that has ghcr.io/devleaps/tempa-{api,web}:<from> and :ci (CI: kind with both loaded; the
+# Needs kubectl on a cluster that has ghcr.io/devleaps/tempa-community-{api,web}:<from> and :ci, and tempa-{api,web}:<from>
+# for a release from before the Community names (CI: kind with both loaded; the
 # values use pullPolicy Never), helm, docker, curl and python3; for the e2e test also Node and pnpm. The previous
 # chart comes from oci://ghcr.io/devleaps/charts/tempa (run `helm registry login ghcr.io` first while the package is
 # private), or from <from>'s source when that version was never published as a chart; its values are <from>'s
@@ -117,7 +118,7 @@ git -C "$root" show "$from:deploy/helm/ci/kind.yaml" > "$work/kind-from.yaml"
 
 step "Install $from"
 kubectl create namespace "$ns"
-docker run --rm "ghcr.io/devleaps/tempa-api:$from" tempa-admin init-secrets --format env > "$work/tempa.env"
+docker run --rm "ghcr.io/devleaps/tempa-community-api:$from" tempa-admin init-secrets --format env > "$work/tempa.env"
 printf '\nTEMPA_OIDC_CLIENT_SECRET=not-a-real-secret\n' >> "$work/tempa.env"
 kc create secret generic tempa-api --from-env-file="$work/tempa.env"
 grep '^TEMPA_WEB_SESSION_SECRET=' "$work/tempa.env" > "$work/web.env"

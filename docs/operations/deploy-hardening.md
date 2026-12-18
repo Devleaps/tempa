@@ -83,7 +83,7 @@ Tags can be moved; digests cannot. Pin every image by digest and let Renovate or
 
 | Image | Where | Default |
 |-------|-------|-------|
-| `ghcr.io/devleaps/tempa-api`, `ghcr.io/devleaps/tempa-web` | GitOps repo `kustomization.yaml` `images:` | release tag (`vX.Y.Z`), for example set by argocd-image-updater |
+| `ghcr.io/devleaps/tempa-community-api`, `ghcr.io/devleaps/tempa-community-web` | GitOps repo `kustomization.yaml` `images:` | release tag (`vX.Y.Z`), for example set by argocd-image-updater |
 | `clickhouse/clickhouse-server:26.8.28.14` | GitOps repo `clickhouse.yaml` (StatefulSet and views Job) | tag only |
 | `otel/opentelemetry-collector-contrib:0.162.0` | GitOps repo `deployment-otel-collector.yaml` | tag only |
 | `python:3.12-slim`, `ghcr.io/astral-sh/uv:0.8`, `node:22-bookworm-slim` | `api/Dockerfile`, `web/Dockerfile` | tag only |
@@ -497,7 +497,7 @@ spec:
             seccompProfile: { type: RuntimeDefault }
           containers:
             - name: verify
-              image: ghcr.io/devleaps/tempa-api:pr-1
+              image: ghcr.io/devleaps/tempa-community-api:pr-1
               workingDir: /app
               command: ["python", "-m", "tempa_api.audit", "verify"]
               securityContext:
@@ -599,7 +599,7 @@ spec:
             seccompProfile: { type: RuntimeDefault }
           containers:
             - name: purge
-              image: ghcr.io/devleaps/tempa-api:pr-1
+              image: ghcr.io/devleaps/tempa-community-api:pr-1
               workingDir: /app
               command: ["python", "-m", "tempa_api.audit", "purge"]
               securityContext:

@@ -37,9 +37,9 @@ containerSecurityContext:
 
 api:
   image:
-    # -- The edition is the image (README.md "Editions"): ghcr.io/devleaps/tempa-enterprise-api for Enterprise,
-    # with `web.image.repository` on the same edition.
-    repository: ghcr.io/devleaps/tempa-api
+    # -- The edition is the image (README.md "Editions"): the Community image by default; another edition sets
+    # this, `web.image.repository` and both tags to that edition's release.
+    repository: ghcr.io/devleaps/tempa-community-api
     # -- Empty: the chart's appVersion. tempa-api and tempa-web always run the same release.
     tag: ""
     pullPolicy: IfNotPresent
@@ -100,7 +100,7 @@ migrate:
 
 web:
   image:
-    repository: ghcr.io/devleaps/tempa-web
+    repository: ghcr.io/devleaps/tempa-community-web
     tag: ""
     pullPolicy: IfNotPresent
   replicas: 2

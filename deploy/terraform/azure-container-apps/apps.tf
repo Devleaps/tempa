@@ -3,8 +3,8 @@
 # both as tempa-api's init container (every new revision migrates before it serves) and as a Job to run by hand.
 
 locals {
-  api_image = "${var.image_registry}/tempa-api:${var.tempa_version}"
-  web_image = "${var.image_registry}/tempa-web:${var.tempa_version}"
+  api_image = "${var.image_registry}/${var.image_names.api}:${var.tempa_version}"
+  web_image = "${var.image_registry}/${var.image_names.web}:${var.tempa_version}"
   api_name  = "${var.name}-api"
   web_name  = "${var.name}-web"
   otel_name = "${var.name}-otel"

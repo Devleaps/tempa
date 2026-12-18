@@ -64,9 +64,8 @@ backup cannot be read.
 
 ## Editions
 
-Every release has images per edition, with the same tags ([releases.md](../../../docs/releases.md#images)):
-`tempa-community-*` (no modules), `tempa-enterprise-*` (the enterprise modules, active with a licence) and
-`tempa-cloud-*`. `compose.yaml` keeps running `tempa-api` and `tempa-web`. To run Enterprise, name its images in a
+`compose.yaml` runs the Community images, `tempa-community-api` and `tempa-community-web`
+([releases.md](../../../docs/releases.md#images)). To run Enterprise, name its images in a
 `compose.override.yaml` next to `compose.yaml` (the same file as for the licence below; `api` and `migrate` share
 the api image), then `docker compose up -d`:
 
@@ -81,7 +80,7 @@ services:
 ```
 
 `upgrade.sh` keeps working: it changes `TEMPA_VERSION` in `.env`, which the override reads. `install.sh` runs
-`tempa-admin` from `tempa-api` for the secrets; that is the same in every edition.
+`tempa-admin` from the Community api image for the secrets; that is the same in every edition.
 
 ## Enterprise licence
 
@@ -113,14 +112,14 @@ tempa_api.licence verify /etc/tempa/licence/licence`.
 
 ## How it fits together
 
-| Service                                           | Image                        | Notes                                                                                                                                                                                                            |
-| ------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `caddy`                                           | `caddy`                      | ports 80 and 443; TLS; tempa-api gets `/v1/`, `/.well-known/` (except `security.txt`), `/device`, `/mcp`, `/healthz`, `/readyz`, tempa-web the rest. No access log: tempa-api logs requests with tokens redacted |
-| `api`                                             | `ghcr.io/devleaps/tempa-api` | connects as `tempa_app` (rows only, row-level security applies)                                                                                                                                                  |
-| `web`                                             | `ghcr.io/devleaps/tempa-web` | calls tempa-api inside the Compose network                                                                                                                                                                       |
-| `migrate`                                         | the tempa-api image          | `tempa-admin migrate` as the owner `tempa_owner`; run by the scripts                                                                                                                                             |
-| `postgres`                                        | `postgres:16-alpine`         | creates both logins and the database on its first start (`postgres-init.sh`)                                                                                                                                     |
-| `otel-collector`, `clickhouse`, `clickhouse-init` | profile `clickhouse`         | only with `TEMPA_TELEMETRY_STORE=clickhouse`; `clickhouse-init` applies `deploy/clickhouse/views.sql`                                                                                                            |
+| Service                                           | Image                                  | Notes                                                                                                                                                                                                            |
+| ------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `caddy`                                           | `caddy`                                | ports 80 and 443; TLS; tempa-api gets `/v1/`, `/.well-known/` (except `security.txt`), `/device`, `/mcp`, `/healthz`, `/readyz`, tempa-web the rest. No access log: tempa-api logs requests with tokens redacted |
+| `api`                                             | `ghcr.io/devleaps/tempa-community-api` | connects as `tempa_app` (rows only, row-level security applies)                                                                                                                                                  |
+| `web`                                             | `ghcr.io/devleaps/tempa-community-web` | calls tempa-api inside the Compose network                                                                                                                                                                       |
+| `migrate`                                         | the tempa-api image                    | `tempa-admin migrate` as the owner `tempa_owner`; run by the scripts                                                                                                                                             |
+| `postgres`                                        | `postgres:16-alpine`                   | creates both logins and the database on its first start (`postgres-init.sh`)                                                                                                                                     |
+| `otel-collector`, `clickhouse`, `clickhouse-init` | profile `clickhouse`                   | only with `TEMPA_TELEMETRY_STORE=clickhouse`; `clickhouse-init` applies `deploy/clickhouse/views.sql`                                                                                                            |
 
 tempa-api, tempa-web and the collector run with a read-only root filesystem, no capabilities and
 `no-new-privileges`. Telemetry goes to tempa-api's own Postgres by default; with ClickHouse, the collector writes
