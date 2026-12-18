@@ -1,7 +1,7 @@
 {
   "name": "tempa",
   "displayName": "Tempa",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Your company's standards, skills, guardrails and shared context from Tempa in every Claude Code session. Carries the tempa CLI; log in with /tempa:login.",
   "author": {
     "name": "Devleaps"

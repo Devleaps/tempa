@@ -754,11 +754,11 @@ Bump `version` in `client/package.json` and in `plugins/overlays/claude-code/.cl
 build refuses a mismatch), merge, then tag: `git tag cli-v0.2.0 && git push origin cli-v0.2.0`.
 `.github/workflows/release-cli.yml` tests, builds and publishes the package to GitHub Packages, builds every
 harness's plugin with the CLI inside (`node client/build-plugins.mjs --cli client/dist/tempa.js`), and commits
-each released plugin to its own branch (`node client/build-plugins.mjs --released` lists them): Claude Code's
-to `plugin-release`, which `tempa@devleaps` installs from, and GitHub Copilot's to `plugin-release-copilot`
-(Copilot's `tempa@devleaps`, since TEMPA-160). The other harnesses' plugins are built and checked on every pull request
-(the `plugins` CI job, artifact `tempa-plugins`) but not released until their epics ship. See
-[harnesses.md](harnesses.md#plugin-packaging).
+each released plugin to its own branch (`node client/build-plugins.mjs --released` lists them), and
+`publish-plugin-repos.yml` pushes each to its own repository after the `plugin-release` approval:
+`Devleaps/tempa-claude-code`, `Devleaps/tempa-copilot`, and in alpha `Devleaps/tempa-codex`,
+`Devleaps/tempa-gemini-cli` and `Devleaps/tempa-antigravity`. Every plugin is also built and checked on every pull
+request (the `plugins` CI job, artifact `tempa-plugins`). See [harnesses.md](harnesses.md#plugin-packaging).
 
 The same tag also runs `.github/workflows/build-binaries.yml`. It builds the standalone binary for every
 platform, with Node inside, and keeps the binaries, their checksums and SBOMs as workflow artifacts only. It

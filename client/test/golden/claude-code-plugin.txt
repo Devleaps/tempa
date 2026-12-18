@@ -40,7 +40,8 @@
 # fix/claude-code-decide-budget: hooks/hooks.json changed on purpose: PreToolUse and PostToolUse time out after 10 s
 # (was 5 s), so a /v1/decide budget of 3 s fits inside the hook's deadline on a slow first connection.
 # 0.1.13: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.13.
-100644 86a3cbf25ddeb6aaedb8a42b879d9c963f954ce9 .claude-plugin/plugin.json
+# 0.1.14: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.14.
+100644 064072b1470d6e8a1b4ed6809d9931c3d6b2911b .claude-plugin/plugin.json
 100644 98536441e46dc35a6c2f217d57e8101d7cc2b1ed .mcp.json
 100755 0bef57d850d2f4354bfcff7da2ccf4229a6a60fb bin/tempa-launch
 100644 56fb5828175d824f7361dc57227a5257b394a723 bin/tempa-launch.cmd
