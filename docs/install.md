@@ -4,9 +4,9 @@ For GitHub Copilot (Copilot CLI and VS Code), see [GitHub Copilot](#github-copil
 see [Codex](#codex); for the Gemini CLI, see [Gemini CLI](#gemini-cli); for Google Antigravity (the `agy` CLI,
 the App and the IDE), see [Antigravity](#antigravity).
 
-Claude Code and GitHub Copilot install from public repositories. Codex, Gemini CLI and Antigravity are in early
-access: their plugins install from a private Devleaps repository, so you need access granted by Devleaps first
-(ask us at hello@devleaps.nl).
+Every plugin installs from a public repository of its own ([Plugin repositories](#plugin-repositories)). Codex,
+Gemini CLI and Antigravity are in alpha: they work and are released with every release, but have had less use than
+Claude Code and GitHub Copilot.
 
 With the `tempa` CLI already in your terminal, `tempa setup` finds the coding harnesses on your machine, shows
 what Tempa supports in each and prints the plugin install commands below for every supported one;
@@ -71,21 +71,26 @@ Inside Claude Code you need nothing else. For `tempa status`, `tempa doctor` and
 
 ## Plugin repositories
 
-The Claude Code and GitHub Copilot plugins each have a public repository of their own, which holds only the
-released plugin:
+Every plugin has a public repository of its own, which holds only the released plugin, under the EUPL-1.2 like the
+rest of Tempa's core:
 
 | Repository | Marketplace file | Plugin |
 |------------|------------------|--------|
 | `Devleaps/tempa-claude-code` | `.claude-plugin/marketplace.json` | `tempa@devleaps`, the Claude Code plugin at the root |
 | `Devleaps/tempa-copilot` | `.github/plugin/marketplace.json` | `tempa@devleaps`, the Copilot plugin at the root |
+| `Devleaps/tempa-codex` (alpha) | `.agents/plugins/marketplace.json` | `tempa@devleaps`, the Codex plugin at the root |
+| `Devleaps/tempa-gemini-cli` (alpha) | none: Gemini installs the repository | the Gemini CLI extension at the root |
+| `Devleaps/tempa-antigravity` (alpha) | none: Antigravity installs the repository | the Antigravity plugin at the root |
 
-- **Access.** Anyone can add the marketplace and install the plugin; using it needs an account on a Tempa tenant.
+- **Access.** Anyone can install the plugins; using one needs an account on a Tempa tenant.
 - **Checksum.** Each release has a GitHub Release `v<version>` in each repository, with the SHA-256 of
   `bin/tempa.mjs` in its notes and as `tempa.mjs.sha256`; compare it with `sha256sum bin/tempa.mjs` in an
   installed plugin.
-- **Early access.** The Codex, Gemini CLI and Antigravity plugins do not have a public repository yet. They
-  install from a private Devleaps repository, so a developer needs access granted by Devleaps first: ask us at
-  hello@devleaps.nl.
+- **Alpha.** The Codex, Gemini CLI and Antigravity plugins work and are released with every release, but have had
+  less use than the Claude Code and Copilot plugins.
+- **Installed from `Devleaps/tempa` before?** Codex's marketplace there now installs from `Devleaps/tempa-codex`.
+  The `plugin-release-gemini-cli` and `plugin-release-antigravity` branches still get every release for a
+  transition period; install again from the new repository to move.
 
 ## Updates
 
@@ -384,18 +389,16 @@ Built from `plugins/core` and `plugins/overlays/copilot` (see [harnesses.md](har
 
 ## Codex
 
-**Early access.** The Codex plugin installs from the private `Devleaps/tempa`, so you need read access granted
-by Devleaps first (ask us at hello@devleaps.nl).
+**Alpha.** The Codex plugin works and is released with every release, but has had less use than the Claude Code
+and Copilot plugins.
 
-The Codex plugin is released with every CLI release to the `plugin-release-codex` branch (TEMPA-141); the
-first release after TEMPA-141 creates that branch. You need Node.js 20 or newer, read access to
-`Devleaps/tempa` and a git credential that needs no prompt (`gh auth login`, then `gh auth setup-git`).
-`tempa setup --yes` adds the marketplace for you.
+The Codex plugin is released with every CLI release to its own repository, `Devleaps/tempa-codex` (TEMPA-141).
+You need Node.js 20 or newer. `tempa setup --yes` adds the marketplace for you.
 
 ### Install
 
 ```sh
-codex plugin marketplace add Devleaps/tempa
+codex plugin marketplace add Devleaps/tempa-codex
 codex plugin add tempa@devleaps
 ```
 
@@ -406,11 +409,11 @@ terminal:
 "$(ls -d ~/.codex/plugins/cache/devleaps/tempa/*/ | sort -V | tail -n 1)bin/tempa-launch" login
 ```
 
-- Codex reads the marketplace from `.agents/plugins/marketplace.json` (before the Claude Code plugin's
-  `.claude-plugin/marketplace.json`), whose `tempa` entry installs the Codex plugin from the
-  `plugin-release-codex` branch, cloned with your git credential. The name is the same as in Claude Code and Copilot,
+- Codex reads the marketplace from `.agents/plugins/marketplace.json` in `Devleaps/tempa-codex`, whose `tempa`
+  entry installs the plugin at the repository's root. The name is the same as in Claude Code and Copilot,
   `tempa@devleaps`, so a repo's `.codex/config.toml` can switch it on with `[plugins."tempa@devleaps"]`,
-  `enabled = true`.
+  `enabled = true`. The marketplace in `Devleaps/tempa`, for installs made from it, installs from
+  `Devleaps/tempa-codex` too.
 - Codex installs the plugin in `~/.codex/plugins/cache/devleaps/tempa/<version>/` (`CODEX_HOME` moves
   `~/.codex`). The plugin's onboarding skill tells the agent the login command above when Tempa is not logged
   in. For `tempa` in your terminal, copy the wrapper once:
@@ -487,21 +490,20 @@ Built from `plugins/core` and `plugins/overlays/codex` (see [harnesses.md](harne
 | Every tool call is denied with "Tempa is not running" | As for Claude Code: install Node 20+, or update the plugin (`codex plugin add tempa@devleaps`) |
 | Tempa's hooks do not run at all | Trust them in `/hooks` (again when Codex asks after a plugin update), and check that `[features]` does not set `hooks = false` |
 | The `tempa` MCP server does not start in Codex | Codex starts it with a small environment (`HOME`, `PATH`, `USER`, …) in the session's folder, from the `command` in `[mcp_servers.tempa]`: run that command with `mcp --harness codex` yourself. A `tempa` on your PATH older than the plugin (`tempa --version`) does not know `--harness`; update it, or run `tempa sync --harness codex` with the newer CLI |
-| `codex plugin marketplace add` fails | Read access to `Devleaps/tempa` and `gh auth setup-git` |
+| `codex plugin marketplace add` fails | Check that GitHub answers (`git ls-remote https://github.com/Devleaps/tempa-codex`) |
 | Nothing from Tempa in the Codex IDE extension | Run `tempa sync --harness codex` in a repo (it writes `~/.codex/hooks.json` and the MCP server into `~/.codex/config.toml`), trust Tempa's hooks in `/hooks`, and check `tempa doctor` (`Codex hooks (IDE extension)`). A `~/.codex/hooks.json` of your own is left alone: move your hooks into `~/.codex/config.toml` |
-| **Checked on Codex CLI 0.157.1 (TEMPA-149)** | `.agents/plugins/marketplace.json` wins over `.claude-plugin/marketplace.json`; a `url` source with `ref` installs that branch of the private repository; the CLI runs a marketplace plugin's hooks (with `.codex-plugin/plugin.json`), through a shell with `PLUGIN_ROOT` set. Not yet: `plugin-release-codex` itself, which the first release after TEMPA-141 creates |
+| **Checked on Codex CLI 0.157.1 (TEMPA-149)** | `.agents/plugins/marketplace.json` wins over `.claude-plugin/marketplace.json`; a `url` source with `ref` installs that branch of a repository; the CLI runs a marketplace plugin's hooks (with `.codex-plugin/plugin.json`), through a shell with `PLUGIN_ROOT` set. **To verify:** that `Devleaps/tempa-codex`'s marketplace, whose `tempa` entry has the source `./` (the repository root), installs the plugin |
 
 ## Gemini CLI
 
-**Early access.** The Gemini extension installs from the private `Devleaps/tempa`, so you need read access
-granted by Devleaps first (ask us at hello@devleaps.nl).
+**Alpha.** The Gemini extension works and is released with every release, but has had less use than the Claude
+Code and Copilot plugins.
 
-The Gemini extension is released with every CLI release to the `plugin-release-gemini-cli` branch (TEMPA-151).
-Gemini has no marketplace file: the extension is installed from git, with read access to `Devleaps/tempa`
-(`gh auth setup-git`, or `GITHUB_TOKEN`, which Gemini puts into the clone URL):
+The Gemini extension is released with every CLI release to its own repository, `Devleaps/tempa-gemini-cli`
+(TEMPA-151). Gemini has no marketplace file: it installs the repository itself.
 
 ```sh
-gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent
+gemini extensions install https://github.com/Devleaps/tempa-gemini-cli --consent
 ```
 
 `tempa setup --yes` runs the same. Then log in once, in a terminal:
@@ -510,10 +512,12 @@ gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release
 node ~/.gemini/extensions/tempa/bin/tempa-launch.mjs login
 ```
 
-- `--ref` takes the release branch. For a `github.com` URL Gemini first looks for a GitHub release of that name,
-  finds none, and then clones (`--consent` answers that question and the install's own, so it runs without a
-  prompt). Gemini installs a copy in `~/.gemini/extensions/tempa/`.
-- **Updates:** `gemini extensions update tempa` (Gemini compares the branch's head with the copy). Install with
+- For a `github.com` URL Gemini first looks at the repository's GitHub releases (each Tempa release has one,
+  `v<version>`), and otherwise clones; `--consent` answers the install's questions, so it runs without a prompt.
+  Gemini installs a copy in `~/.gemini/extensions/tempa/`. Installed from `Devleaps/tempa --ref
+  plugin-release-gemini-cli` before? That branch still gets every release for a transition period; uninstall and
+  install from the new repository to move.
+- **Updates:** `gemini extensions update tempa` (Gemini compares the newest release with the copy). Install with
   `--auto-update` to have Gemini do it itself.
 - The extension's hooks run once it is installed and enabled; Gemini asks for no trust step for an extension's
   hooks (only a project's own hooks are fingerprinted). `gemini extensions disable tempa` switches it off, per user
@@ -588,35 +592,38 @@ Built from `plugins/core` and `plugins/overlays/gemini-cli` (see [harnesses.md](
 | Symptom | Fix |
 |---------|-----|
 | Every tool call is denied with "Tempa is not running" | Install Node 20+, or `gemini extensions update tempa` |
-| `gemini extensions install` fails to clone | Read access to `Devleaps/tempa` and `gh auth setup-git`, or `GITHUB_TOKEN` in the environment |
+| `gemini extensions install` fails | Check that GitHub answers (`git ls-remote https://github.com/Devleaps/tempa-gemini-cli`) |
 | Tempa's hooks do not run at all | `gemini extensions list` shows Tempa enabled; `hooksConfig.enabled` is not `false` in your settings |
-| **To verify on a real Gemini CLI (TEMPA-158)** | That `--ref plugin-release-gemini-cli --consent` clones without a prompt; that the hooks run without a trust step; that `node` is on the hook's PATH in every install (npm, Homebrew, the standalone build); how long the extra Node start takes on Windows |
+| **To verify on a real Gemini CLI (TEMPA-158)** | That the install from `Devleaps/tempa-gemini-cli` with `--consent` runs without a prompt and takes the newest release; that the hooks run without a trust step; that `node` is on the hook's PATH in every install (npm, Homebrew, the standalone build); how long the extra Node start takes on Windows |
 
 ## Antigravity
 
-**Early access.** The Antigravity plugin installs from the private `Devleaps/tempa`, so you need read access
-granted by Devleaps first (ask us at hello@devleaps.nl).
+**Alpha.** The Antigravity plugin works and is released with every release, but has had less use than the Claude
+Code and Copilot plugins.
 
-The Antigravity plugin is released with every CLI release to the `plugin-release-antigravity` branch (TEMPA-177,
-TEMPA-178). At the start of every session Tempa renders the profile's standards, skills, commands (as skills) and
+The Antigravity plugin is released with every CLI release to its own repository, `Devleaps/tempa-antigravity`
+(TEMPA-177, TEMPA-178). At the start of every session Tempa renders the profile's standards, skills, commands (as skills) and
 agents into the repo's `.agents/` folder, kept out of git (TEMPA-180, [cli.md](cli.md#rendering-into-antigravity));
 `tempa sync --harness antigravity` does the same from a terminal. A policy that asks becomes a deny that says how
 to go on (TEMPA-179).
 
 One plugin serves the `agy` CLI, the Antigravity App and the Antigravity IDE: all three read plugins from
-`~/.gemini/config/plugins/`. You need Node.js 20 or newer and read access to `Devleaps/tempa`.
+`~/.gemini/config/plugins/`. You need Node.js 20 or newer.
 
 ```sh
-agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity
+agy plugin install https://github.com/Devleaps/tempa-antigravity
 ```
 
-`tempa setup --yes` runs the same. When the private repository does not install from the URL, clone the release
-branch and install the folder:
+`tempa setup --yes` runs the same. When `agy` does not install from the URL, clone the repository and install the
+folder:
 
 ```sh
-git clone --branch plugin-release-antigravity --depth 1 https://github.com/Devleaps/tempa.git tempa
+git clone --depth 1 https://github.com/Devleaps/tempa-antigravity.git tempa
 agy plugin install ./tempa
 ```
+
+Installed from `Devleaps/tempa/tree/plugin-release-antigravity` before? That branch still gets every release for a
+transition period; install again from the new repository to move.
 
 Then log in once, in a terminal:
 
@@ -634,7 +641,7 @@ node ~/.gemini/config/plugins/tempa/bin/tempa-launch.mjs login
   `~/.gemini/config/plugins/tempa/`.
 - `agy plugin list` shows the plugin; `/hooks` in the CLI shows Tempa's hook group `tempa` (one `tempa` group, also
   when the user-level group of the same name is there too; both run).
-- Checked with `agy` 1.5.2 on macOS (TEMPA-185): the CLI cloned the private repository from a GitHub subpath URL
+- Checked with `agy` 1.5.2 on macOS (TEMPA-185): the CLI cloned a private repository from a GitHub subpath URL
   with the developer's own git credentials; `agy plugin validate --strict` passes the plugin; its hooks run with
   the `node` of the CLI's `PATH`. `agy` updates itself in the background: an old install reported its old version
   on the first run and was on the newest the next.
@@ -735,7 +742,7 @@ Built from `plugins/core` and `plugins/overlays/antigravity` (see
 | Tempa's MCP tools show another repo's context, or none | `tempa doctor` (`Antigravity MCP workspace`); start a conversation in the repo's folder and restart the MCP server |
 | Tempa's MCP server is "Blocked by Admin Policy" (Gemini Enterprise) | Your admin's MCP allowlist does not list `tempa_tempa`; whether it can list a local server is open (TEMPA-185) |
 | Nothing from Tempa in the App or the IDE | `tempa doctor` (`Antigravity user-level hooks`, `Antigravity hooks fired`); `tempa setup --yes --harness antigravity` adds Tempa's user-level group ([below](#the-app-the-ide-and-editor-extensions)) |
-| **Still to check (TEMPA-208)** | That `/tree/plugin-release-antigravity` installs once the branch exists (a subpath of the private repository cloned fine); which surfaces besides the CLI run plugin hooks (the docs list them for the CLI only); that `node` is on the hook's PATH in the App; how the hook line is run on Windows |
+| **Still to check (TEMPA-208)** | That `agy plugin install https://github.com/Devleaps/tempa-antigravity` installs the repository root (a subpath of a private repository cloned fine); which surfaces besides the CLI run plugin hooks (the docs list them for the CLI only); that `node` is on the hook's PATH in the App; how the hook line is run on Windows |
 
 ### The App, the IDE and editor extensions
 
@@ -749,8 +756,8 @@ tempa setup --yes --harness antigravity
 ```
 
 - **With `agy`** it installs the plugin as above. **Without `agy`** (the App or the IDE alone) it clones the
-  release branch into the plugins folder:
-  `git clone --branch plugin-release-antigravity --depth 1 https://github.com/Devleaps/tempa.git ~/.gemini/config/plugins/tempa`.
+  plugin repository into the plugins folder:
+  `git clone --depth 1 https://github.com/Devleaps/tempa-antigravity.git ~/.gemini/config/plugins/tempa`.
   Restart the App or the IDE afterwards. Once Tempa is listed in the App's Marketplace, install it there instead.
 - **Where the App or the IDE is installed**, it adds a `tempa` group to `~/.gemini/config/hooks.json` with the
   plugin's own hook lines, pointed at the installed plugin's launcher by its absolute path:

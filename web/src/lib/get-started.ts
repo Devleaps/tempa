@@ -35,10 +35,11 @@ export interface HarnessGuide {
 export const INSTALL_DOCS = "/docs/install";
 
 /**
- * The plugin repositories on GitHub that are still private. Claude Code's and Copilot's are public since TEMPA-110;
- * Codex, Gemini CLI and Antigravity install from the monorepo until they have repositories of their own.
+ * The plugin repositories on GitHub that are still private: none. Claude Code's and Copilot's are public since TEMPA-110,
+ * and Codex, Gemini CLI and Antigravity have repositories of their own since. A repository listed here adds the git
+ * credential to its harness's prerequisites.
  */
-export const PRIVATE_PLUGIN_REPOS: readonly string[] = ["Devleaps/tempa"];
+export const PRIVATE_PLUGIN_REPOS: readonly string[] = [];
 
 const NODE = "Node.js 20 or newer (`node -v`).";
 const ACCOUNT = "An account on your company's Tempa tenant: you have one, since you are signed in here.";
@@ -92,8 +93,8 @@ const GUIDES: Omit<HarnessGuide, "name" | "supported">[] = [
   {
     id: "codex",
     prerequisites: ["The Codex CLI (checked with 0.157.1).", NODE, ACCOUNT],
-    repository: "Devleaps/tempa",
-    install: ["codex plugin marketplace add Devleaps/tempa", "codex plugin add tempa@devleaps"],
+    repository: "Devleaps/tempa-codex",
+    install: ["codex plugin marketplace add Devleaps/tempa-codex", "codex plugin add tempa@devleaps"],
     installNotes: [
       "Or, in Codex, open `/plugins`, choose the Devleaps marketplace and install Tempa.",
       "Trust the hooks: Codex does not run hooks until you have reviewed and trusted them. Run `/hooks` in Codex and trust Tempa's; until then Tempa's guardrails do not run.",
@@ -113,12 +114,10 @@ const GUIDES: Omit<HarnessGuide, "name" | "supported">[] = [
       NODE,
       ACCOUNT,
     ],
-    repository: "Devleaps/tempa",
-    install: [
-      "gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent",
-    ],
+    repository: "Devleaps/tempa-gemini-cli",
+    install: ["gemini extensions install https://github.com/Devleaps/tempa-gemini-cli --consent"],
     installNotes: [
-      "Gemini has no marketplace file: the extension is installed from git (`GITHUB_TOKEN` in the environment works as well as `gh auth setup-git`). Install with `--auto-update` to have Gemini update it.",
+      "Gemini has no marketplace file: the extension is installed from its repository with git. Install with `--auto-update` to have Gemini update it.",
     ],
     login: "node ~/.gemini/extensions/tempa/bin/tempa-launch.mjs login",
     loginWhere: "in a terminal",
@@ -135,11 +134,11 @@ const GUIDES: Omit<HarnessGuide, "name" | "supported">[] = [
       NODE,
       ACCOUNT,
     ],
-    repository: "Devleaps/tempa",
-    install: ["agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity"],
+    repository: "Devleaps/tempa-antigravity",
+    install: ["agy plugin install https://github.com/Devleaps/tempa-antigravity"],
     installNotes: [
       "Do not use `agy plugin import gemini` for Tempa: it copies the Gemini extension without its hooks, so Tempa's guardrails would be missing.",
-      "When the private repository does not install from the URL, clone the release branch and install the folder: `git clone --branch plugin-release-antigravity --depth 1 https://github.com/Devleaps/tempa.git tempa`, then `agy plugin install ./tempa`.",
+      "Without `agy` (the App or the IDE alone), clone the repository into the plugins folder and restart: `git clone --depth 1 https://github.com/Devleaps/tempa-antigravity.git ~/.gemini/config/plugins/tempa`.",
     ],
     login: "node ~/.gemini/config/plugins/tempa/bin/tempa-launch.mjs login",
     loginWhere: "in a terminal",

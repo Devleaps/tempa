@@ -41,7 +41,12 @@ import {
   lockdownPack,
 } from "../lockdown/copilot.js";
 import { GEMINI_SYSTEM_DIRS, geminiLockdownPack } from "../lockdown/gemini.js";
-import { CLAUDE_CODE_PLUGIN_REPO, COPILOT_PLUGIN_REPO } from "../setup.js";
+import {
+  CLAUDE_CODE_PLUGIN_REPO,
+  CODEX_PLUGIN_REPO,
+  COPILOT_PLUGIN_REPO,
+  GEMINI_PLUGIN_REPO,
+} from "../setup.js";
 
 /**
  * Folders where Claude Code, Copilot, Codex and the Gemini CLI read managed settings, policy hooks, requirements
@@ -259,7 +264,7 @@ function lockdownCodex(ctx: Context, args: ParsedArgs, tempaPath: string, out: s
   const files = codexLockdownPack({
     tempaPath,
     ...(windows ? { tempaPathWindows: windows } : {}),
-    marketplaceUrl: "https://github.com/Devleaps/tempa.git",
+    marketplaceUrl: `https://github.com/${CODEX_PLUGIN_REPO}.git`,
     marketplace: "devleaps",
     strictMarketplaces: args.options["strict-marketplaces"] === true,
     onlyTempaMcp: args.options["only-tempa-mcp"] === true,
@@ -386,7 +391,7 @@ function lockdownGemini(ctx: Context, args: ParsedArgs, tempaPath: string, out: 
   const files = geminiLockdownPack({
     tempaPath,
     tempaPathWindows: stringOption(args, "tempa-path-windows"),
-    extensionSource: "https://github.com/Devleaps/tempa",
+    extensionSource: `https://github.com/${GEMINI_PLUGIN_REPO}`,
     onlyTempaMcp: args.options["only-tempa-mcp"] === true,
     strictExtensions: args.options["strict-extensions"] === true,
   });

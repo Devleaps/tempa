@@ -2,12 +2,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DOC_PAGES } from "@/lib/docs";
 import { WHY_HUB, WHY_PAGES, type WhyPage } from "@/lib/positioning";
-import { EARLY_ACCESS_NOTE, HARNESSES, LOCK_DOWN_NOTE, PRODUCT } from "@/lib/product";
+import { ALPHA_NOTE, HARNESSES, LOCK_DOWN_NOTE, PRODUCT } from "@/lib/product";
 import { CLIENT_SIDE_NOTE, SECURITY_MEASURES } from "@/lib/trust";
 
 /**
  * The public pages' claims about harnesses match the code (TEMPA-284): lock-down packs as `tempa lockdown` writes
- * them, early access where the plugin installs from a private repository, and one list of harnesses on the home
+ * them, alpha where a harness has had less use (each in the README of its own repository), and one list of
+ * harnesses on the home
  * page and in the docs index.
  */
 
@@ -18,7 +19,7 @@ const LIST: readonly {
   id: string;
   name: string;
   supported: boolean;
-  earlyAccess: boolean;
+  alpha: boolean;
   lockDown: "pack" | "advisory" | null;
 }[] = HARNESSES;
 
@@ -114,12 +115,13 @@ describe("harnesses in the docs index (TEMPA-284, TEMPA-268)", () => {
     for (const name of supported) expect(PRODUCT.description).toContain(name);
   });
 
-  it("marks the harnesses that install from a private repository as early access", () => {
-    const early = LIST.filter((h) => h.earlyAccess).map((h) => h.id);
-    expect(early.sort()).toEqual(["antigravity", "codex", "gemini-cli"]);
-    expect(EARLY_ACCESS_NOTE).toMatch(/access granted by Devleaps/);
+  it("marks Codex, Gemini CLI and Antigravity as alpha, with no access to ask for", () => {
+    const alpha = LIST.filter((h) => h.alpha).map((h) => h.id);
+    expect(alpha.sort()).toEqual(["antigravity", "codex", "gemini-cli"]);
+    expect(ALPHA_NOTE).toMatch(/ in alpha: /);
+    expect(ALPHA_NOTE).not.toMatch(/access|Devleaps|private/);
     const install = DOC_PAGES.find((p) => p.slug === "install")!.summary;
-    expect(install).toMatch(/early access/);
+    expect(install).toMatch(/ in alpha;/);
   });
 
   it("says the same in the install guide", () => {
@@ -127,7 +129,7 @@ describe("harnesses in the docs index (TEMPA-284, TEMPA-268)", () => {
     for (const heading of ["## Codex", "## Gemini CLI", "## Antigravity"]) {
       const section = install.slice(install.indexOf(`\n${heading}\n`) + 1);
       const body = section.slice(heading.length, section.indexOf("\n## ", heading.length));
-      expect(body.split("\n").slice(0, 6).join(" "), heading).toMatch(/early access/i);
+      expect(body.split("\n").slice(0, 6).join(" "), heading).toMatch(/\balpha\b/i);
     }
   });
 });

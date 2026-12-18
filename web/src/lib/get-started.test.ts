@@ -73,16 +73,28 @@ describe("the Get started guides", () => {
     }
   });
 
-  it("ask for a git credential where the plugin still comes from the private monorepo, without saying it is", () => {
-    const fromMonorepo = harnessGuides().filter((g) => g.repository === "Devleaps/tempa");
-    expect(fromMonorepo.map((g) => g.id)).toEqual(["codex", "gemini-cli", "antigravity"]);
-    for (const guide of fromMonorepo) {
-      const text = prerequisites(guide).join(" ");
-      expect(text, guide.id).toContain("gh auth setup-git");
-      expect(text, guide.id).not.toContain("private");
-      expect(text, guide.id).not.toContain("ask your Tempa admin");
+  it("install every plugin from its own public repository, with no git credential to set up", () => {
+    const guides = harnessGuides();
+    expect(guides.map((g) => [g.id, g.repository])).toEqual([
+      ["claude-code", "Devleaps/tempa-claude-code"],
+      ["copilot", "Devleaps/tempa-copilot"],
+      ["codex", "Devleaps/tempa-codex"],
+      ["gemini-cli", "Devleaps/tempa-gemini-cli"],
+      ["antigravity", "Devleaps/tempa-antigravity"],
+    ]);
+    for (const guide of guides) {
+      expect(prerequisites(guide), guide.id).toEqual(guide.prerequisites);
+      expect(guide.install.join(" "), guide.id).toContain(guide.repository);
+      expect(guide.install.join(" "), guide.id).not.toMatch(/Devleaps\/tempa(?![-\w])/);
     }
-    expect(prerequisites(fromMonorepo[0]!, [])).toEqual(fromMonorepo[0]!.prerequisites);
+  });
+
+  it("ask for a git credential, without saying why, where a plugin repository is private", () => {
+    const codex = harnessGuides().find((g) => g.id === "codex")!;
+    const text = prerequisites(codex, ["Devleaps/tempa-codex"]).join(" ");
+    expect(text).toContain("gh auth setup-git");
+    expect(text).not.toContain("private");
+    expect(text).not.toContain("ask your Tempa admin");
   });
 });
 

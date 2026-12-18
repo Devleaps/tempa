@@ -8,8 +8,8 @@
       "name": "tempa",
       "source": {
         "source": "url",
-        "url": "https://github.com/Devleaps/tempa.git",
-        "ref": "plugin-release-codex"
+        "url": "https://github.com/Devleaps/tempa-codex.git",
+        "ref": "main"
       },
       "policy": {
         "installation": "AVAILABLE",

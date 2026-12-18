@@ -96,7 +96,7 @@ Commands, files and endpoint selection: [docs/cli.md](docs/cli.md).
 For developers, the full guide is [docs/install.md](docs/install.md):
 
 ```sh
-claude plugin marketplace add Devleaps/tempa
+claude plugin marketplace add Devleaps/tempa-claude-code
 claude plugin install tempa@devleaps          # the plugin carries the tempa CLI
 # then in Claude Code: /tempa:login           (and /tempa:install-cli for tempa in your terminal)
 ```

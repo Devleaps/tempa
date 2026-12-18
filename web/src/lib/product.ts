@@ -10,7 +10,7 @@ interface PublicHarness {
    * The plugin installs from the private `Devleaps/tempa` (docs/install.md), so a developer needs access granted
    * by Devleaps first (TEMPA-268). False once the harness has a public plugin repository, as TEMPA-171 did for two.
    */
-  earlyAccess: boolean;
+  alpha: boolean;
   /**
    * The lock-down pack `tempa lockdown` writes (`client/src/lockdown/`): `pack` makes Tempa's hooks mandatory,
    * `advisory` is one a developer can bypass (the matrix's `lock-down-advisory`), null is none yet (TEMPA-284).
@@ -24,11 +24,11 @@ interface PublicHarness {
  * harness or a lock-down pack Tempa does not have yet.
  */
 export const HARNESSES = [
-  { id: "claude-code", name: "Claude Code", supported: true, earlyAccess: false, lockDown: "pack" },
-  { id: "codex", name: "Codex", supported: true, earlyAccess: true, lockDown: "pack" },
-  { id: "copilot", name: "GitHub Copilot", supported: true, earlyAccess: false, lockDown: "pack" },
-  { id: "gemini-cli", name: "Gemini CLI", supported: true, earlyAccess: true, lockDown: "advisory" },
-  { id: "antigravity", name: "Antigravity", supported: true, earlyAccess: true, lockDown: "advisory" },
+  { id: "claude-code", name: "Claude Code", supported: true, alpha: false, lockDown: "pack" },
+  { id: "codex", name: "Codex", supported: true, alpha: true, lockDown: "pack" },
+  { id: "copilot", name: "GitHub Copilot", supported: true, alpha: false, lockDown: "pack" },
+  { id: "gemini-cli", name: "Gemini CLI", supported: true, alpha: true, lockDown: "advisory" },
+  { id: "antigravity", name: "Antigravity", supported: true, alpha: true, lockDown: "advisory" },
 ] as const satisfies readonly PublicHarness[];
 
 /** "A", "A and B", "A, B and C" */
@@ -40,13 +40,16 @@ export function listNames(names: readonly string[]): string {
 const harnessNames = (keep: (h: PublicHarness) => boolean): string[] =>
   (HARNESSES as readonly PublicHarness[]).filter((h) => h.supported && keep(h)).map((h) => h.name);
 
-/** Supported harnesses that anyone can install from a public plugin repository. */
-export const GENERAL_HARNESSES: readonly string[] = harnessNames((h) => !h.earlyAccess);
-/** Supported harnesses in early access: the install needs access granted by Devleaps (TEMPA-268). */
-export const EARLY_ACCESS_HARNESSES: readonly string[] = harnessNames((h) => h.earlyAccess);
+/** Supported harnesses out of alpha: the ones Tempa has been used with most. */
+export const GENERAL_HARNESSES: readonly string[] = harnessNames((h) => !h.alpha);
+/**
+ * Supported harnesses in alpha: each installs from its own public repository and is released with every release,
+ * but has had less use (TEMPA-268).
+ */
+export const ALPHA_HARNESSES: readonly string[] = harnessNames((h) => h.alpha);
 
-export const EARLY_ACCESS_NOTE = EARLY_ACCESS_HARNESSES.length
-  ? `${listNames(EARLY_ACCESS_HARNESSES)} ${EARLY_ACCESS_HARNESSES.length > 1 ? "are" : "is"} in early access: the install needs access granted by Devleaps.`
+export const ALPHA_NOTE = ALPHA_HARNESSES.length
+  ? `${listNames(ALPHA_HARNESSES)} ${ALPHA_HARNESSES.length > 1 ? "are" : "is"} in alpha: ${ALPHA_HARNESSES.length > 1 ? "they work" : "it works"}, but ${ALPHA_HARNESSES.length > 1 ? "have" : "has"} had less use than the others.`
   : "";
 
 function lockDownNote(): string {
@@ -88,7 +91,7 @@ export const PRODUCT = {
    */
   promise: "It works with the subscriptions your developers already have.",
   /** The one-sentence description for search results and link previews. */
-  description: `Tempa is one control plane for the coding agents your developers use: standards, skills, guardrails and company context for ${listNames(GENERAL_HARNESSES)}${EARLY_ACCESS_HARNESSES.length ? ` (${listNames(EARLY_ACCESS_HARNESSES)} in early access)` : ""}, per team.`,
+  description: `Tempa is one control plane for the coding agents your developers use: standards, skills, guardrails and company context for ${listNames(GENERAL_HARNESSES)}${ALPHA_HARNESSES.length ? ` (${listNames(ALPHA_HARNESSES)} in alpha)` : ""}, per team.`,
 } as const;
 
 /**

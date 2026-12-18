@@ -9,8 +9,8 @@ name: release-cli
 # bin/tempa.mjs (TEMPA-140), so the bundle never lands on main. Until TEMPA-171 the marketplace
 # (.claude-plugin/marketplace.json) installed the plugin from that branch; the branch is kept for a transition. The other harnesses' plugins are built and checked here too,
 # and each one goes to its own branch (plugin-release-<harness>) once its spec says `released` (TEMPA-159).
-# Since TEMPA-171 the Claude Code and Copilot plugins are also pushed into their own repositories by
-# publish-plugin-repos.yml (the plugin-repos job below), and the marketplaces here install from those.
+# Since TEMPA-171 every released plugin is also pushed into its own repository (Devleaps/tempa-<harness>) by
+# publish-plugin-repos.yml (the plugin-repos job below), and the install commands and marketplaces use those.
 
 on:
   push:
@@ -70,12 +70,10 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Each released plugin (`released` in client/plugins/build.ts) is a commit on its own branch, which its
       # harness's marketplace installs from: Claude Code from plugin-release and GitHub Copilot from
-      # plugin-release-copilot until TEMPA-171 (now their own repositories, see the plugin-repos job), Codex from
-      # plugin-release-codex (.agents/plugins/marketplace.json) since TEMPA-141, and Gemini CLI from
-      # plugin-release-gemini-cli (`gemini extensions install ... --ref plugin-release-gemini-cli`) since TEMPA-151.
-      # Antigravity's goes to plugin-release-antigravity (`agy plugin install
-      # https://github.com/Devleaps/tempa/tree/plugin-release-antigravity`, TEMPA-177) once its spec says released,
-      # which waits for the hook adapter (TEMPA-178).
+      # plugin-release-copilot, Codex from plugin-release-codex (TEMPA-141), Gemini CLI from
+      # plugin-release-gemini-cli (TEMPA-151) and Antigravity from plugin-release-antigravity (TEMPA-177), until
+      # each got its own repository (the plugin-repos job). The branches still get every release, for installs made
+      # from them.
       - name: Release each plugin with the CLI inside
         run: |
           version=$(jq -r .version client/package.json)
@@ -112,8 +110,8 @@ jobs:
           done <"$RUNNER_TEMP/released"
           grep -q '^claude-code plugin-release$' "$RUNNER_TEMP/released"
 
-  # The Claude Code and Copilot plugins also go to their own repositories (TEMPA-171), which the marketplaces in
-  # this repo point at. plugin-release and plugin-release-copilot above stay for one transition period.
+  # Every released plugin also goes to its own repository (TEMPA-171), which the install commands and the
+  # marketplaces in this repo point at. The plugin-release-* branches above stay for one transition period.
   # It runs in the environment plugin-release: a person approves the push to the public repositories (TEMPA-239).
   plugin-repos:
     needs: publish

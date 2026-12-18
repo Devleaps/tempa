@@ -200,12 +200,12 @@ const setup = (ctx: TestContext, options: Record<string, string | true>) =>
   setupCommand({ exec: noExec })(ctx, { positionals: [], options });
 
 describe("tempa setup --harness antigravity (TEMPA-184)", () => {
-  it("clones the released plugin into the plugins folder when there is no agy", async () => {
+  it("clones the plugin repository into the plugins folder when there is no agy", async () => {
     const found = (await detectHarnesses(machine(), noExec)).find((h) => h.descriptor.id === "antigravity");
-    expect(found?.install.map((argv) => argv.slice(0, 7).join(" "))).toEqual([
-      "git clone --branch plugin-release-antigravity --depth 1 https://github.com/Devleaps/tempa.git",
+    expect(found?.install.map((argv) => argv.slice(0, 5).join(" "))).toEqual([
+      "git clone --depth 1 https://github.com/Devleaps/tempa-antigravity.git",
     ]);
-    expect(found?.install[0]?.[7]).toMatch(/[\\/]\.gemini[\\/]config[\\/]plugins[\\/]tempa$/);
+    expect(found?.install[0]?.[5]).toMatch(/[\\/]\.gemini[\\/]config[\\/]plugins[\\/]tempa$/);
   });
 
   it("writes the user-level group with --yes where the IDE is, keeping the developer's hooks", async () => {

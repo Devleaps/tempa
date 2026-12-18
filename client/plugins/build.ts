@@ -62,8 +62,11 @@ export interface PluginSpec {
 export interface PluginRepo {
   /** `owner/name` on GitHub. */
   name: string;
-  /** The marketplace file the harness reads in that repository. */
-  marketplace: string;
+  /**
+   * The marketplace file the harness reads in that repository. None where the harness installs the repository
+   * root itself (Gemini CLI, Antigravity): the plugin's manifest is at the root then.
+   */
+  marketplace?: string;
   /** Schema (in plugins/schema) for the marketplace file, where there is one. */
   marketplaceSchema?: string;
 }
@@ -131,6 +134,11 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
     // Installed from .agents/plugins/marketplace.json (TEMPA-141).
     releaseBranch: "plugin-release-codex",
     released: true,
+    repo: {
+      name: "Devleaps/tempa-codex",
+      marketplace: ".agents/plugins/marketplace.json",
+      marketplaceSchema: "codex-marketplace.schema.json",
+    },
     mcpFromCli:
       "the IDE extension loads no plugins, so the CLI writes [mcp_servers.tempa] into ~/.codex/config.toml (TEMPA-146)",
     forbidden: {
@@ -180,10 +188,11 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
       subagents: "agents/",
       skills: "skills/",
     },
-    // Installed with `gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli`
-    // (TEMPA-151); Gemini has no marketplace file to read.
+    // Installed with `gemini extensions install https://github.com/Devleaps/tempa-gemini-cli`; Gemini has no
+    // marketplace file to read. The release branch still gets every release, for installs made from it (TEMPA-151).
     releaseBranch: "plugin-release-gemini-cli",
     released: true,
+    repo: { name: "Devleaps/tempa-gemini-cli" },
   },
   antigravity: {
     harness: "antigravity",
@@ -202,10 +211,12 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
       subagents: "agents/",
       skills: "skills/",
     },
-    // Installed with `agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity`
-    // (TEMPA-177), and released since the hook adapter makes the harness supported (TEMPA-178).
+    // Installed with `agy plugin install https://github.com/Devleaps/tempa-antigravity`, and released since the hook
+    // adapter makes the harness supported (TEMPA-178). The release branch still gets every release, for installs
+    // made from it (TEMPA-177).
     releaseBranch: "plugin-release-antigravity",
     released: true,
+    repo: { name: "Devleaps/tempa-antigravity" },
   },
 };
 
@@ -343,7 +354,8 @@ export function publicText(text: string): string {
 
 /**
  * Every problem with a plugin repository's tree; empty when it may be pushed. Its marketplace is `devleaps` with
- * one plugin, `tempa`, installed from the repository root, so the plugin stays `tempa@devleaps`.
+ * one plugin, `tempa`, installed from the repository root, so the plugin stays `tempa@devleaps`. Without a
+ * marketplace the harness installs the root itself, so the plugin's manifest must be there.
  */
 export function checkRepo(spec: PluginSpec, files: PluginFiles, schemas: Map<string, JsonSchema>): string[] {
   const repo = spec.repo;
@@ -355,6 +367,13 @@ export function checkRepo(spec: PluginSpec, files: PluginFiles, schemas: Map<str
     const found = file.content.includes(0) ? null : PRIVATE_REFERENCE.exec(file.content.toString("utf8"));
     if (found)
       errors.push(`${path}: refers to ${found[0]}, which a reader of the public repository cannot follow`);
+  }
+  if (!repo.marketplace) {
+    if (!spec.manifest || !files.has(spec.manifest))
+      errors.push(
+        `${spec.manifest ?? "the manifest"}: missing at the repository root, which the harness installs`,
+      );
+    return errors;
   }
   const file = files.get(repo.marketplace);
   const market = file ? parseJson(file.content) : undefined;

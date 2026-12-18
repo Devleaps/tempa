@@ -1,11 +1,11 @@
 name: publish-plugin-repos
 
-# Pushes the built Claude Code and GitHub Copilot plugins, with the CLI inside, into their own public repositories
-# (TEMPA-171, TEMPA-110): Devleaps/tempa-claude-code and Devleaps/tempa-copilot, as `node client/build-plugins.mjs
+# Pushes every released plugin (Claude Code, GitHub Copilot, Codex, Gemini CLI, Antigravity), with the CLI inside,
+# into its own public repository (TEMPA-171, TEMPA-110): Devleaps/tempa-<harness>, as `node client/build-plugins.mjs
 # --repos` lists them. Each repository holds only release output, in a history of its own: the tree is the plugin
-# (with the CLI's THIRD_PARTY_NOTICES.md) plus plugins/repos/<harness>/ (its marketplace, README, LICENSE and
-# SECURITY.md), scanned with gitleaks, committed in a fresh repository on top of the plugin repository's own main.
-# Nothing of this repository's history is pushed.
+# (with the CLI's THIRD_PARTY_NOTICES.md) plus plugins/repos/<harness>/ (its marketplace where it has one, README,
+# LICENSE and SECURITY.md), scanned with gitleaks, committed in a fresh repository on top of the plugin
+# repository's own main. Nothing of this repository's history is pushed.
 #
 # release-cli.yml calls it on every cli-v* tag (after checking the tag is on main), which also tags the plugin
 # repository v<version>. Run it by hand (gh workflow run publish-plugin-repos.yml) to publish main's build without a
@@ -14,7 +14,7 @@ name: publish-plugin-repos
 #
 # The token (TEMPA-239): a GitHub App installation token minted per run by actions/create-github-app-token, from the
 # secrets TEMPA_PLUGIN_APP_ID (the App's client ID or app ID) and TEMPA_PLUGIN_APP_KEY (its private key), scoped to
-# Contents write on exactly those two repositories. Until the App exists it falls back to TEMPA_PLUGIN_REPOS_TOKEN
+# Contents write on exactly those repositories. Until the App exists it falls back to TEMPA_PLUGIN_REPOS_TOKEN
 # (a fine-grained personal access token, pushes attributed to its owner), with a warning. With neither the job skips
 # with a notice. Only the token steps and the push step see them; third-party actions are pinned by commit and no
 # install script runs.
@@ -76,9 +76,10 @@ jobs:
             echo "set=true" >>"$GITHUB_OUTPUT"
             echo "::warning title=Personal token::Publishing with TEMPA_PLUGIN_REPOS_TOKEN. Create the GitHub App and set TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY, then delete the personal token."
           else
-            echo "::notice title=Plugin repositories not published::Neither TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY nor TEMPA_PLUGIN_REPOS_TOKEN is set, so Devleaps/tempa-claude-code and Devleaps/tempa-copilot were not updated."
+            echo "::notice title=Plugin repositories not published::Neither TEMPA_PLUGIN_APP_ID and TEMPA_PLUGIN_APP_KEY nor TEMPA_PLUGIN_REPOS_TOKEN is set, so the plugin repositories were not updated."
           fi
-      # A short-lived installation token, Contents write on the two plugin repositories only, revoked after the job.
+      # A short-lived installation token, Contents write on the plugin repositories only, revoked after the job. The
+      # App must be installed on each of them.
       - name: GitHub App token
         id: app
         if: steps.token.outputs.app == 'true'
@@ -87,7 +88,7 @@ jobs:
           client-id: ${{ secrets.TEMPA_PLUGIN_APP_ID }}
           private-key: ${{ secrets.TEMPA_PLUGIN_APP_KEY }}
           owner: Devleaps
-          repositories: tempa-claude-code,tempa-copilot
+          repositories: tempa-claude-code,tempa-copilot,tempa-codex,tempa-gemini-cli,tempa-antigravity
           permission-contents: write
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.token.outputs.set == 'true'
@@ -216,3 +217,6 @@ jobs:
           done <"$RUNNER_TEMP/repos"
           grep -q '^claude-code Devleaps/tempa-claude-code$' "$RUNNER_TEMP/repos"
           grep -q '^copilot Devleaps/tempa-copilot$' "$RUNNER_TEMP/repos"
+          grep -q '^codex Devleaps/tempa-codex$' "$RUNNER_TEMP/repos"
+          grep -q '^gemini-cli Devleaps/tempa-gemini-cli$' "$RUNNER_TEMP/repos"
+          grep -q '^antigravity Devleaps/tempa-antigravity$' "$RUNNER_TEMP/repos"

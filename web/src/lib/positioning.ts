@@ -9,7 +9,7 @@
  *  - no prices (the plan catalogue owns them) and no claims about another vendor's prices or roadmap.
  */
 import { CONTENT_CLI_SUMMARY } from "./collected";
-import { EARLY_ACCESS_NOTE, HARNESSES, LOCK_DOWN_NOTE } from "./product";
+import { ALPHA_NOTE, HARNESSES, LOCK_DOWN_NOTE } from "./product";
 
 export interface Point {
   title: string;
@@ -203,7 +203,7 @@ export const WHY_PAGES: WhyPage[] = [
           },
           {
             title: "A CLI and plugins",
-            body: `One \`tempa\` CLI and a plugin per harness for ${SUPPORTED_HARNESSES}; files Tempa renders stay out of your repositories' committed tree. ${EARLY_ACCESS_NOTE}`,
+            body: `One \`tempa\` CLI and a plugin per harness for ${SUPPORTED_HARNESSES}; files Tempa renders stay out of your repositories' committed tree. ${ALPHA_NOTE}`,
           },
           {
             title: "An admin API and MCP",

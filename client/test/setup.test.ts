@@ -78,7 +78,10 @@ function installCodexPlugin(ctx: TestContext, version = "0.1.4"): string {
 }
 
 // `codex plugin add` installs from the command line (Codex CLI 0.157, TEMPA-149).
-const INSTALL_CODEX = ["codex plugin marketplace add Devleaps/tempa", "codex plugin add tempa@devleaps"];
+const INSTALL_CODEX = [
+  "codex plugin marketplace add Devleaps/tempa-codex",
+  "codex plugin add tempa@devleaps",
+];
 
 // From the Copilot plugin's own repository, not Devleaps/tempa (TEMPA-171, TEMPA-116).
 const INSTALL_COPILOT = [
@@ -106,21 +109,21 @@ describe("harness detection", () => {
     expect(calls).toEqual(["claude plugin list --json"]);
   });
 
-  it("offers the Gemini extension from its release branch, and sees it once installed (TEMPA-151)", async () => {
+  it("offers the Gemini extension from its own repository, and sees it once installed (TEMPA-151)", async () => {
     const ctx = machine({ binaries: ["gemini"] });
     const gemini = async () =>
       (await detectHarnesses(ctx, recorder().exec)).find((h) => h.descriptor.id === "gemini-cli");
     const before = await gemini();
     expect(before).toMatchObject({ found: true, plugin: false });
     expect(before?.install.map((argv) => argv.join(" "))).toEqual([
-      "gemini extensions install https://github.com/Devleaps/tempa --ref plugin-release-gemini-cli --consent",
+      "gemini extensions install https://github.com/Devleaps/tempa-gemini-cli --consent",
     ]);
     mkdirSync(geminiExtensionDir(ctx), { recursive: true });
     writeFileSync(join(geminiExtensionDir(ctx), "gemini-extension.json"), "{}");
     expect(await gemini()).toMatchObject({ found: true, plugin: true });
   });
 
-  it("knows Antigravity's plugin: install from the release branch, installed in ~/.gemini/config (TEMPA-177)", async () => {
+  it("knows Antigravity's plugin: install from its own repository, installed in ~/.gemini/config (TEMPA-177)", async () => {
     const ctx = machine({ binaries: ["agy"] });
     const antigravity = async () =>
       (await detectHarnesses(ctx, recorder().exec)).find((h) => h.descriptor.id === "antigravity");
@@ -128,7 +131,7 @@ describe("harness detection", () => {
     const before = await antigravity();
     expect(before).toMatchObject({ found: true, plugin: false });
     expect(before?.install.map((argv) => argv.join(" "))).toEqual([
-      "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity",
+      "agy plugin install https://github.com/Devleaps/tempa-antigravity",
     ]);
     expect(antigravityPluginDir(ctx)).toBe(join(ctx.home, ".gemini", "config", "plugins", "tempa"));
     mkdirSync(antigravityPluginDir(ctx), { recursive: true });
@@ -283,7 +286,7 @@ describe("tempa doctor per harness", () => {
     const missing = byName(await runChecks(ctx, { exec: recorder().exec, repoDir: tempDir() }));
     expect(missing.Antigravity).toMatchObject({ status: "fail" });
     expect(missing.Antigravity?.fix).toContain(
-      "agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity",
+      "agy plugin install https://github.com/Devleaps/tempa-antigravity",
     );
     mkdirSync(join(antigravityPluginDir(ctx), "bin"), { recursive: true });
     writeFileSync(join(antigravityPluginDir(ctx), "plugin.json"), "{}");

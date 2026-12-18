@@ -226,9 +226,9 @@ explain() {
   case "${harness:-claude-code}" in
     claude-code) install="claude plugin install tempa@devleaps" ;;
     copilot) install="copilot plugin install tempa@devleaps" ;;
-    codex) install="codex plugin marketplace add Devleaps/tempa, then Tempa from /plugins in Codex" ;;
+    codex) install="codex plugin marketplace add Devleaps/tempa-codex, then Tempa from /plugins in Codex" ;;
     gemini-cli) install="gemini extensions update tempa" ;; # TEMPA-151
-    antigravity) install="agy plugin install https://github.com/Devleaps/tempa/tree/plugin-release-antigravity" ;; # TEMPA-177
+    antigravity) install="agy plugin install https://github.com/Devleaps/tempa-antigravity" ;; # TEMPA-177
     *) install="reinstall the Tempa plugin" ;;
   esac
   fix="Install Node.js 20 or newer, and install or update the plugin ($install), which carries the CLI. Guide: https://tempa.devleaps.nl/docs/install"

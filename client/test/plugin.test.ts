@@ -342,7 +342,9 @@ describe.skipIf(!posix)("tempa-launch", () => {
       expect(r.stdout).toBe("");
       expect(r.stderr).toContain("the tempa CLI was not found");
       if (args.includes("--harness=codex"))
-        expect(r.stderr).toContain("codex plugin marketplace add Devleaps/tempa, then Tempa from /plugins");
+        expect(r.stderr).toContain(
+          "codex plugin marketplace add Devleaps/tempa-codex, then Tempa from /plugins",
+        );
     }
   });
 
