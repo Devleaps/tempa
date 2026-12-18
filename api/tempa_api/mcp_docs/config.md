@@ -7,6 +7,14 @@ same validator runs on every pull request in the config repo, so a broken change
 tenant without a Git repo keeps its config in Tempa instead and changes it through drafts
 ([below](#drafts-change-the-config-in-tempa)).
 
+To start a config repo, copy the public template
+[Devleaps/tempa-config-template](https://github.com/Devleaps/tempa-config-template) (MIT): a fictional tenant with
+standards, skills, policy bundles and the validation workflow. Use it as a template on GitHub or copy it to your
+own Git host, set `id` in its `tenant.yaml` to your tenant's id (a config with another id is refused), and connect
+your copy ([below](#git-sources-any-git-url-tempa-079)); the console's **Connect a repository** links to it. An
+installation never syncs from the template itself: the config source is what Tempa enforces, so each tenant reads
+its own copy and reviews every change to it.
+
 ## Layout
 
 ```text

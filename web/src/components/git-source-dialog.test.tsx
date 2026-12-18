@@ -199,6 +199,13 @@ describe("the Config source card (TEMPA-210)", () => {
     expect(renderToStaticMarkup(<NoSourceText canConnect={false} />)).toContain("A platform owner");
   });
 
+  it("without a repository: points to the public config template to start one", () => {
+    const html = card(EMPTY, "managed");
+    expect(html).toContain('href="https://github.com/Devleaps/tempa-config-template"');
+    expect(html).toContain("tenant.yaml");
+    expect(card(CONNECTED, "git")).not.toContain("tempa-config-template");
+  });
+
   it("with a repository: what it is, Change, Disconnect, the deploy key, Sync now and the webhook", () => {
     const html = card(CONNECTED, "git");
     expect(html).toContain("git@gitlab.example.com:acme/config.git@main, ssh_key git_ssh_key");

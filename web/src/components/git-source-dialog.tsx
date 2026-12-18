@@ -29,9 +29,24 @@ import {
   type SourceForm,
   type StoredCredentials,
 } from "@/lib/git-source";
+import { CONFIG_TEMPLATE_URL } from "@/lib/product";
 import { CopyButton } from "./copy-button";
 import { Dialog } from "./dialog";
-import { Mono, buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
+import { ExternalLink, Mono, buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
+
+/** Where to start when there is no config repository yet: copy the public template and connect the copy. */
+export function TemplateHint() {
+  return (
+    <p className="text-xs text-fg-muted">
+      No repository yet? Start from the template:{" "}
+      <ExternalLink href={CONFIG_TEMPLATE_URL} className="text-xs">
+        Devleaps/tempa-config-template
+      </ExternalLink>
+      . Use it as a template on GitHub (or copy it to your own Git host), set <Mono>id</Mono> in{" "}
+      <Mono>tenant.yaml</Mono> to this tenant&apos;s id, and connect your copy here.
+    </p>
+  );
+}
 
 /** The browser's API client: the BFF proxy adds the token on the server (lib/bff.ts). */
 const api = createApiClient({ baseUrl: BFF_PREFIX });
@@ -514,6 +529,11 @@ export function ConnectSourceDialog({
         </>
       }
     >
+      {current ? null : (
+        <div className="mb-4">
+          <TemplateHint />
+        </div>
+      )}
       <SourceFields
         form={form}
         onChange={(next) => {
