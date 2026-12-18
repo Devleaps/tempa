@@ -59,7 +59,7 @@ x-api-env: &api-env
   TEMPA_OIDC_DISPLAY_NAME: ${TEMPA_OIDC_DISPLAY_NAME:-Single sign-on}
   TEMPA_READYZ_DETAILS: ${TEMPA_READYZ_DETAILS:-false}
 
-x-api-image: &api-image ${TEMPA_IMAGE_REGISTRY:-ghcr.io/devleaps}/tempa-api:${TEMPA_VERSION:?run install.sh}
+x-api-image: &api-image ${TEMPA_IMAGE_REGISTRY:-ghcr.io/devleaps}/tempa-community-api:${TEMPA_VERSION:?run install.sh}
 
 # The hardening the Kubernetes manifests use, as far as compose has it.
 x-hardening: &hardening
@@ -131,7 +131,7 @@ services:
 
   web:
     <<: *hardening
-    image: ${TEMPA_IMAGE_REGISTRY:-ghcr.io/devleaps}/tempa-web:${TEMPA_VERSION}
+    image: ${TEMPA_IMAGE_REGISTRY:-ghcr.io/devleaps}/tempa-community-web:${TEMPA_VERSION}
     environment:
       TEMPA_WEB_URL: https://${TEMPA_HOST}
       TEMPA_API_URL: http://api:8000

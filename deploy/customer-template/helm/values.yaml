@@ -12,9 +12,9 @@ tempa:
 
   api:
     image:
-      # The edition is the image (docs/releases.md "Images"): ghcr.io/devleaps/tempa-enterprise-api and
-      # tempa-enterprise-web for an Enterprise customer, with the licence (README.md "Editions").
-      repository: ghcr.io/devleaps/tempa-api
+      # The edition is the image (docs/releases.md "Images"): the Community image here; ghcr.io/devleaps/
+      # tempa-enterprise-api and tempa-enterprise-web for an Enterprise customer, with the licence (README.md "Editions").
+      repository: ghcr.io/devleaps/tempa-community-api
       # Renovate bumps this with the chart and tempa-web, in one pull request. Always the same release as the
       # chart's version in Chart.yaml (with a `v`).
       tag: v0.51.1
@@ -30,7 +30,7 @@ tempa:
 
   web:
     image:
-      repository: ghcr.io/devleaps/tempa-web
+      repository: ghcr.io/devleaps/tempa-community-web
       tag: v0.51.1
     replicas: 2
 

@@ -7,7 +7,7 @@ installation*. Tempa serves **one tenant** unless it runs a module that provides
 tenant, `TEMPA_TENANT_ID`, and nothing else needs to be set up: someone running Tempa themselves (Community),
 an Enterprise customer, and an installation Devleaps runs for one customer (Private) all work this way.
 
-The images are the same everywhere (`ghcr.io/devleaps/tempa-api:vX.Y.Z`, `ghcr.io/devleaps/tempa-web:vX.Y.Z`):
+The images are the same everywhere (`ghcr.io/devleaps/tempa-<edition>-api:vX.Y.Z` and `-web`, per edition):
 there is no separate build, branch or feature flag per customer. The shared installation's runbook
 ([operations.md](../operations.md)) applies as it is; this page lists only what differs.
 

@@ -66,9 +66,21 @@ variable "tempa_version" {
 }
 
 variable "image_registry" {
-  description = "Where the images are: <registry>/tempa-api and <registry>/tempa-web. Pulled anonymously, or from your Azure Container Registry (container_registry), for example myacr.azurecr.io/devleaps."
+  description = "Where the images are: <registry>/<image_names.api> and <registry>/<image_names.web>. Pulled anonymously, or from your Azure Container Registry (container_registry), for example myacr.azurecr.io/devleaps."
   type        = string
   default     = "ghcr.io/devleaps"
+}
+
+variable "image_names" {
+  description = "The api and web image names under image_registry, without the tag. The Community images by default; an Enterprise installation names its edition's images, or the names it mirrored them under."
+  type = object({
+    api = string
+    web = string
+  })
+  default = {
+    api = "tempa-community-api"
+    web = "tempa-community-web"
+  }
 }
 
 variable "container_registry" {

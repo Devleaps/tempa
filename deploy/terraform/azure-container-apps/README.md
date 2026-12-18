@@ -59,11 +59,15 @@ For the enterprise images, or to pull nothing from the internet, mirror each rel
 Registry and let the apps pull with their managed identity (`AcrPull`, no password):
 
 ```sh
-for image in tempa-api tempa-web; do
-  az acr import --name myacr --source "ghcr.io/devleaps/$image:v0.47.0" --image "devleaps/$image:v0.47.0" \
+for image in tempa-community-api tempa-community-web; do
+  az acr import --name myacr --source "ghcr.io/devleaps/$image:v1.0.0" --image "devleaps/$image:v1.0.0" \
     --username <ghcr user> --password <a token that can read the packages>
 done
 ```
+
+The apps run `<image_registry>/<image_names.api>` and `<image_names.web>`, the Community images by default. For
+another edition, or a mirror under other names, set `image_names` (for example
+`{ api = "tempa-enterprise-api", web = "tempa-enterprise-web" }`) with that edition's `tempa_version`.
 
 ```hcl
 image_registry     = "myacr.azurecr.io/devleaps"

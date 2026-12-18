@@ -391,7 +391,7 @@ jobs:
           context: .
           file: api/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-api:ci
+          tags: ghcr.io/devleaps/tempa-community-api:ci
           cache-from: type=gha,scope=api
       - name: Build tempa-web
         uses: docker/build-push-action@0adf9959216b96bec444f325f1e493d4aa344497 # v6.14.0
@@ -399,7 +399,7 @@ jobs:
           context: .
           file: web/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-web:ci
+          tags: ghcr.io/devleaps/tempa-community-web:ci
           cache-from: type=gha,scope=web
       - name: install.sh without questions
         run: |
@@ -626,7 +626,7 @@ jobs:
           context: .
           file: api/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-api:ci
+          tags: ghcr.io/devleaps/tempa-community-api:ci
           cache-from: type=gha,scope=api
       - name: Build tempa-web
         uses: docker/build-push-action@0adf9959216b96bec444f325f1e493d4aa344497 # v6.14.0
@@ -634,17 +634,17 @@ jobs:
           context: .
           file: web/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-web:ci
+          tags: ghcr.io/devleaps/tempa-community-web:ci
           cache-from: type=gha,scope=web
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: tempa
-      - run: kind load docker-image ghcr.io/devleaps/tempa-api:ci ghcr.io/devleaps/tempa-web:ci --name tempa
+      - run: kind load docker-image ghcr.io/devleaps/tempa-community-api:ci ghcr.io/devleaps/tempa-community-web:ci --name tempa
       - name: Secrets from tempa-admin init-secrets
         run: |
           set -euo pipefail
           kubectl create namespace tempa
-          docker run --rm ghcr.io/devleaps/tempa-api:ci tempa-admin init-secrets --format env > "$RUNNER_TEMP/tempa.env"
+          docker run --rm ghcr.io/devleaps/tempa-community-api:ci tempa-admin init-secrets --format env > "$RUNNER_TEMP/tempa.env"
           kubectl -n tempa create secret generic tempa-api --from-env-file="$RUNNER_TEMP/tempa.env"
           grep '^TEMPA_WEB_SESSION_SECRET=' "$RUNNER_TEMP/tempa.env" > "$RUNNER_TEMP/web.env"
           kubectl -n tempa create secret generic tempa-web --from-env-file="$RUNNER_TEMP/web.env"
@@ -850,7 +850,7 @@ jobs:
           context: .
           file: api/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-api:ci
+          tags: ghcr.io/devleaps/tempa-community-api:ci
           cache-from: type=gha,scope=api
       - name: Build tempa-web
         uses: docker/build-push-action@0adf9959216b96bec444f325f1e493d4aa344497 # v6.14.0
@@ -858,7 +858,7 @@ jobs:
           context: .
           file: web/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-web:ci
+          tags: ghcr.io/devleaps/tempa-community-web:ci
           cache-from: type=gha,scope=web
       # The released images from ghcr; built from the release's tag when they cannot be pulled.
       - name: The previous releases' images
@@ -868,12 +868,15 @@ jobs:
           set -euo pipefail
           for version in $VERSIONS; do
             for service in api web; do
-              image="ghcr.io/devleaps/tempa-$service:$version"
-              if docker pull -q "$image"; then continue; fi
-              echo "::warning::Cannot pull $image; building it from $version."
-              src="$RUNNER_TEMP/src-$version"
-              [ -d "$src" ] || git worktree add -q "$src" "$version"
-              docker build -q -f "$src/$service/Dockerfile" --build-arg "TEMPA_VERSION=$version" -t "$image" "$src"
+              image="ghcr.io/devleaps/tempa-community-$service:$version"
+              if ! docker pull -q "$image"; then
+                echo "::warning::Cannot pull $image; building it from $version."
+                src="$RUNNER_TEMP/src-$version"
+                [ -d "$src" ] || git worktree add -q "$src" "$version"
+                docker build -q -f "$src/$service/Dockerfile" --build-arg "TEMPA_VERSION=$version" -t "$image" "$src"
+              fi
+              # A release from before the Community names installs its images as tempa-<service>.
+              docker tag "$image" "ghcr.io/devleaps/tempa-$service:$version"
             done
           done
       - name: Upgrade
@@ -985,7 +988,7 @@ jobs:
           context: .
           file: api/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-api:ci
+          tags: ghcr.io/devleaps/tempa-community-api:ci
           cache-from: type=gha,scope=api
       - name: Build tempa-web
         uses: docker/build-push-action@0adf9959216b96bec444f325f1e493d4aa344497 # v6.14.0
@@ -993,7 +996,7 @@ jobs:
           context: .
           file: web/Dockerfile
           load: true
-          tags: ghcr.io/devleaps/tempa-web:ci
+          tags: ghcr.io/devleaps/tempa-community-web:ci
           cache-from: type=gha,scope=web
       # The released images from ghcr; built from the release's tag when they cannot be pulled.
       - name: The previous releases' images
@@ -1003,12 +1006,15 @@ jobs:
           set -euo pipefail
           for version in $VERSIONS; do
             for service in api web; do
-              image="ghcr.io/devleaps/tempa-$service:$version"
-              if docker pull -q "$image"; then continue; fi
-              echo "::warning::Cannot pull $image; building it from $version."
-              src="$RUNNER_TEMP/src-$version"
-              [ -d "$src" ] || git worktree add -q "$src" "$version"
-              docker build -q -f "$src/$service/Dockerfile" --build-arg "TEMPA_VERSION=$version" -t "$image" "$src"
+              image="ghcr.io/devleaps/tempa-community-$service:$version"
+              if ! docker pull -q "$image"; then
+                echo "::warning::Cannot pull $image; building it from $version."
+                src="$RUNNER_TEMP/src-$version"
+                [ -d "$src" ] || git worktree add -q "$src" "$version"
+                docker build -q -f "$src/$service/Dockerfile" --build-arg "TEMPA_VERSION=$version" -t "$image" "$src"
+              fi
+              # A release from before the Community names installs its images as tempa-<service>.
+              docker tag "$image" "ghcr.io/devleaps/tempa-$service:$version"
             done
           done
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -1025,9 +1031,11 @@ jobs:
           VERSIONS: ${{ steps.from.outputs.versions }}
         run: |
           set -euo pipefail
-          images="ghcr.io/devleaps/tempa-api:ci ghcr.io/devleaps/tempa-web:ci"
+          images="ghcr.io/devleaps/tempa-community-api:ci ghcr.io/devleaps/tempa-community-web:ci"
           for version in $VERSIONS; do
-            images="$images ghcr.io/devleaps/tempa-api:$version ghcr.io/devleaps/tempa-web:$version"
+            for service in api web; do
+              images="$images ghcr.io/devleaps/tempa-community-$service:$version ghcr.io/devleaps/tempa-$service:$version"
+            done
           done
           # shellcheck disable=SC2086 # one argument per image
           kind load docker-image $images --name tempa

@@ -44,51 +44,34 @@ a major that is not above every existing release. Do not run it before TEMPA-347
 
 ## Images
 
-tempa-api and tempa-web are built once per edition (TEMPA-326). The edition is the build argument `TEMPA_MODULES`
-([modules.md](modules.md)):
+Every release of this repository publishes the **Community** images, tempa-api and tempa-web without modules:
 
-| Edition    | Modules (`TEMPA_MODULES`)          | Images                                                                           |
-| ---------- | ---------------------------------- | -------------------------------------------------------------------------------- |
-| Community  | none (empty)                       | `ghcr.io/devleaps/tempa-community-api`, `ghcr.io/devleaps/tempa-community-web`   |
-| Enterprise | the enterprise modules: `evidence` | `ghcr.io/devleaps/tempa-enterprise-api`, `ghcr.io/devleaps/tempa-enterprise-web` |
-| Cloud      | every module (`all`)               | `ghcr.io/devleaps/tempa-cloud-api`, `ghcr.io/devleaps/tempa-cloud-web`           |
+| Image     | Name                                   |
+| --------- | -------------------------------------- |
+| tempa-api | `ghcr.io/devleaps/tempa-community-api` |
+| tempa-web | `ghcr.io/devleaps/tempa-community-web` |
 
-- **Which editions a release builds** follows from the modules in the tree (`scripts/release-editions.sh`):
-  Community always; Enterprise where `modules/evidence` is present; Cloud where `modules/cloud` is present too.
-  The public core has no `modules/`, so its Release workflow builds the Community images; the Enterprise and Cloud
-  images come from the repositories that hold the modules ([Repositories](#repositories)), with the same steps
-  (sign, SBOM, release).
+They are what every install runs by default: the Helm chart, the single-machine install, the Azure Container Apps
+module and the customer template.
+
 - Every image is signed and has an SBOM and provenance ([Verifying a release](#verifying-a-release)); the SBOMs
-  are assets of the GitHub release, named after the image.
-- The Enterprise images run as Community until a licence lists their modules ([licence.md](licence.md)): without
-  one, the evidence module is installed but inactive.
-- `ghcr.io/devleaps/tempa-api` and `tempa-web` are, until the public release, **the Cloud build under its older
-  name**: one build, the same digest, signed and attested under both names, so what still pulls the older names
-  (such as the defaults of the chart, the single-machine install and the customer template) runs exactly what it
-  ran before.
-- The `image-editions` CI job builds tempa-api for each edition the tree can build and checks what it reports
-  (`scripts/check-image-edition.py`): Community no modules and edition `community`, Enterprise the evidence module
-  inactive without a licence, Cloud edition `cloud`. Promote to stable moves the `stable` tag of every image the
-  repository releases.
+  are assets of the GitHub release, named after the image. Promote to stable moves the `stable` tag of both.
+- The edition is the build argument `TEMPA_MODULES` ([modules.md](modules.md)), empty for Community.
+  `scripts/release-editions.sh` reads the editions from the modules in the tree; this repository has none. The
+  `image-editions` CI job checks what each image reports (`scripts/check-image-edition.py`): Community runs no
+  modules and reports the edition `community`.
+- The Enterprise images (`tempa-enterprise-api`, `tempa-enterprise-web`) come with an Enterprise licence and have
+  their own releases. Without a licence they run as Community ([licence.md](licence.md)).
 
-To run another edition, point the installation at its images; the defaults do not change:
+To run Enterprise, point the installation at its images and the tag of its release:
 
-- Helm chart: `api.image.repository` and `web.image.repository`
+- Helm chart: `api.image` and `web.image`, repository and tag
   ([deploy/helm/tempa/README.md](../deploy/helm/tempa/README.md#editions)).
 - Single-machine install: a `compose.override.yaml` ([deploy/compose/production/README.md](../deploy/compose/production/README.md#editions)).
-- Customer template: the two `repository` values in `helm/values.yaml`
+- Azure Container Apps: `image_names` and `tempa_version`
+  ([deploy/terraform/azure-container-apps/README.md](../deploy/terraform/azure-container-apps/README.md)).
+- Customer template: the `repository` and `tag` values in `helm/values.yaml`
   ([deploy/customer-template/README.md](../deploy/customer-template/README.md)).
-
-### At the public release
-
-At the public release (TEMPA-347) the names settle:
-
-- `ghcr.io/devleaps/tempa-api` and `tempa-web` become the **Community** images, built by the core's Release
-  workflow, which has no modules.
-- The Enterprise and Cloud images (`tempa-enterprise-*`, `tempa-cloud-*`) are built by the private repositories
-  that hold the modules, each on the core release it pins ([Repositories](#repositories)).
-- Nothing pushes the Cloud build as `tempa-{api,web}` any more. Anything that needs modules must run
-  `tempa-enterprise-*` or `tempa-cloud-*` by then.
 
 ## Channels
 
@@ -310,7 +293,7 @@ Verify by digest in production; a tag can move. While the packages are private, 
 (`docker login ghcr.io` with a token that may read packages).
 
 ```sh
-IMAGE=ghcr.io/devleaps/tempa-community-api   # and tempa-community-web, tempa-api, tempa-web
+IMAGE=ghcr.io/devleaps/tempa-community-api   # and tempa-community-web
 VERSION=v0.52.0
 IDENTITY='^https://github\.com/Devleaps/tempa/\.github/workflows/release\.yml@refs/heads/(main|release/[0-9]+\.[0-9]+)$'
 ISSUER=https://token.actions.githubusercontent.com
@@ -335,8 +318,8 @@ gh attestation verify "oci://$IMAGE:$VERSION" --repo Devleaps/tempa
 gh attestation verify "oci://$IMAGE:$VERSION" --repo Devleaps/tempa --predicate-type https://spdx.dev/Document/v2.3
 ```
 
-The Enterprise and Cloud images are verified the same way, with the identity of the release workflow of the
-repository that built them ([Repositories](#repositories)) instead of this one's.
+The Enterprise images are verified the same way, with the identity of the release workflow that built them,
+which comes with the Enterprise licence, instead of this one's.
 
 `stable` and `lts` point at the same digests as the release they follow (`promote-stable.yml` checks it), so the
 same signature holds for them. To enforce signatures in a cluster, give the identity and issuer above to an admission
@@ -349,20 +332,20 @@ attestations with the images, so the mirror can be verified the same way:
 
 ```sh
 # Everything at once: the image index, its signatures and attestations (cosign signs digests, so they stay valid).
-cosign copy ghcr.io/devleaps/tempa-api:v0.52.0 registry.example.com/tempa/tempa-api:v0.52.0
-cosign copy ghcr.io/devleaps/tempa-web:v0.52.0 registry.example.com/tempa/tempa-web:v0.52.0
+cosign copy ghcr.io/devleaps/tempa-community-api:v1.0.0 registry.example.com/tempa/tempa-community-api:v1.0.0
+cosign copy ghcr.io/devleaps/tempa-community-web:v1.0.0 registry.example.com/tempa/tempa-community-web:v1.0.0
 cosign copy ghcr.io/devleaps/charts/tempa:0.52.0 registry.example.com/charts/tempa:0.52.0
 
 # Azure Container Registry: import the image (same digest), then add the signatures and attestations.
-az acr import --name myregistry --source ghcr.io/devleaps/tempa-api:v0.52.0 --image tempa/tempa-api:v0.52.0 \
+az acr import --name myregistry --source ghcr.io/devleaps/tempa-community-api:v1.0.0 --image tempa/tempa-community-api:v1.0.0 \
   --username <github-user> --password <token-with-read:packages>
-cosign copy --only=sig,att ghcr.io/devleaps/tempa-api:v0.52.0 myregistry.azurecr.io/tempa/tempa-api:v0.52.0
+cosign copy --only=sig,att ghcr.io/devleaps/tempa-community-api:v1.0.0 myregistry.azurecr.io/tempa/tempa-community-api:v1.0.0
 
 # Or crane (go-containerregistry): the image index only, same digest; add the signatures with cosign copy as above.
-crane copy ghcr.io/devleaps/tempa-api:v0.52.0 registry.example.com/tempa/tempa-api:v0.52.0
+crane copy ghcr.io/devleaps/tempa-community-api:v1.0.0 registry.example.com/tempa/tempa-community-api:v1.0.0
 ```
 
-Then verify against the mirror with the commands above and `IMAGE=registry.example.com/tempa/tempa-api`: the
+Then verify against the mirror with the commands above and `IMAGE=registry.example.com/tempa/tempa-community-api`: the
 identity stays Devleaps' Release workflow. Point the chart at the mirror with `api.image.repository` and
 `web.image.repository` in the Helm values, and the single-machine install with `TEMPA_IMAGE_REGISTRY`.
 

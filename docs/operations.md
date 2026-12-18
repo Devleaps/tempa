@@ -42,8 +42,8 @@ the namespace `tempa`.
 
 | Workload | Image | Notes |
 |----------|-------|-------|
-| `tempa-api` | `ghcr.io/devleaps/tempa-api:vX.Y.Z` | FastAPI on 8000, uid 10001, read-only root with `/tmp` emptyDir, `alembic upgrade head` as initContainer, two or more replicas in production ([Running several replicas](#running-several-replicas)) |
-| `tempa-web` | `ghcr.io/devleaps/tempa-web:vX.Y.Z` | Next.js standalone on 3100, calls tempa-api at `http://tempa-api:8000` |
+| `tempa-api` | `ghcr.io/devleaps/tempa-community-api:vX.Y.Z` | FastAPI on 8000, uid 10001, read-only root with `/tmp` emptyDir, `alembic upgrade head` as initContainer, two or more replicas in production ([Running several replicas](#running-several-replicas)) |
+| `tempa-web` | `ghcr.io/devleaps/tempa-community-web:vX.Y.Z` | Next.js standalone on 3100, calls tempa-api at `http://tempa-api:8000` |
 | `tempa-otel-collector` | `otel/opentelemetry-collector-contrib:0.162.0` | `deploy/otel-collector/config.yaml` mounted unchanged, reachable from tempa-api only |
 
 | | staging | production |
@@ -76,7 +76,7 @@ registration's secret can never send mail.
 ## Releases and images
 
 Every push to `main` in this repo runs `.github/workflows/release.yml`: the next semver tag, then
-`ghcr.io/devleaps/tempa-api:<tag>` and `ghcr.io/devleaps/tempa-web:<tag>` (and `:latest` and `:edge`, which the
+`ghcr.io/devleaps/tempa-community-api:<tag>` and `ghcr.io/devleaps/tempa-community-web:<tag>` (and `:latest` and `:edge`, which the
 clusters never use), then a GitHub release with generated notes. That is the `edge` channel; the `stable` and
 `lts` channels, `release/X.Y` branches and backports are in [releases.md](releases.md).
 
@@ -1739,7 +1739,7 @@ spec:
           securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
           containers:
             - name: verify
-              image: ghcr.io/devleaps/tempa-api:pr-1   # kustomize sets the tag
+              image: ghcr.io/devleaps/tempa-community-api:pr-1   # kustomize sets the tag
               command: ["python", "-m", "tempa_api.audit", "verify"]
               securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
               env:

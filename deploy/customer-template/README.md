@@ -47,24 +47,29 @@ Keep the folder that fits the platform and delete the other.
 
 ## Editions
 
-Every release has images per edition with the same tags ([docs/releases.md](../../docs/releases.md#images)). The
-template runs `tempa-api` and `tempa-web`; an Enterprise installation runs the Enterprise images with its licence:
+The template runs the Community images, `tempa-community-api` and `tempa-community-web`
+([docs/releases.md](../../docs/releases.md#images)); an Enterprise installation runs the Enterprise images with its
+licence:
 
-- **Helm:** in `helm/values.yaml` set `tempa.api.image.repository` to `ghcr.io/devleaps/tempa-enterprise-api` and
-  `tempa.web.image.repository` to `ghcr.io/devleaps/tempa-enterprise-web` (keep the tags), and
-  `tempa.licence.existingSecret` to the Secret with the licence file (the chart's README "Enterprise licence").
+- **Helm:** in `helm/values.yaml` set `tempa.api.image.repository` to `ghcr.io/devleaps/tempa-enterprise-api`,
+  `tempa.web.image.repository` to `ghcr.io/devleaps/tempa-enterprise-web` and both tags to the Enterprise release,
+  and `tempa.licence.existingSecret` to the Secret with the licence file (the chart's README "Enterprise licence").
   Renovate's rule matches every edition's image names, so upgrades arrive as before.
-- **Azure Container Apps:** the Terraform module runs `<image_registry>/tempa-api` and `tempa-web`. Mirror the
-  Enterprise images into the installation's registry under those names, with their signatures
-  ([docs/releases.md](../../docs/releases.md#mirroring-to-a-private-registry)), and pass the licence as
+- **Azure Container Apps:** the Terraform module runs `<image_registry>/<image_names.api>` and `<image_names.web>`.
+  Mirror the Enterprise images into the installation's registry, with their signatures
+  ([docs/releases.md](../../docs/releases.md#mirroring-to-a-private-registry)), set
+  `image_names = { api = "tempa-enterprise-api", web = "tempa-enterprise-web" }` and pass the licence as
   `TF_VAR_licence`:
 
   ```sh
   az acr import --name <acr> --source ghcr.io/devleaps/tempa-enterprise-api:<version> \
-    --image devleaps/tempa-api:<version> --username <github-user> --password <token-with-read:packages>
-  cosign copy --only=sig,att ghcr.io/devleaps/tempa-enterprise-api:<version> <acr>.azurecr.io/devleaps/tempa-api:<version>
-  # the same for tempa-enterprise-web as devleaps/tempa-web
+    --image devleaps/tempa-enterprise-api:<version> --username <github-user> --password <token-with-read:packages>
+  cosign copy --only=sig,att ghcr.io/devleaps/tempa-enterprise-api:<version> <acr>.azurecr.io/devleaps/tempa-enterprise-api:<version>
+  # the same for tempa-enterprise-web
   ```
+
+  An installation that mirrored them as `devleaps/tempa-api` and `devleaps/tempa-web` before sets
+  `image_names = { api = "tempa-api", web = "tempa-web" }` and keeps its mirror.
 
 `/.well-known/tempa.json` reports the edition that runs (`edition`); without a licence it is `community`.
 

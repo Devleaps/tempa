@@ -10,7 +10,7 @@ decide today whether to upgrade: what is affected, what an attacker can do, what
 **Title:** `<component>: <what an attacker can do>` (for example "tempa-api: a member of one tenant can read
 another tenant's audit log")
 
-**Package / ecosystem:** `tempa-api` and `tempa-web` images (`ghcr.io/devleaps/tempa-api`, `tempa-web`), the Helm
+**Package / ecosystem:** `tempa-api` and `tempa-web` images (`ghcr.io/devleaps/tempa-<edition>-api`, `-web`), the Helm
 chart, or the `tempa` CLI, as applicable.
 
 **Affected versions:** `>= vA.B.C, < vX.Y.Z` per line, for example:

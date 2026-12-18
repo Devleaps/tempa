@@ -5,7 +5,8 @@
 #
 #   scripts/upgrade-test.sh v0.50.1
 #
-# Needs ghcr.io/devleaps/tempa-{api,web}:<from> and :ci on this machine (CI pulls or builds them), Docker Compose, curl
+# Needs ghcr.io/devleaps/tempa-community-{api,web}:<from> and :ci on this machine, and tempa-{api,web}:<from> for a
+# release from before the Community names (CI pulls or builds them), Docker Compose, curl
 # and python3. Takes the install answers from the environment like install.sh --non-interactive; the defaults are
 # CI's (tempa.test with Caddy's own CA, a generic OIDC provider that is never called). UPGRADE_TEST_DIR puts the
 # installation in that folder instead of a temporary one; UPGRADE_TEST_KEEP=1 leaves it running afterwards (by

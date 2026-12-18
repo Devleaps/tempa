@@ -55,18 +55,19 @@ refuse combinations that cannot work (for example ClickHouse as the store withou
 
 ## Editions
 
-Every release has images per edition, with the same tags ([releases.md](../../../docs/releases.md#images)):
-`tempa-community-*` (no modules), `tempa-enterprise-*` (the enterprise modules, active with a licence) and
-`tempa-cloud-*`. The chart's default stays `ghcr.io/devleaps/tempa-api` and `tempa-web`. To run Enterprise, set
-both repositories (the tag stays the chart's appVersion) and add the [licence](#enterprise-licence):
+The chart runs the Community images by default, `ghcr.io/devleaps/tempa-community-api` and `tempa-community-web`,
+at the chart's appVersion ([releases.md](../../../docs/releases.md#images)). To run Enterprise, set both
+repositories and both tags to the Enterprise release you have, and add the [licence](#enterprise-licence):
 
 ```yaml
 api:
   image:
     repository: ghcr.io/devleaps/tempa-enterprise-api
+    tag: vX.Y.Z
 web:
   image:
     repository: ghcr.io/devleaps/tempa-enterprise-web
+    tag: vX.Y.Z
 ```
 
 tempa-api and tempa-web always come from the same edition and release. `/.well-known/tempa.json` reports the
@@ -78,7 +79,7 @@ Each container reads its Secret with `envFrom`: the keys are the environment var
 `tempa-admin init-secrets` writes, so a new installation can start from it:
 
 ```sh
-docker run --rm ghcr.io/devleaps/tempa-api:v0.47.0 tempa-admin init-secrets --format env > tempa.env
+docker run --rm ghcr.io/devleaps/tempa-community-api:v1.0.0 tempa-admin init-secrets --format env > tempa.env
 # add TEMPA_DATABASE_URL (the app role) and your login and mail credentials, then:
 kubectl -n tempa create secret generic tempa-api --from-env-file=tempa.env
 kubectl -n tempa create secret generic tempa-web --from-literal=TEMPA_WEB_SESSION_SECRET="$(grep ^TEMPA_WEB_SESSION_SECRET= tempa.env | cut -d= -f2-)"

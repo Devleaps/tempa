@@ -191,7 +191,7 @@ ask_login() {
 
 # --- secrets ------------------------------------------------------------------------------------------------
 
-api_image() { echo "${CONF[TEMPA_IMAGE_REGISTRY]}/tempa-api:${CONF[TEMPA_VERSION]}"; }
+api_image() { echo "${CONF[TEMPA_IMAGE_REGISTRY]}/tempa-community-api:${CONF[TEMPA_VERSION]}"; }
 
 generate_secrets() {
   if has TEMPA_TOKEN_SECRET; then
