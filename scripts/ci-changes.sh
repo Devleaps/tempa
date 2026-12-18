@@ -47,7 +47,7 @@ job schema "^(schema/|api/|web/|client/|scripts/|Makefile$|${node_root})"
 job compose '^(api/|deploy/|docker-compose\.yml$)'
 # The single-machine install (TEMPA-334): its files, the collector config and views it mounts, and what the images
 # it starts are built from and read at startup.
-job compose_production '^(deploy/(compose/production/|otel-collector/config\.yaml$|clickhouse/views\.sql$)|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$)|api/migrations/)'
+job compose_production '^(deploy/(compose/production/|otel-collector/config\.yaml$|clickhouse/views\.sql$)|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|\.github/ci-images\.hcl$|scripts/ci-(wait|previous-images)\.sh$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$)|api/migrations/)'
 job telemetry '^(api/|deploy/|docker-compose\.yml$|web/src/lib/collected\.json$)'
 # Both telemetry stores give the same answers (TEMPA-331): the stores, ingest's processing, the migrations, the
 # samples and fixture the parity test loads, the ClickHouse views and the collector.
@@ -65,7 +65,7 @@ job licences "^(api/pyproject\.toml$|api/uv\.lock$|[^/]+/package\.json$|scripts/
 job helm '^(deploy/helm/|deploy/otel-collector/config\.yaml$|deploy/clickhouse/views\.sql$)'
 # The customer installation template (TEMPA-345): renders with the chart, so a chart change runs it too.
 job customer_template '^(deploy/customer-template/|deploy/helm/tempa/)'
-job helm_kind '^(deploy/helm/|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$)|api/migrations/)'
+job helm_kind '^(deploy/helm/|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|\.github/ci-images\.hcl$|scripts/ci-(wait|previous-images)\.sh$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$)|api/migrations/)'
 # The release channels (TEMPA-339): the version script, the backport bot's script and the sign-off check its test
 # runs, with their tests; the editions a tree releases and the module repositories' workflows and pins (TEMPA-348);
 # actionlint on every workflow of this repository.
@@ -77,10 +77,10 @@ job image_editions '^(api/(Dockerfile|pyproject\.toml|uv\.lock)$|\.dockerignore$
 job migrations '^(api/migrations/|scripts/(test_)?check[-_]migrations\.py$)'
 # The upgrade from the previous release (TEMPA-340): the migrations, the install and upgrade files, the chart, what
 # the images are built from and run at startup, the seed it uses, and the release workflow and version rules.
-job upgrade '^(api/migrations/|deploy/(compose/production/|helm/)|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$|devtools\.py$)|api/tests/fixtures/config/valid/|\.github/workflows/release\.yml$|scripts/(upgrade-test|release-version)\.sh$)'
+job upgrade '^(api/migrations/|deploy/(compose/production/|helm/)|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|\.github/ci-images\.hcl$|scripts/ci-(wait|previous-images)\.sh$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$|devtools\.py$)|api/tests/fixtures/config/valid/|\.github/workflows/release\.yml$|scripts/(upgrade-test|release-version)\.sh$)'
 # The same through the Helm chart in kind, then the e2e test against it: the chart instead of the compose install,
 # and the e2e runner (the seed's config comes from the previous release). The CLI and plugins the e2e test builds are
 # left to their own jobs and the nightly e2e workflow.
-job upgrade_helm '^(api/migrations/|deploy/helm/|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$|devtools\.py$)|e2e/run\.py$|\.github/workflows/release\.yml$|scripts/(upgrade-test-helm|release-version)\.sh$)'
+job upgrade_helm '^(api/migrations/|deploy/helm/|api/Dockerfile$|web/Dockerfile$|\.dockerignore$|\.github/ci-images\.hcl$|scripts/ci-(wait|previous-images)\.sh$|modules/[^/]+/(pyproject\.toml$|tempa_[a-z0-9_]+/|migrations/|web/)|api/tempa_api/(config\.py$|admin/|main\.py$|devtools\.py$)|e2e/run\.py$|\.github/workflows/release\.yml$|scripts/(upgrade-test-helm|release-version)\.sh$)'
 # The generic OIDC login against a real Keycloak (TEMPA-336): the provider, the settings and the test realm.
 job keycloak '^(api/tempa_api/(auth/|config\.py$)|api/tests/(integration/test_keycloak_oidc\.py|fixtures/keycloak/)|api/(pyproject\.toml|uv\.lock)$)'
