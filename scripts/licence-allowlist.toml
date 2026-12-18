@@ -7,16 +7,16 @@
 ecosystem = "python"
 package = "psycopg"
 licence = "LGPL-3.0-only"
-reason = "LGPL, used unmodified as a separate Python library that users can replace; the EUPL-1.2 lists LGPL as compatible. Confirmed with counsel before the public release."
+reason = "LGPL, used unmodified as a separate Python library that users can replace; the EUPL-1.2 lists LGPL as compatible."
 
 [[allow]]
 ecosystem = "python"
 package = "psycopg-binary"
 licence = "LGPL-3.0-only"
-reason = "The same psycopg, as a prebuilt wheel: LGPL, used unmodified and replaceable. Confirmed with counsel before the public release."
+reason = "The same psycopg, as a prebuilt wheel: LGPL, used unmodified and replaceable."
 
 [[allow]]
 ecosystem = "npm"
 package = "@img/sharp-libvips-*"
 licence = "LGPL-3.0-or-later"
-reason = "libvips, the prebuilt shared library under sharp (Next.js image optimisation): LGPL, dynamically linked and unmodified. Confirmed with counsel before the public release."
+reason = "libvips, the prebuilt shared library under sharp (Next.js image optimisation): LGPL, dynamically linked and unmodified."
