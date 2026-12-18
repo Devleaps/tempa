@@ -1,13 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  PRIVATE_PLUGIN_REPOS,
-  harnessGuides,
-  loginCommand,
-  loginTenant,
-  prerequisites,
-  terminalLogin,
-} from "./get-started";
+import { harnessGuides, loginCommand, loginTenant, terminalLogin } from "./get-started";
 import { HARNESSES } from "./product";
 
 interface SetupFile {
@@ -65,15 +58,8 @@ describe("the Get started guides", () => {
       expect(guide.prerequisites.join(" "), guide.id).toContain("Node.js 20");
   });
 
-  it("ask for no git credential for the public Claude Code and Copilot repositories (TEMPA-110)", () => {
-    expect(setup.install_path).toBe("public");
-    for (const guide of harnessGuides().filter((g) => g.id === "claude-code" || g.id === "copilot")) {
-      expect(PRIVATE_PLUGIN_REPOS, guide.id).not.toContain(guide.repository);
-      expect(prerequisites(guide), guide.id).toEqual(guide.prerequisites);
-    }
-  });
-
   it("install every plugin from its own public repository, with no git credential to set up", () => {
+    expect(setup.install_path).toBe("public");
     const guides = harnessGuides();
     expect(guides.map((g) => [g.id, g.repository])).toEqual([
       ["claude-code", "Devleaps/tempa-claude-code"],
@@ -83,18 +69,10 @@ describe("the Get started guides", () => {
       ["antigravity", "Devleaps/tempa-antigravity"],
     ]);
     for (const guide of guides) {
-      expect(prerequisites(guide), guide.id).toEqual(guide.prerequisites);
+      expect(guide.prerequisites.join(" "), guide.id).not.toContain("gh auth setup-git");
       expect(guide.install.join(" "), guide.id).toContain(guide.repository);
       expect(guide.install.join(" "), guide.id).not.toMatch(/Devleaps\/tempa(?![-\w])/);
     }
-  });
-
-  it("ask for a git credential, without saying why, where a plugin repository is private", () => {
-    const codex = harnessGuides().find((g) => g.id === "codex")!;
-    const text = prerequisites(codex, ["Devleaps/tempa-codex"]).join(" ");
-    expect(text).toContain("gh auth setup-git");
-    expect(text).not.toContain("private");
-    expect(text).not.toContain("ask your Tempa admin");
   });
 });
 

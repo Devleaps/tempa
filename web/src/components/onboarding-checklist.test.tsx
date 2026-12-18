@@ -23,7 +23,7 @@ const step = (
 
 const ONBOARDING: Onboarding = {
   tenant: "acme",
-  install_path: "private-plugin-repos",
+  install_path: "public",
   steps: [
     step("install_and_login", "/get-started", {
       title: "Install Tempa and log in on your laptop",
@@ -96,7 +96,7 @@ describe("the first-run checklist (TEMPA-106, TEMPA-255)", () => {
     const html = render(notInstalled);
     expect(html).toContain("claude plugin install tempa@devleaps");
     expect(html).toContain("tempa login --endpoint https://tempa.example.com --tenant acme");
-    expect(html).toContain("plugin repositories on GitHub are private");
+    expect(html).not.toContain("private");
     expect(html).toContain('href="/get-started"');
     // A done step shows no instructions.
     const installed = render(ONBOARDING);

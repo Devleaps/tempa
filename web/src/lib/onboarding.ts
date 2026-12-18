@@ -27,9 +27,3 @@ export function refreshes(onboarding: Onboarding): boolean {
 export function progressLabel(onboarding: Onboarding): string {
   return onboarding.complete ? "All done" : `${onboarding.done} of ${onboarding.total} done`;
 }
-
-/** Where the install commands come from today, for the note under the harness step. */
-export function installPathNote(onboarding: Onboarding): string | null {
-  if (onboarding.install_path !== "private-plugin-repos") return null;
-  return "Until the public launch, Tempa's plugin repositories on GitHub are private: ask Devleaps for read access for each developer, and use a git credential that needs no prompt (gh auth login, then gh auth setup-git).";
-}

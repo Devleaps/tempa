@@ -7,8 +7,8 @@ interface PublicHarness {
   /** As the capability matrix has it (`api/tempa_api/harnesses.json`). */
   supported: boolean;
   /**
-   * The plugin installs from the private `Devleaps/tempa` (docs/install.md), so a developer needs access granted
-   * by Devleaps first (TEMPA-268). False once the harness has a public plugin repository, as TEMPA-171 did for two.
+   * In alpha (TEMPA-268): the plugin works and is released with every release, from a public repository of its own
+   * like the others, but has had less use. False once the harness has had that use.
    */
   alpha: boolean;
   /**
