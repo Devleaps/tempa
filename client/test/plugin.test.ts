@@ -60,15 +60,13 @@ describe("plugin files", () => {
   const releaseCli = join(repoRoot, ".github/workflows/release-cli.yml");
   it.skipIf(!existsSync(releaseCli))("releases every harness's plugin from one build", () => {
     const workflow = readFileSync(releaseCli, "utf8");
-    expect(workflow).toContain("contents: write");
-    // One build for every harness (TEMPA-140); each released plugin goes to its own branch (TEMPA-159), and
-    // the Claude Code plugin must be among them.
+    // One build for every harness, checked before the npm publish; the plugins go only to their own
+    // repositories, so this repository gets no release branches and the workflow cannot push here.
     expect(workflow).toContain("node client/build-plugins.mjs --cli client/dist/tempa.js");
-    expect(workflow).toContain("node client/build-plugins.mjs --released");
-    expect(workflow).toContain('cp -R "dist/plugins/$harness/." "$dir/"');
-    expect(workflow).toContain('push -q origin "$branch"');
-    expect(workflow).toContain("grep -q '^claude-code plugin-release$'");
     expect(workflow.indexOf("build-plugins.mjs")).toBeLessThan(workflow.indexOf("publish --no-git-checks"));
+    expect(workflow).toContain("uses: ./.github/workflows/publish-plugin-repos.yml");
+    expect(workflow).not.toContain("contents: write");
+    expect(workflow).not.toContain("push -q origin");
   });
 
   it("has /tempa:login and /tempa:install-cli, both through the launcher", () => {

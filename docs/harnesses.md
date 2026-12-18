@@ -614,23 +614,20 @@ matrices with the CLI; the `.mjs` bundles it with esbuild first, so it runs on N
 
 | Harness | Output | Released |
 |---------|--------|----------|
-| `claude-code` | `.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`, `commands/`, `bin/tempa-launch` (and its Windows `.cmd` and `.ps1`), `scripts/tempa` | Yes: `Devleaps/tempa-claude-code` (TEMPA-171) and, for a transition, `plugin-release`, installed as `tempa@devleaps` |
-| `codex` | `.codex-plugin/plugin.json`, `hooks/hooks.json`, `skills/login/SKILL.md`, `bin/`, `scripts/` | Yes: `Devleaps/tempa-codex` (alpha) and, for a transition, `plugin-release-codex`, installed as `tempa@devleaps` from `.agents/plugins/marketplace.json` (since TEMPA-141) |
-| `copilot` | `plugin.json`, `mcp.json`, `com.github.copilot/hooks/hooks.json`, `bin/`, `scripts/` | Yes: `Devleaps/tempa-copilot` (TEMPA-171) and, for a transition, `plugin-release-copilot`, installed as `tempa@devleaps` from `.github/plugin/marketplace.json` (since TEMPA-160) |
-| `gemini-cli` | `gemini-extension.json`, `hooks/hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `Devleaps/tempa-gemini-cli` (alpha) and, for a transition, `plugin-release-gemini-cli`, installed with `gemini extensions install https://github.com/Devleaps/tempa-gemini-cli` (since TEMPA-151) |
-| `antigravity` | `plugin.json` (Antigravity's schema), `mcp_config.json`, `hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `Devleaps/tempa-antigravity` (alpha) and, for a transition, `plugin-release-antigravity`, installed with `agy plugin install https://github.com/Devleaps/tempa-antigravity` (since TEMPA-178) |
+| `claude-code` | `.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`, `commands/`, `bin/tempa-launch` (and its Windows `.cmd` and `.ps1`), `scripts/tempa` | Yes: `Devleaps/tempa-claude-code`, installed as `tempa@devleaps` |
+| `codex` | `.codex-plugin/plugin.json`, `hooks/hooks.json`, `skills/login/SKILL.md`, `bin/`, `scripts/` | Yes: `Devleaps/tempa-codex` (alpha), installed as `tempa@devleaps` from `.agents/plugins/marketplace.json` |
+| `copilot` | `plugin.json`, `mcp.json`, `com.github.copilot/hooks/hooks.json`, `bin/`, `scripts/` | Yes: `Devleaps/tempa-copilot`, installed as `tempa@devleaps` from `.github/plugin/marketplace.json` |
+| `gemini-cli` | `gemini-extension.json`, `hooks/hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `Devleaps/tempa-gemini-cli` (alpha), installed with `gemini extensions install https://github.com/Devleaps/tempa-gemini-cli` |
+| `antigravity` | `plugin.json` (Antigravity's schema), `mcp_config.json`, `hooks.json`, `skills/tempa-login/SKILL.md`, `bin/` (with `tempa-launch.mjs`), `scripts/` | Yes: `Devleaps/tempa-antigravity` (alpha), installed with `agy plugin install https://github.com/Devleaps/tempa-antigravity` |
 
 **Claude Code stays byte for byte the same.** `client/test/golden/claude-code-plugin.txt` holds the mode, git
 blob hash and path of every file the plugin had before TEMPA-140, in the format of
-`git ls-tree -r origin/plugin-release`; the assembled plugin must match it. Change it only on purpose, since
+`git ls-tree -r`; the assembled plugin must match it. Change it only on purpose, since
 every developer's `tempa@devleaps` update gets exactly these files.
 
-**Release and CI.** `release-cli.yml` runs the build with `--cli` before the npm publish (so a broken plugin
-stops the release), then commits each released plugin plus a README to its spec's `releaseBranch`:
-`node client/build-plugins.mjs --released` prints `<harness> <branch>` per plugin whose spec says `released`.
-Claude Code goes to `plugin-release`, as before (the step fails if it is missing from the list); Copilot goes to
-`plugin-release-copilot` (since TEMPA-160), Codex to `plugin-release-codex` (since TEMPA-141), Gemini CLI to
-`plugin-release-gemini-cli` (since TEMPA-151) and Antigravity to `plugin-release-antigravity` (since TEMPA-178). The
+**Release and CI.** `release-cli.yml` runs the build with `--cli` before the npm publish, so a broken plugin
+stops the release; then `publish-plugin-repos.yml` pushes each plugin whose spec says `released` to its own
+repository (below). This repository gets no release branches. The
 `plugins` job in `ci.yml` is the same build as a dry run on every pull request that touches `client/` or `plugins/`
 (and on every push to `main`, see `scripts/ci-changes.sh`): it starts each plugin's launcher
 with its bundled CLI and keeps `dist/plugins/` as the artifact `tempa-plugins` (the zip drops the executable
@@ -650,8 +647,8 @@ links become the public docs (the page when it is published there, else the docs
 build when a story id or a monorepo docs path is still left. `--repos` prints `<harness> <owner/name>`.
 `publish-plugin-repos.yml` (called by `release-cli.yml` on every tag, or by hand) pushes each tree as one commit
 on the repository's `main`, made in a fresh repository so no history of this one goes along, and tags it
-`v<version>`. The marketplaces in this repository point at those repositories; the `plugin-release-*` branches
-stay for a transition period, for installs made from them. See [install.md](install.md#plugin-repositories).
+`v<version>`. The marketplaces in this repository point at those repositories. See
+[install.md](install.md#plugin-repositories).
 
 ### Capability-driven overlays
 
@@ -677,7 +674,7 @@ Read on 2026-11-01. The schemas carry the same notes.
 |--------|----------|-----------|
 | Agent Plugins 1.0 (`plugin.json`, `mcp.json`, `skills/`, reverse-DNS `extensions` and folders) | The spec at agent-plugins.org: version 1.0.0, status Published. A stdio `command` is a bare name or a `./` path; `${PLUGIN_ROOT}` is expanded in `args`, `env` and `cwd` only. Codex and Copilot both document the 1.0.0 schema URLs | – |
 | Claude Code | Released since TEMPA-019; `args` and `onFailure` proven in the TEMPA-004 spike | `displayName` is not in the plugins reference (accepted in practice) |
-| Codex ([build plugins](https://developers.openai.com/codex/plugins/build), [hooks](https://learn.chatgpt.com/docs/hooks), Codex CLI 0.157.1 and its source, TEMPA-149) | `.codex-plugin/plugin.json` with `hooks`, `skills`, `interface` and `extensions.com.openai.onboardingSkill`: the CLI lists and runs its hooks; a root Agent Plugins `plugin.json` is read first and then no hook runs (`loader.rs`); hook events, `timeout` in seconds (SessionEnd at most 3); `command` runs through a shell with `PLUGIN_ROOT` (and `CLAUDE_PLUGIN_ROOT`, `PLUGIN_DATA`) set, so `"$PLUGIN_ROOT/bin/tempa-launch"` expands; exit 2 blocks, with stderr as the reason; `.agents/plugins/marketplace.json` wins over `.claude-plugin/marketplace.json`; a `url` source with `ref` clones that branch of a private repository with the developer's git credential; `codex plugin add <plugin>@<marketplace>` installs; installs in `~/.codex/plugins/cache/<marketplace>/<plugin>/<version>/` (the manifest's `version`; an update replaces the folder); plugin hooks run only once trusted, by a hash of each hook's declaration (not the plugin's other files, in 0.157.1) | That `plugin-release-codex` installs once it exists (the first release after TEMPA-141 creates it); Codex's main branch also hashes the plugin's content into the trust, so a later Codex asks again after every plugin update |
+| Codex ([build plugins](https://developers.openai.com/codex/plugins/build), [hooks](https://learn.chatgpt.com/docs/hooks), Codex CLI 0.157.1 and its source) | `.codex-plugin/plugin.json` with `hooks`, `skills`, `interface` and `extensions.com.openai.onboardingSkill`: the CLI lists and runs its hooks; a root Agent Plugins `plugin.json` is read first and then no hook runs (`loader.rs`); hook events, `timeout` in seconds (SessionEnd at most 3); `command` runs through a shell with `PLUGIN_ROOT` (and `CLAUDE_PLUGIN_ROOT`, `PLUGIN_DATA`) set, so `"$PLUGIN_ROOT/bin/tempa-launch"` expands; exit 2 blocks, with stderr as the reason; `.agents/plugins/marketplace.json` wins over `.claude-plugin/marketplace.json`; a `url` source with `ref` clones that branch of a private repository with the developer's git credential; `codex plugin add <plugin>@<marketplace>` installs; installs in `~/.codex/plugins/cache/<marketplace>/<plugin>/<version>/` (the manifest's `version`; an update replaces the folder); plugin hooks run only once trusted, by a hash of each hook's declaration (not the plugin's other files, in 0.157.1) | That Codex installs the plugin from `Devleaps/tempa-codex` through the marketplace; Codex's main branch also hashes the plugin's content into the trust, so a later Codex asks again after every plugin update |
 | Antigravity ([plugins](https://antigravity.google/docs/plugins), [build plugins](https://antigravity.google/docs/build-plugins/), [plugin.json schema](https://antigravity.google/schemas/v1/plugin.json), [hooks](https://antigravity.google/docs/hooks), 2026-11-05) | `plugin.json` keys (`additionalProperties: false`: an unknown key is reported, a known key of the wrong type stops the plugin loading); root `mcp_config.json` with `${PLUGIN_ROOT}` expanded in `args`; a root `hooks.json` of named groups, `timeout` in seconds; hook commands run in the plugin root and should use relative paths; installs in `~/.gemini/config/plugins/<name>/`; skills need `name` matching the folder; no `commands/`. Checked with `agy` 1.5.2 (TEMPA-185): `agy plugin validate --strict` passes; `agy plugin install <folder>` lands in `~/.gemini/config/plugins/tempa/`; plugin hooks run in the plugin folder with the CLI's `PATH` (so `node` resolves as in the developer's shell) and no `PLUGIN_ROOT`; the MCP server starts with `${PLUGIN_ROOT}` expanded | That a GitHub subpath with a branch installs, also from a private repository (the release branch does not exist yet); whether plugin hooks run in the App and the IDE; `node` on the hook's PATH when the App starts without a login shell; how the ACP server and Windows split the command (TEMPA-184, TEMPA-208) |
 | GitHub Copilot ([plugin reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference), [hooks](https://docs.github.com/en/copilot/reference/hooks-configuration), [VS Code agent plugins](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference)) | `com.github.copilot/hooks/hooks.json`, `version: 1`, camelCase events, `bash`, `command`, `timeoutSec` (default 30); a root Agent Plugins `plugin.json` wins over `.claude-plugin/plugin.json`; marketplaces read from `marketplace.json`, `.plugin/`, `.github/plugin/`, `.claude-plugin/`, first found wins; installs in `~/.copilot/installed-plugins/<marketplace>/<plugin>`; exit 2 and crashes deny a `preToolUse`, a timeout allows it; VS Code expands `${PLUGIN_ROOT}` in an Agent Plugins hook command and discovers CLI-installed plugins. Recorded with the Copilot CLI 1.0.105 (TEMPA-167): plugin hooks run `bash` in the plugin's folder with `PLUGIN_ROOT`, `COPILOT_PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT` (and `PLUGIN_DATA`, `CLAUDE_PROJECT_DIR`, `COPILOT_PROJECT_DIR`) set; `mcp.json` servers start in the plugin's folder with the same variables, `${PLUGIN_ROOT}` and `${PWD}` expanded in `args` and `env`; a local install (`copilot plugin install ./path`, deprecated) lands in `installed-plugins/_direct/<folder name>`. The Copilot CLI 0.0.400 reads only the legacy files (`.mcp.json`, `hooks.json`), so it runs neither Tempa's hooks nor its MCP server | Whether VS Code runs `bash` or only `command`; which marketplace file VS Code reads; the plugin commands format (unused: the profile's commands are rendered as skills, TEMPA-162) |
 | Gemini CLI ([extensions](https://geminicli.com/docs/extensions/reference/), [hooks](https://geminicli.com/docs/hooks/reference/), source 2026-11-04) | `gemini-extension.json` fields, `${extensionPath}` and `${/}` in the manifest and `hooks/hooks.json`; the hooks file shape (`{"hooks": {"<Event>": [{matcher, hooks: [{type, command, timeout}]}]}}`, timeout in ms); install from git with `--ref`, a copy in `~/.gemini/extensions/<name>`; hooks run through bash or PowerShell; only project hooks are fingerprinted | That `--consent` skips the release-or-clone question; that `node` is on the hook's PATH for every install; that a private repository clones with the developer's git credentials (TEMPA-158) |
@@ -685,7 +682,7 @@ Read on 2026-11-01. The schemas carry the same notes.
 ### GitHub Copilot (TEMPA-159)
 
 - **Its own marketplace.** `.github/plugin/marketplace.json` (marketplace `devleaps`, plugin `tempa` from
-  `Devleaps/tempa-copilot` since TEMPA-171, before that from `plugin-release-copilot`). The Copilot CLI reads it before `.claude-plugin/marketplace.json`, so
+  `Devleaps/tempa-copilot`). The Copilot CLI reads it before `.claude-plugin/marketplace.json`, so
   `copilot plugin marketplace add Devleaps/tempa` never sees the Claude Code entry and never runs the Claude
   Code hooks with `--harness claude-code`. Claude Code only reads `.claude-plugin/`. The same names in both,
   `tempa@devleaps`, make one `enabledPlugins` entry right for each harness (Copilot also reads
@@ -845,8 +842,7 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
   "${extensionPath}${/}bin${/}tempa-launch.mjs" mcp --harness gemini-cli` in `${workspacePath}`, so the proxy asks
   for Gemini's profile ([mcp-proxy.md](mcp-proxy.md#gemini-cli)).
 - **Released since TEMPA-151**, after the hook adapter (TEMPA-152): `released: true` in `PLUGIN_SPECS`, so
-  `release-cli.yml` commits it to `plugin-release-gemini-cli` (and `publish-plugin-repos.yml` to
-  `Devleaps/tempa-gemini-cli`) and checks that the Node launcher answers
+  `publish-plugin-repos.yml` pushes it to `Devleaps/tempa-gemini-cli` and checks that the Node launcher answers
   `--version` with the bundled CLI, as the `plugins` CI job does on every pull request.
 
 ### Antigravity (TEMPA-177)
@@ -900,13 +896,13 @@ tempa copilot cloud-agent enable [--repo PATH] [--base BRANCH] [--branch NAME] [
   OS's own form; relative to `~/.gemini/config` when the path would need quotes). Only that key is Tempa's; the
   developer's other groups and an `"enabled": false` they set stay. Tempa's hook claims each event once, so with
   both the plugin's and the user-level hooks there is one answer per event. Without `agy` (the App or the IDE
-  alone), `tempa setup` clones the release branch into `~/.gemini/config/plugins/tempa`. `tempa doctor` names
+  alone), `tempa setup` clones the plugin repository into `~/.gemini/config/plugins/tempa`. `tempa doctor` names
   each surface, checks the group, and tells which of Tempa's hooks fired by their working directory (the plugin's
   folder or `~/.gemini/config`). The lines are tested in `sh -c`, split without a shell, and through `cmd.exe` and
   PowerShell on the Windows CI job (`client/test/antigravity-surfaces.test.ts`).
 - **Released since TEMPA-178**, once the hook adapter made the harness supported (before, a planned harness failed
-  closed and would have blocked every tool call): `released: true` in `PLUGIN_SPECS`, so `release-cli.yml` commits
-  it to `plugin-release-antigravity` (and `publish-plugin-repos.yml` to `Devleaps/tempa-antigravity`) and checks
+  closed and would have blocked every tool call): `released: true` in `PLUGIN_SPECS`, so `publish-plugin-repos.yml`
+  pushes it to `Devleaps/tempa-antigravity` and checks
   that the Node launcher answers `--version`, as the `plugins` CI job
   does on every pull request.
 

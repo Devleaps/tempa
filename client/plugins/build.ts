@@ -39,9 +39,7 @@ export interface PluginSpec {
   schemas: Record<string, string>;
   /** Where the harness reads each surface: a file, a directory (`dir/`) or a key of a JSON file (`file#key`). */
   surfaces: Partial<Record<Surface, string>>;
-  /** The branch the release workflow commits this plugin to; its marketplace entry installs from there. */
-  releaseBranch: string;
-  /** Released to `releaseBranch` by release-cli.yml. The others are CI artifacts until their epics ship. */
+  /** Published to its `repo` by every CLI release. The others are CI artifacts only. */
   released: boolean;
   /**
    * Set (with the reason) when the CLI writes the MCP server into the harness's own config instead, so the plugin
@@ -56,7 +54,7 @@ export interface PluginSpec {
 
 /**
  * A repository that holds one built plugin at its root, plus the files of `plugins/repos/<harness>/`: its own
- * marketplace (named `devleaps`, so the plugin stays `tempa@devleaps`) and the README. release-cli.yml pushes it
+ * marketplace (named `devleaps`, so the plugin stays `tempa@devleaps`) and the README. publish-plugin-repos.yml pushes it
  * as one new commit on `main`, in a history of its own: nothing of this repository's history reaches it.
  */
 export interface PluginRepo {
@@ -115,7 +113,6 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
       subagents: "agents/",
       skills: "skills/",
     },
-    releaseBranch: "plugin-release",
     released: true,
     repo: { name: "Devleaps/tempa-claude-code", marketplace: ".claude-plugin/marketplace.json" },
   },
@@ -132,7 +129,6 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
     },
     surfaces: { hooks: "hooks/hooks.json", mcp: "mcp.json", commands: "commands/", skills: "skills/" },
     // Installed from .agents/plugins/marketplace.json (TEMPA-141).
-    releaseBranch: "plugin-release-codex",
     released: true,
     repo: {
       name: "Devleaps/tempa-codex",
@@ -165,7 +161,6 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
     },
     // Installed from .github/plugin/marketplace.json, which Copilot reads before .claude-plugin/ (TEMPA-159),
     // and released since the hook adapter exists (TEMPA-160).
-    releaseBranch: "plugin-release-copilot",
     released: true,
     repo: {
       name: "Devleaps/tempa-copilot",
@@ -189,8 +184,7 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
       skills: "skills/",
     },
     // Installed with `gemini extensions install https://github.com/Devleaps/tempa-gemini-cli`; Gemini has no
-    // marketplace file to read. The release branch still gets every release, for installs made from it (TEMPA-151).
-    releaseBranch: "plugin-release-gemini-cli",
+    // marketplace file to read.
     released: true,
     repo: { name: "Devleaps/tempa-gemini-cli" },
   },
@@ -212,22 +206,13 @@ export const PLUGIN_SPECS: Record<HarnessId, PluginSpec> = {
       skills: "skills/",
     },
     // Installed with `agy plugin install https://github.com/Devleaps/tempa-antigravity`, and released since the hook
-    // adapter makes the harness supported (TEMPA-178). The release branch still gets every release, for installs
-    // made from it (TEMPA-177).
-    releaseBranch: "plugin-release-antigravity",
+    // adapter makes the harness supported.
     released: true,
     repo: { name: "Devleaps/tempa-antigravity" },
   },
 };
 
-/** `<harness> <branch>` per released plugin: what release-cli.yml commits where. */
-export function releases(): string[] {
-  return Object.values(PLUGIN_SPECS)
-    .filter((spec) => spec.released)
-    .map((spec) => `${spec.harness} ${spec.releaseBranch}`);
-}
-
-/** `<harness> <owner/name>` per released plugin with its own repository: what release-cli.yml pushes where. */
+/** `<harness> <owner/name>` per released plugin with its own repository: what publish-plugin-repos.yml pushes where. */
 export function pluginRepos(): string[] {
   return Object.values(PLUGIN_SPECS).flatMap((spec) =>
     spec.released && spec.repo ? [`${spec.harness} ${spec.repo.name}`] : [],
@@ -606,7 +591,6 @@ export interface BuildResult {
   files: PluginFiles;
   errors: string[];
   released: boolean;
-  releaseBranch: string;
   /** The plugin repository's tree, when `reposOut` was given and the plugin has one. */
   repo?: { name: string; dir: string; files: PluginFiles };
 }
@@ -631,7 +615,6 @@ export function buildPlugins(options: BuildOptions): BuildResult[] {
       files,
       errors,
       released: spec.released,
-      releaseBranch: spec.releaseBranch,
     };
     if (options.reposOut && spec.repo) {
       const repoFiles = assembleRepo(spec, options);

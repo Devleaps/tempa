@@ -161,6 +161,10 @@ jobs:
             test "$(TEMPA_HOME="$home" "$dir/bin/tempa-launch" --version 2>"$RUNNER_TEMP/stderr")" = "$version"
             test ! -s "$RUNNER_TEMP/stderr"
             test "$(cat "$home/launcher-path")" = "$dir/bin/tempa-launch"
+            # Gemini CLI's and Antigravity's hooks run the Node launcher, which hands over to tempa-launch.
+            if [ -f "$dir/bin/tempa-launch.mjs" ]; then
+              test "$(TEMPA_HOME="$home" node "$dir/bin/tempa-launch.mjs" --version)" = "$version"
+            fi
             git -C "$dir" add -A
             # PUB-9: one version, one tree. A manual run may publish a version the repository already holds (its
             # tag, or main's last release commit) only unchanged; a changed build needs a new version.

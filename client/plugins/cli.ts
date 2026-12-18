@@ -1,14 +1,13 @@
 // `node client/build-plugins.mjs [--out <dir>] [--cli <tempa.js>] [--harness <id>]... [--root <repo>]
 // [--repos-out <dir>]`: assembles and checks every harness's plugin (docs/harnesses.md#plugin-packaging), and with
 // --repos-out each plugin repository's tree (TEMPA-171). Exit 1 on any problem.
-// `--released` only prints `<harness> <branch>` per released plugin, `--repos` `<harness> <owner/name>` per plugin
-// repository.
+// `--repos` only prints `<harness> <owner/name>` per plugin repository.
 import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import type { HarnessId } from "../src/harness/adapter.js";
-import { PLUGIN_SPECS, buildPlugins, pluginRepos, releases } from "./build.js";
+import { PLUGIN_SPECS, buildPlugins, pluginRepos } from "./build.js";
 
 export function main(argv: string[], defaultRoot: string): number {
   const { values } = parseArgs({
@@ -18,14 +17,13 @@ export function main(argv: string[], defaultRoot: string): number {
       out: { type: "string" },
       cli: { type: "string" },
       harness: { type: "string", multiple: true },
-      released: { type: "boolean" },
       repos: { type: "boolean" },
       "repos-out": { type: "string" },
     },
   });
-  if (values.released || values.repos) {
-    // For release-cli.yml: which plugins to commit to which branch or repository, without building.
-    for (const line of values.repos ? pluginRepos() : releases()) process.stdout.write(`${line}\n`);
+  if (values.repos) {
+    // For publish-plugin-repos.yml: which plugin goes to which repository, without building.
+    for (const line of pluginRepos()) process.stdout.write(`${line}\n`);
     return 0;
   }
   const repoRoot = resolve(values.root ?? defaultRoot);
@@ -52,7 +50,8 @@ export function main(argv: string[], defaultRoot: string): number {
   let failed = false;
   for (const r of results) {
     const where = relative(process.cwd(), r.dir) || ".";
-    const release = r.released ? `released to ${r.releaseBranch}` : "CI artifact only";
+    const repo = PLUGIN_SPECS[r.harness].repo;
+    const release = !r.released ? "CI artifact only" : repo ? `released to ${repo.name}` : "released";
     process.stdout.write(`${r.harness}: ${r.files.size} files (${release}) -> ${where}\n`);
     if (r.repo) {
       const repoWhere = relative(process.cwd(), r.repo.dir) || ".";
