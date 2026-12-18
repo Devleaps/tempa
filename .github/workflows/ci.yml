@@ -285,8 +285,8 @@ jobs:
             -p publiccode-parser-go_Linux_x86_64.tar.gz -D "$RUNNER_TEMP"
           echo "$PARSER_SHA256  $RUNNER_TEMP/publiccode-parser-go_Linux_x86_64.tar.gz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/publiccode-parser-go_Linux_x86_64.tar.gz" -C "$RUNNER_TEMP" publiccode-parser
-      # No network: the repository is private until it goes public (TEMPA-347), so its URL cannot be fetched.
-      - run: '"$RUNNER_TEMP/publiccode-parser" --no-network publiccode.yml'
+      # With the network, so the parser also checks that publiccode.yml's URLs (the public repository) answer.
+      - run: '"$RUNNER_TEMP/publiccode-parser" publiccode.yml'
 
   terraform:
     # The Azure Container Apps module (TEMPA-333) is formatted, initialises without a backend, validates against

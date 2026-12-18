@@ -38,9 +38,10 @@ Commit subjects since the last release: a `feat` makes a minor release, anything
 `BREAKING CHANGE:` footer a major one. The api image, the web image and the chart of one release always carry the
 same version (chart version without the `v`).
 
-Until the public release Tempa is `0.x`. **1.0.0** is set by hand at the public release (TEMPA-347): run the
-Release workflow on `main` with the input `major` set to `1` (Actions, Release, Run workflow). The workflow refuses
-a major that is not above every existing release. Do not run it before TEMPA-347.
+**1.0.0** is the public release: the commit that made Tempa open source carried a `BREAKING CHANGE:`
+footer, which moved it from `0.x` to `1.0.0`. A later major comes the same way. The Release workflow's input
+`major` (Actions, Release, Run workflow, on `main`) sets one by hand; it refuses one that is not above every
+existing release.
 
 ## Images
 
@@ -85,8 +86,8 @@ To run Enterprise, point the installation at its images and the tag of its relea
   which version a channel is on; Renovate or a person turns that into a pinned upgrade.
 - `latest` and the repository's "Latest release" on GitHub are always the newest edge release. A release branch
   never moves `latest`.
-- The images and the chart are private packages on ghcr until the public release; their visibility is a person's
-  decision in the package settings.
+- The images and the chart are public packages on ghcr: anyone can pull them without logging in. A new package
+  starts private there; making it public is a person's decision in the package settings.
 
 ### Edge
 
@@ -127,8 +128,8 @@ An LTS line is a branch `release/X.Y`, cut from the newest release of `X.Y` on `
 
 ## Support policy
 
-The policy starts at **1.0.0** (TEMPA-347). Until then Tempa is `0.x`: only the newest edge release gets fixes, and
-no LTS line is cut.
+The policy applies from **1.0.0** on. The `0.x` releases before it are not supported: only the newest
+edge release got fixes, and no LTS line was cut.
 
 - **A new LTS line every 6 months**, cut from the stable release of that moment.
 - **12 months of fixes** for each LTS line, counted from its first release.
@@ -283,13 +284,13 @@ Every release's images and chart are signed, and every image carries an SBOM and
 | Signature of each image and the chart | cosign, keyless: the Release workflow's GitHub OIDC identity, certificate from Sigstore's Fulcio                                                                                |
 | SBOM of each image                    | syft, SPDX JSON: a signed cosign attestation (`spdxjson`) on the image, and an asset of the GitHub release                                                                      |
 | Build provenance                      | SLSA provenance from buildx (`mode=max`) inside the image index                                                                                                                 |
-| GitHub artifact attestations          | provenance and SBOM through `actions/attest-build-provenance` and `actions/attest-sbom`, **from the public release on** (our GitHub plan has them for public repositories only) |
+| GitHub artifact attestations          | provenance and SBOM through `actions/attest-build-provenance` and `actions/attest-sbom`, from the public release on (our GitHub plan has them for public repositories only) |
 
 The release workflow runs the same `cosign verify` checks before it publishes the release, so a release that cannot be
 verified fails. Signing writes an entry to Sigstore's public transparency log (Rekor): the image digest, the
-repository and the workflow that signed it are public there, even while the images themselves are private.
+repository and the workflow that signed it are public there.
 
-Verify by digest in production; a tag can move. While the packages are private, log in first
+Verify by digest in production; a tag can move. A mirror or a package that is not public needs a login first
 (`docker login ghcr.io` with a token that may read packages).
 
 ```sh

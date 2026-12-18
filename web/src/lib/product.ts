@@ -131,9 +131,8 @@ export function contactLabel(url: string): string {
 
 /**
  * The open-source core's repository: `TEMPA_WEB_SOURCE_URL`, an `https://` URL. Set: the public header links to
- * it ("GitHub") and the home page says the core is open source under the EUPL. Unset, the default while the
- * repository is still private (it goes public only after the readiness review, TEMPA-347): neither appears, so
- * no page points at a repository a visitor cannot open.
+ * it ("GitHub") and the home page says the core is open source under the EUPL. Unset (the default): neither
+ * appears, so an installation never points at a repository it did not choose to name.
  */
 export function sourceUrl(env: Record<string, string | undefined> = process.env): string | null {
   const configured = env.TEMPA_WEB_SOURCE_URL?.trim();
