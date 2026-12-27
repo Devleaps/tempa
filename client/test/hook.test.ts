@@ -8,6 +8,7 @@ import type { HookPayload } from "../src/harness/claude-code.js";
 import { parsePayload, toEvent } from "../src/harness/claude-code.js";
 import { handleClaudeCodeHook, inClaudeCode } from "../src/hook/handler.js";
 import { readSpool } from "../src/hook/state.js";
+import { installationId } from "../src/installation.js";
 import { repoContext, syncProfile } from "../src/sync.js";
 import type { FakeRequest, TestContext } from "./helpers.js";
 import { FakeControlPlane, seedLogin, tempDir, testContext } from "./helpers.js";
@@ -834,6 +835,7 @@ describe("Stop and SessionEnd", () => {
       harness: "claude-code",
       os: "linux",
       cli_version: expect.any(String),
+      installation_id: installationId(ctx),
     });
   });
 

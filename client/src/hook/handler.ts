@@ -14,6 +14,7 @@ import type { Context } from "../context.js";
 import { defaultEndpoint, defaultTenant, loadCredentials, tenantOf } from "../credentials.js";
 import { readJsonLenient, writeJsonAtomic } from "../fsutil.js";
 import { HttpError, isSuspended } from "../http.js";
+import { installationId } from "../installation.js";
 import type { Decision, Profile, TempaEvent } from "../generated/index.js";
 import type { HarnessId, HookOutput } from "../harness/adapter.js";
 import { cachedDiscovery } from "../discovery.js";
@@ -904,6 +905,8 @@ export interface Heartbeat {
   account_signal: string | null;
   /** `tempa attest --no-training`: when, and with which CLI; null when there is none. */
   training_attestation: { attested_at: string; cli_version: string } | null;
+  /** Which installation of the CLI this is (`installation.ts`); absent when it cannot be kept. */
+  installation_id?: string;
 }
 
 async function onStop(ctx: Context, d: HookDialect, payload: HookPayload): Promise<HookOutput> {
@@ -964,6 +967,7 @@ async function heartbeat(ctx: Context, d: HookDialect, payload: HookPayload): Pr
     profile_version: profileVersion,
     cache_age_seconds: cacheAge,
     ...accountFields(ctx),
+    installation_id: installationId(ctx),
   };
   updateState(ctx, { heartbeats: { ...state.heartbeats, [key]: new Date(ctx.now()).toISOString() } });
   try {

@@ -18,7 +18,8 @@ import { forgetRepoTenants } from "../tenants.js";
 /**
  * Forget this device's tokens and cached profiles (they belong to this user), and take Tempa's env block and
  * otelHeadersHelper out of Claude Code's settings.json (in ~/.claude and each CLAUDE_CONFIG_DIR Tempa wrote to). The
- * device stays registered until an admin revokes it.
+ * device stays registered until an admin revokes it, and the installation ID stays, so a later login is the same
+ * device again.
  * With --tenant only that tenant's login goes (TEMPA-066), with --endpoint only that control plane's logins
  * (or, with both, that tenant there; TEMPA-113); the others stay.
  */
