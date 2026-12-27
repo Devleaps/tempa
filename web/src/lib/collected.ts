@@ -97,7 +97,7 @@ export const PER_PERSON: Point[] = [
   },
   {
     title: "Devices are listed per person",
-    body: "Admins see each person's devices: the computer's name, operating system, versions, when it was last seen and the kind of Claude account. Tempa keeps these in its main database, not in telemetry.",
+    body: "Admins see each person's devices: the computer's name, operating system, versions, when each login was made and last seen, and the kind of Claude account. Tempa also keeps an installation ID: a random code the tempa CLI makes once per computer and user account, not derived from the hardware, so several logins on one computer show as one device. Tempa keeps these in its main database, not in telemetry.",
   },
   {
     title: "Developers see their own decisions",

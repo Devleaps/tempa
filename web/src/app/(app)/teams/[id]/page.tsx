@@ -21,6 +21,7 @@ import {
   secondaryButtonClass,
 } from "@/components/ui";
 import { ModeBadge } from "@/components/why";
+import { firstDevices } from "@/lib/devices";
 import { EDIT_CONFIG_HREF, configHome, configNodeUrl, noLiveConfig } from "@/lib/config-home";
 import { canOnTenant } from "@/lib/drafts";
 import { configRepo } from "@/lib/env";
@@ -268,7 +269,7 @@ export default async function NodePage({ params, searchParams }: Params) {
             <ApiErrorState error={fleet.error} what={`the devices of ${n.id}`} />
           ) : fleet.data.devices.length ? (
             <>
-              <FleetTable devices={fleet.data.devices.slice(0, HUB_DEVICES)} />
+              <FleetTable devices={firstDevices(fleet.data.devices, HUB_DEVICES)} />
               {fleet.data.devices.length > HUB_DEVICES ? (
                 <p className="mt-2 text-xs text-fg-muted">
                   Showing {HUB_DEVICES} of {fleet.data.devices.length} devices.

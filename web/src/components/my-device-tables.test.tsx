@@ -65,6 +65,25 @@ describe("MyDevicesTable (TEMPA-277)", () => {
     expect(html.match(/disabled=""/g)).toHaveLength(1); // the one being revoked
   });
 
+  it("shows active logins beneath a device and keeps Revoke on an inactive one", () => {
+    const login = {
+      id: "d1",
+      created_at: laptop.last_seen_at!,
+      last_seen_at: laptop.last_seen_at,
+      revoked_at: null,
+      active: true,
+      cli_version: null,
+      harness: null,
+      harness_version: null,
+    };
+    const devices = [{ ...laptop, logins: [login, { ...login, id: "d0", active: false }] }, fresh];
+    const html = renderToStaticMarkup(<MyDevicesTable devices={devices} busy={null} onRevoke={noop} />);
+    const [active, inactive] = html.split("<details");
+    expect(active!.split('aria-label="Active logins on laptop"')[1]!.match(/<li>/g)).toHaveLength(1);
+    expect(inactive).toContain("Inactive (1)");
+    expect(inactive).toContain('aria-label="Revoke unnamed device"');
+  });
+
   it("sends someone without devices to Get started", () => {
     const html = renderToStaticMarkup(<MyDevicesTable devices={[]} busy={null} onRevoke={noop} />);
     expect(html).toContain("No devices yet");
