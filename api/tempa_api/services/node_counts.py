@@ -1,8 +1,9 @@
 """People, devices and the enrolled share per node of the tree (TEMPA-273), counted on the server.
 
 A node counts everyone whose default team lies in its subtree, as the enrolment KPI and the fleet do:
-`people` are those people, `devices` their devices that are not revoked, `enrolled` the people with a device
-that sent a heartbeat within the stale window. `subtree_counts` is the pure part.
+`people` are those people, `devices` their devices with a login that is not revoked (a device,
+not each login on it: `services/devices.py`), `enrolled` the people with a device that sent a heartbeat within
+the stale window. `subtree_counts` is the pure part.
 """
 
 import uuid
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from tempa_api.auth.principal import Path
 from tempa_api.db.models import Device, User
+from tempa_api.services.devices import group_logins
 from tempa_api.services.tree import node_paths
 
 
@@ -53,12 +55,14 @@ def node_counts(
     paths = node_paths(session, tenant_id)
     since = now - timedelta(seconds=stale_after_seconds)
     devices: dict[uuid.UUID, list[bool]] = {}
-    for user_id, last_seen in session.execute(
-        select(Device.user_id, Device.last_seen_at)
+    logins = session.scalars(
+        select(Device)
         .join(User, User.id == Device.user_id)
         .where(User.tenant_id == tenant_id, Device.revoked_at.is_(None))
-    ):
-        devices.setdefault(user_id, []).append(last_seen is not None and last_seen >= since)
+    )
+    for device in group_logins(logins):
+        last_seen = device.current.last_seen_at
+        devices.setdefault(device.current.user_id, []).append(last_seen is not None and last_seen >= since)
     people = [
         Person(
             home=paths[node_id], devices=len(devices.get(user_id, [])), enrolled=any(devices.get(user_id, []))

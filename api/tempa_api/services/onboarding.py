@@ -48,6 +48,7 @@ from tempa_api.db.models import (
     TenantDomain,
     User,
 )
+from tempa_api.services.devices import group_logins
 from tempa_api.tenancy import pinned_tenant
 
 SETUP_FILE = Path(__file__).parents[1] / "harness_setup.json"
@@ -128,12 +129,11 @@ def _managed_by(settings: Settings, tenant: Tenant) -> str | None:
 def facts(session: Session, settings: Settings, tenant: Tenant) -> Facts:
     """Read the facts of one tenant; the session is bound to it (row-level security scopes every query)."""
     tenant_id = tenant.id
-    live_devices = (
-        select(Device.harness)
+    logins = session.scalars(
+        select(Device)
         .join(User, User.id == Device.user_id)
         .where(User.tenant_id == tenant_id, Device.revoked_at.is_(None))
-    )
-    harnesses = session.scalars(live_devices).all()
+    ).all()
     initial = select(ConfigDraft.published_version_id).where(
         ConfigDraft.tenant_id == tenant_id,
         ConfigDraft.published_version_id.is_not(None),
@@ -164,8 +164,8 @@ def facts(session: Session, settings: Settings, tenant: Tenant) -> Facts:
     # The plan step is the cloud module's (TEMPA-320): without plans there is none (`checklist`, `plans`).
     plan = providers.active().extras.plan_ref(settings, tenant.plan) or {"name": "", "assigned": False}
     return Facts(
-        devices=len(harnesses),
-        harnesses=tuple(sorted({h for h in harnesses if h})),
+        devices=len(group_logins(logins)),
+        harnesses=tuple(sorted({login.harness for login in logins if login.harness})),
         live=tenant.live_config_version_id is not None,
         published_versions=_count(session, published),
         packs=tuple(packs),

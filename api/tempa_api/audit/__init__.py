@@ -77,6 +77,9 @@ class Action(StrEnum):
     DEVICE_REVOKE = "device.revoke"
     DEVICE_REVOKE_OWN = "device.revoke_own"
     """A person revoked one of their own devices (TEMPA-277): My devices in tempa-web, or the MCP tool."""
+    DEVICE_REPLACE = "device.replace"
+    """A new login on the same installation, by the same user, ended the previous one; details name the new
+    login (`replaced_by`)."""
     EXCEPTION_REQUEST = "exception.request"
     """A developer asked for an exception from one of their denied tool calls (TEMPA-278): details name the
     request's tool, policy ids and node, never the reason or command."""

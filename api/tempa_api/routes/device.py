@@ -20,7 +20,7 @@ import html
 import logging
 import secrets
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated, Any
@@ -28,6 +28,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
@@ -55,6 +56,7 @@ from tempa_api.secret_store import KekProvider
 from tempa_api.services import mcp_sign_in, tenant_settings
 from tempa_api.services.accounts import SignInConflict
 from tempa_api.services.demo import is_demo
+from tempa_api.services.devices import device_of, parse_installation_id
 from tempa_api.services.login_policy import LoginPolicy, mfa_proven_entra
 from tempa_api.services.login_policy import refusal as login_refusal
 from tempa_api.services.mcp_sign_in_http import OAuthHttp, OAuthHttpDep
@@ -147,6 +149,14 @@ def device_code(
         str | None,
         Form(max_length=64, description="`tempa login --tenant`: approve the device for this tenant only"),
     ] = None,
+    installation_id: Annotated[
+        str | None,
+        Form(
+            max_length=64,
+            description="the random UUID (version 4) of this installation of the CLI: the login replaces the "
+            "same user's previous one there; absent from an older CLI",
+        ),
+    ] = None,
 ) -> dict[str, Any] | JSONResponse:
     requested = (tenant or "").strip() or None
     if requested is not None and not is_tenant_id(requested):
@@ -154,6 +164,10 @@ def device_code(
     pinned = outside_pin(settings, requested)  # a dedicated installation serves one tenant (TEMPA-059)
     if pinned is not None:
         return oauth_error("invalid_request", pinned)
+    try:
+        installation = parse_installation_id(installation_id)
+    except ValueError as exc:
+        return oauth_error("invalid_request", str(exc))
     raw, digest = new_secret("tdc")
     auth = DeviceAuthorization(
         # Nobody has signed in yet, so there is no tenant: the sign-in on the verification page sets it.
@@ -163,6 +177,7 @@ def device_code(
         user_code=new_user_code(),
         device_name=(device_name or "")[:200] or None,
         os=(os or "")[:64] or None,
+        installation_id=installation,
         # Shown on the confirmation page (TEMPA-211): where the code was asked for, not where it is used.
         requested_ip=ratelimit.client_address(request, settings.trusted_proxy_hops)[:64],
         expires_at=now() + timedelta(seconds=settings.device_code_ttl_seconds),
@@ -929,7 +944,12 @@ def _device_code_grant(
         last_seen_at=current,
         login_provider=auth.login_provider,
         login_mfa=auth.login_mfa,
+        installation_id=auth.installation_id,
     )
+    replaced = _logins_to_replace(session, user, auth.installation_id)
+    if replaced:
+        for reported in REPORTED:  # the same machine: what it last reported, until its next heartbeat
+            setattr(device, reported, getattr(replaced[0], reported))
     session.add(device)
     session.flush()
     auth.status = "consumed"
@@ -944,8 +964,54 @@ def _device_code_grant(
         details={"device_name": device.name, "os": device.os}
         | ({"requested_tenant": auth.requested_tenant} if auth.requested_tenant else {}),
     )
-    session.commit()
+    for previous in replaced:
+        end_login(session, previous)
+        audit.record(
+            session,
+            tenant_id=user.tenant_id,
+            actor=user.email,
+            action=audit.Action.DEVICE_REPLACE,
+            target=str(previous.id),
+            channel="cli",
+            details={"user": user.email, "device_name": previous.name, "replaced_by": str(device.id)},
+        )
+    session.commit()  # the new login and the end of the previous one, or neither
     return body
+
+
+REPORTED = (
+    "cli_version",
+    "harness",
+    "harness_version",
+    "profile_version",
+    "cache_age_seconds",
+    "account_kind",
+    "account_signal",
+    "training_attested_at",
+    "training_attested_cli",
+)
+"""What a heartbeat reports about the machine rather than about the login."""
+
+
+def _logins_to_replace(session: Session, user: User, installation_id: uuid.UUID | None) -> list[Device]:
+    """The logins a new one on this installation replaces, the last seen first, locked until the commit: only
+    this user's (who just signed in, and is of one tenant), and only by installation ID, never by name."""
+    if installation_id is None:
+        return []
+    # One login at a time per user: two at once on one installation would each miss the other's row.
+    session.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    return list(
+        session.scalars(
+            select(Device)
+            .where(
+                Device.user_id == user.id,
+                Device.installation_id == installation_id,
+                Device.revoked_at.is_(None),
+            )
+            .order_by(Device.last_seen_at.desc().nulls_last())
+            .with_for_update(key_share=True)
+        )
+    )
 
 
 def _refresh_grant(settings: Settings, session: Session, raw: str) -> dict[str, Any] | JSONResponse:
@@ -1053,8 +1119,21 @@ def device_json(device: Device, user: User, home: Path) -> dict[str, Any]:
     }
 
 
+class RevokeDevice(BaseModel):
+    logins: list[uuid.UUID] = Field(default_factory=list, max_length=500)
+    """More logins of the same device to end, as listed under it. Needed for the ones that are only grouped
+    with it by hostname (an older CLI): the server does not end those unless the caller names them."""
+
+
 @router.post("/v1/devices/{device_id}/revoke")
-def revoke_device(device_id: uuid.UUID, principal: DeviceRevoker, session: SessionDep) -> dict[str, Any]:
+def revoke_device(
+    device_id: uuid.UUID,
+    principal: DeviceRevoker,
+    session: SessionDep,
+    body: RevokeDevice | None = None,
+) -> dict[str, Any]:
+    """Revoke a device, by the id of any of its logins: that login ends, with every other login of its user on
+    the same installation and the ones named in `logins`."""
     device = session.get(Device, device_id)
     user = session.get(User, device.user_id) if device else None
     if device is None or user is None or user.tenant_id != principal.tenant_id:
@@ -1062,26 +1141,46 @@ def revoke_device(device_id: uuid.UUID, principal: DeviceRevoker, session: Sessi
     home = device_home(session, principal.tenant_id, user)
     if not principal.can(Permission.DEVICE_REVOKE, home):
         raise HTTPException(403, "outside your part of the tree")
-    revoke(session, principal, device, user, home, audit.Action.DEVICE_REVOKE)
+    revoke(session, principal, device, user, home, audit.Action.DEVICE_REVOKE, body.logins if body else ())
     return device_json(device, user, home)
 
 
 def revoke(
-    session: Session, principal: Principal, device: Device, user: User, home: Path, action: audit.Action
+    session: Session,
+    principal: Principal,
+    device: Device,
+    user: User,
+    home: Path,
+    action: audit.Action,
+    also: Sequence[uuid.UUID] = (),
 ) -> None:
-    """End a device's login: its access token is refused from now on and its refresh tokens are gone, so it
-    cannot get a new one. Recorded once; revoking a revoked device changes nothing."""
-    if device.revoked_at is not None:
-        return
-    device.revoked_at = now()
-    session.execute(delete(RefreshToken).where(RefreshToken.device_id == device.id))
-    audit.record(
-        session,
-        tenant_id=principal.tenant_id,
-        actor=principal.actor,
-        action=action,
-        target=str(device.id),
-        node=home,
-        details={"user": user.email, "device_name": device.name},
-    )
+    """End a device's logins: `device` itself, its user's other logins on the same installation, and `also`,
+    which must be listed under the same device (422). Each is recorded once; a revoked one stays as it is."""
+    rows = session.scalars(select(Device).where(Device.user_id == user.id)).all()
+    listed = device_of(rows, device.id)
+    under = listed.logins if listed else ()
+    if not {login.id for login in under}.issuperset(also):
+        raise HTTPException(422, "logins: not all of them are logins of this device")
+    for login in under:
+        same = device.installation_id is not None and login.installation_id == device.installation_id
+        if login.revoked_at is not None or not (login.id == device.id or same or login.id in also):
+            continue
+        end_login(session, login)
+        audit.record(
+            session,
+            tenant_id=principal.tenant_id,
+            actor=principal.actor,
+            action=action,
+            target=str(login.id),
+            node=home,
+            details={"user": user.email, "device_name": login.name},
+        )
     session.commit()
+
+
+def end_login(session: Session, login: Device) -> None:
+    """Its access token is refused from now on and its refresh tokens are gone, so it cannot get a new one.
+    The caller records and commits."""
+    login.revoked_at = now()
+    session.flush()  # the row first: a refresh under way holds it, and the token it adds must go too
+    session.execute(delete(RefreshToken).where(RefreshToken.device_id == login.id))

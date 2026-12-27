@@ -16,12 +16,14 @@ from pathlib import Path as FsPath
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from tempa_api.auth.principal import Path, is_within
 from tempa_api.config import Settings
 from tempa_api.coverage import load_matrices
+from tempa_api.db.models import Device, User
+from tempa_api.services.devices import group_logins
 from tempa_api.services.tree import ltree_path
 from tempa_api.telemetry_store import StoreUnavailable, TelemetryStore
 
@@ -139,10 +141,17 @@ def enrolment(
 def account_kinds(
     session: Session, settings: Settings, tenant: str, scopes: Sequence[Path], now: datetime
 ) -> list[dict[str, Any]]:
-    """Enrolled devices per team and Claude account kind, with the attested ones (TEMPA-132)."""
+    """Enrolled devices per team and Claude account kind, with the attested ones (TEMPA-132). A device counts
+    once, by its last seen login (`services/devices.py`)."""
+    logins = session.scalars(
+        select(Device)
+        .join(User, User.id == Device.user_id)
+        .where(User.tenant_id == tenant, Device.revoked_at.is_(None))
+    )
     rows = session.execute(
         text(kpi_defs()["account_kinds"].sql),
         {
+            "devices": [str(device.current.id) for device in group_logins(logins)],
             "tenant": tenant,
             "paths": [ltree_path(s) for s in scopes],
             "since": now - timedelta(seconds=settings.device_stale_after_seconds),
