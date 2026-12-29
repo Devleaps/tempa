@@ -416,6 +416,9 @@ class JoinRequest(Base):
 
 
 class Device(Base):
+    """One login of a device: the result of one `tempa login`. Which logins are the same device:
+    `services/devices.py`."""
+
     __tablename__ = "devices"
 
     id: Mapped[uuid.UUID] = _uuid()
@@ -443,6 +446,9 @@ class Device(Base):
     """When the developer attested that model training is off (`tempa attest --no-training`); None if not."""
     training_attested_cli: Mapped[str | None] = mapped_column(String(32))
     """The CLI version that recorded the attestation."""
+    installation_id: Mapped[uuid.UUID | None] = mapped_column()
+    """The random ID the CLI made for its installation on the machine; None from an older CLI. The client
+    chooses it: it groups and replaces logins of the same user, and never proves who or what is calling."""
     created_at: Mapped[datetime] = _created()
 
 
@@ -1205,6 +1211,8 @@ class DeviceAuthorization(Base):
     status: Mapped[str] = mapped_column(String(16), default="pending")
     device_name: Mapped[str | None] = mapped_column(Text)
     os: Mapped[str | None] = mapped_column(String(64))
+    installation_id: Mapped[uuid.UUID | None] = mapped_column()
+    """What the CLI sent with the code, handed on to the device."""
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     requested_tenant: Mapped[str | None] = mapped_column(String(64))
     """The tenant `tempa login --tenant` asked for (TEMPA-113): the sign-in may approve only that one."""

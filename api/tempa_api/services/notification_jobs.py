@@ -48,6 +48,7 @@ from tempa_api.db.rls import bind_tenant, system_context
 from tempa_api.mail import MailError, MailTransport, OutgoingMail, transport_for
 from tempa_api.routes.fleet import config_state, current_versions, is_stale
 from tempa_api.services import approvals, branding, drafts, tenant_settings
+from tempa_api.services.devices import group_logins
 from tempa_api.services.notifications import (
     Kind,
     Person,
@@ -318,8 +319,9 @@ class TeamCounts:
 @dataclass(frozen=True)
 class Fleet:
     """The tenant's people and devices, once per run: (home path, enrolled) per person with a default team (as
-    the enrolment KPI counts them), (home, stale, behind) per device that is not revoked, its home the owner's
-    default team or else the tenant (as Fleet and the overview count them, `routes/fleet.py`)."""
+    the enrolment KPI counts them), (home, stale, behind) per device with a login that is not revoked, its
+    home the owner's default team or else the tenant (as Fleet and the overview count them,
+    `routes/fleet.py`)."""
 
     people: list[tuple[Path, bool]]
     devices: list[tuple[Path, bool, bool]]
@@ -338,11 +340,12 @@ def fleet_of(session: Session, settings: Settings, tenant_id: str, now: datetime
     }
     enrolled: set[uuid.UUID] = set()
     devices: list[tuple[Path, bool, bool]] = []
-    for device in session.scalars(
+    logins = session.scalars(
         select(Device)
         .join(User, User.id == Device.user_id)
         .where(User.tenant_id == tenant_id, Device.revoked_at.is_(None))
-    ):
+    )
+    for device in (installed.current for installed in group_logins(logins)):
         stale = is_stale(device, settings, now)
         if not stale:
             enrolled.add(device.user_id)

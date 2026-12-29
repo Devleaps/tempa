@@ -1406,8 +1406,9 @@ SMTP transport against a fake server on localhost, or the Graph transport agains
 `tempa login` runs the OAuth 2.0 device authorization grant (RFC 8628) with tempa-api as the authorisation
 server:
 
-1. The CLI calls `POST /v1/device/code` (form fields `device_name`, `os`, and `tenant` with
-   `tempa login --tenant`) and shows the user code and `https://<host>/device`.
+1. The CLI calls `POST /v1/device/code` (form fields `device_name`, `os`, `installation_id`
+   ([Devices and logins](#devices-and-logins)), and `tenant` with `tempa login --tenant`) and shows the user
+   code and `https://<host>/device`.
 2. The developer opens that page, enters the code (a code that asked for a tenant first shows *"Connecting
    <device> to <tenant>"*, [Choosing the tenant at sign-in](#choosing-the-tenant-at-sign-in-tempa-113)) and
    signs in with Entra (authorization code flow with
@@ -1467,8 +1468,8 @@ and `config`: `in_sync` when the last heartbeat named the live version or a stag
 the CLI's own device token or the MCP tools `list_my_devices` and `revoke_my_device`. A device that is not the
 caller's answers 404, whoever's it is; a config token gets 403. From then on its access token gets 401 with
 *"This device was revoked on <date>. Run 'tempa login' to connect it again."* and its refresh tokens are
-gone. Device logins (`device.login`) and revocations (`device.revoke` by an admin, `device.revoke_own` by
-the device's owner) are in the audit log.
+gone. Device logins (`device.login`, and `device.replace` for the login a new one ended) and revocations
+(`device.revoke` by an admin, `device.revoke_own` by the device's owner) are in the audit log.
 
 | Variable | Value |
 |----------|-------|
@@ -1498,8 +1499,8 @@ process, and the CLI lets a refresh it stopped waiting for store its tokens befo
 ## Fleet: heartbeats and the device registry
 
 The CLI sends `POST /v1/heartbeat` (device token) with `cli_version`, `harness`, `harness_version`, `os`,
-`profile_version` and `cache_age_seconds`; tempa-api stores them on the device with `last_seen_at` and
-answers `{latest_cli_version, update_available, stale_after_seconds, min_cli_version, cli_status}` (and the
+`profile_version`, `cache_age_seconds` and `installation_id`; tempa-api stores them on the login with
+`last_seen_at` and answers `{latest_cli_version, update_available, stale_after_seconds, min_cli_version, cli_status}` (and the
 `X-Tempa-Cli-Update` header) so the CLI can suggest an update ([cli-versions.md](cli-versions.md), TEMPA-114).
 `TEMPA_LATEST_CLI_VERSION` sets the advertised version, `TEMPA_MIN_CLI_VERSION` the oldest supported one;
 `TEMPA_DEVICE_STALE_AFTER_SECONDS` (default 3 days) when a device counts as stale.
@@ -1511,10 +1512,39 @@ on, lowercase letters and underscores) and `training_attestation` (`{attested_at
 A heartbeat without the fields (an older CLI) leaves the stored values alone.
 
 `GET /v1/devices[?include_revoked=true]` lists the devices whose owner's default team lies in the caller's
-`device.read` subtrees (`team_lead`, `node_admin`, `platform_owner`), each with its versions, last seen,
+`device.read` subtrees (`team_lead`, `node_admin`, `platform_owner`), one entry per device with
+its `logins` ([Devices and logins](#devices-and-logins)), versions, last seen,
 `stale`, `update_available`, `config` (`in_sync`, `behind` or `unknown`), `account_kind`, `account_signal`
 and `training_attested_at`. `filter=stale` keeps the stale devices and `filter=behind` the ones behind on
 the config (TEMPA-276); anything else is a 422.
+
+### Devices and logins
+
+A **login** is the result of one `tempa login`: a row in `devices` with its own tokens. A **device** is one
+installation of the CLI on a computer, for one person in one tenant, and is what people see and count.
+
+- **Recognising a computer.** The CLI makes a random installation ID once (`~/.tempa/installation-id`,
+  [cli.md](cli.md#files)) and sends it with `POST /v1/device/code` and every heartbeat (`installation_id`, a
+  version 4 UUID; anything else is refused). A CLI that sends none keeps working.
+- **Replacing a login.** A new login ends the same person's earlier logins with that installation ID in that
+  tenant, in the same transaction: their refresh tokens are deleted and the audit log gets a `device.replace`.
+  A login that is not completed ends nothing. Another person or another tenant on the computer is not affected.
+- **Not proof of identity.** The client chooses the ID, so it only groups or replaces logins of the person who
+  just signed in. A heartbeat sets it on its own login only and never ends another one.
+- **Logins without an ID** (from an older CLI) are grouped by person, hostname and OS (`macos` and `darwin` are
+  one OS), and shown with the installation of that name when the person has exactly one. That is for showing
+  and counting only: no login is ended because of its hostname. The first heartbeat of an updated CLI gives a
+  login its ID.
+- **Active** is a login that is not revoked and was seen within `TEMPA_DEVICE_STALE_AFTER_SECONDS`. A device
+  without one is stale, listed under **Inactive**, and comes back with its next heartbeat.
+- **Revoking** a device (`POST /v1/devices/{id}/revoke` or `/v1/me/devices/{id}/revoke`, by the id of any of its
+  logins) ends every login with the same installation ID. Logins that are only grouped by hostname
+  (`grouped_by_name`) end when the request names them: `{"logins": ["<id>", ...]}`, which tempa-web does after
+  it said so in the confirmation.
+
+`GET /v1/devices` and `GET /v1/me/devices` return one entry per device with its `logins`; `id` and the health
+fields are those of its last seen login. A copied Tempa home copies the ID too, so logging in on one copy ends
+the other's login: delete `installation-id` on the copy to make it a device of its own.
 
 ### The overview per role (TEMPA-276)
 

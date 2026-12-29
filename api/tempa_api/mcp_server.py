@@ -414,15 +414,19 @@ def build_mcp(
     async def list_my_devices(ctx: Context) -> Any:
         """Your own devices logged in with `tempa login` in this tenant (TEMPA-277): name, OS, harness, CLI
         version with `update_available` and `cli_status`, last seen and `stale`, and `config`: in_sync, behind
-        (run `tempa sync`) or unknown. Only your own; for the whole fleet see list_devices."""
+        (run `tempa sync`) or unknown. One entry per computer, with its `logins` (each `tempa login` is one;
+        `active`: seen lately); `id` is its last seen login. Only your own; for the whole fleet see
+        list_devices."""
         return await call(ctx, "GET", "/v1/me/devices")
 
     @server.tool(annotations=DESTROY)
-    async def revoke_my_device(device_id: str, ctx: Context) -> Any:
+    async def revoke_my_device(device_id: str, ctx: Context, logins: list[str] | None = None) -> Any:
         """Revoke one of your own devices (ids from list_my_devices): its tokens stop working at once and it
-        must run `tempa login` again. Ask the person first; revoking the device this conversation runs on ends
-        its Tempa session too."""
-        return await call(ctx, "POST", f"/v1/me/devices/{seg(device_id)}/revoke")
+        must run `tempa login` again. Every login of that installation ends; where `grouped_by_name` is true,
+        name the ids of the other `logins` to end too, because they are only listed together by computer name.
+        Ask the person first; revoking the device this conversation runs on ends its Tempa session too."""
+        path = f"/v1/me/devices/{seg(device_id)}/revoke"
+        return await call(ctx, "POST", path, json={"logins": logins or []})
 
     @server.tool(annotations=READ)
     async def list_my_decisions(ctx: Context, days: int | None = None) -> Any:
@@ -666,7 +670,9 @@ def build_mcp(
     ) -> Any:
         """Fleet health: devices in your scope with versions, last seen and whether they are stale; with node,
         only those whose owner's default team is in that node's subtree. filter=stale keeps the devices
-        without a recent heartbeat, filter=behind the ones not on the current config."""
+        without a recent heartbeat, filter=behind the ones not on the current config. One entry per computer
+        and person, with its `logins` (each `tempa login` is one; `active`: seen lately); `id` is its last
+        seen login."""
         return await call(
             ctx,
             "GET",
@@ -1571,9 +1577,11 @@ def build_mcp(
         return await call(ctx, "POST", f"/v1/config/drafts/{seg(draft_id)}/policies/test", json=body)
 
     @server.tool(annotations=ACTION)
-    async def revoke_device(device_id: str, ctx: Context) -> Any:
-        """Revoke a developer's device; its tokens stop working immediately."""
-        return await call(ctx, "POST", f"/v1/devices/{seg(device_id)}/revoke")
+    async def revoke_device(device_id: str, ctx: Context, logins: list[str] | None = None) -> Any:
+        """Revoke a developer's device; its tokens stop working immediately. Every login of that installation
+        ends; where list_devices says `grouped_by_name`, name the ids of the other `logins` to end too,
+        because they are only listed together by computer name."""
+        return await call(ctx, "POST", f"/v1/devices/{seg(device_id)}/revoke", json={"logins": logins or []})
 
     @server.tool(annotations=READ)
     async def list_members(node: str, ctx: Context) -> Any:

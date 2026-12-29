@@ -36,7 +36,7 @@ export default async function FleetPage({
       title="Devices"
       description={
         <>
-          Devices running the tempa CLI whose owner&apos;s default team is in{" "}
+          Computers running the tempa CLI, each with its active logins, whose owner&apos;s default team is in{" "}
           {node ? (
             <>
               <Mono>{node}</Mono> or below (
@@ -100,7 +100,7 @@ export default async function FleetPage({
         description={`Latest CLI ${latest_cli_version} · stale after ${Math.round(stale_after_seconds / 86400)} days without a heartbeat`}
       >
         {devices.length ? (
-          <FleetTable devices={devices} live={live} />
+          <FleetTable devices={devices} live={live} showInactive={filter !== undefined} />
         ) : (
           <EmptyState title="No devices yet">Developers enrol a device with tempa login.</EmptyState>
         )}

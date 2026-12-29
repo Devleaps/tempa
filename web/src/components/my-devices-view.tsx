@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApiError, createApiClient } from "@/lib/api";
 import type { MyDevice, MyDeviceList } from "@/lib/api-types";
 import { BFF_PREFIX } from "@/lib/bff";
+import { loginsToEnd } from "@/lib/devices";
 import { Dialog } from "./dialog";
 import { MyDevicesTable } from "./my-device-tables";
 import { Mono, dangerButtonClass, secondaryButtonClass } from "./ui";
@@ -32,7 +33,7 @@ export function MyDevicesView({ initial }: { initial: MyDeviceList }) {
   const [status, setStatus] = useState<string | null>(null);
 
   const revoke = useMutation({
-    mutationFn: (device: MyDevice) => api.revokeMyDevice(device.id),
+    mutationFn: (device: MyDevice) => api.revokeMyDevice(device.id, loginsToEnd(device)),
     onSuccess: (_, device) => {
       setRevoking(null);
       setStatus(`${device.name ?? "The device"} is revoked: it logs in again with tempa login.`);
@@ -86,9 +87,15 @@ export function MyDevicesView({ initial }: { initial: MyDeviceList }) {
         }
       >
         <p>
-          Tempa stops working on this device at once: its login and its tokens end, in this organisation. To
+          Tempa stops working on this device at once: all its logins and tokens end, in this organisation. To
           use Tempa there again, run <Mono>tempa login</Mono> on it.
         </p>
+        {revoking?.grouped_by_name ? (
+          <p className="mt-3">
+            This ends {loginsToEnd(revoking).length} logins that are listed together because the computer has
+            the same name. If you use two computers with this name, log in again on the one you keep.
+          </p>
+        ) : null}
         {revoke.error ? (
           <p role="alert" className="mt-3 text-sm text-err">
             {message(revoke.error)}

@@ -89,6 +89,12 @@ describe("What Tempa collects (TEMPA-292)", () => {
     expect(page).not.toContain("keeps it as it comes");
   });
 
+  it("names the installation ID among what the main database keeps per device", () => {
+    const devices = PER_PERSON.find((p) => p.title === "Devices are listed per person")!;
+    expect(devices.body).toContain("installation ID: a random code");
+    expect(text(render())).toContain(devices.body);
+  });
+
   it("has one h1 and headings in order", () => {
     const html = render();
     expect(html.match(/<h1/g)).toHaveLength(1);

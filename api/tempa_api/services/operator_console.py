@@ -38,6 +38,7 @@ from tempa_api.db.models import AuditLog, ConfigVersion, Device, Node, Tenant, U
 from tempa_api.db.rls import bind_tenant, system_context
 from tempa_api.ratelimit import RateLimiter, default_per_minute
 from tempa_api.services import lifecycle, tenant_list, tenant_settings
+from tempa_api.services.devices import group_logins
 from tempa_api.services.lifecycle import TENANT_ID, Conflict, NotFound
 from tempa_api.services.sync_status import REPLICA, SyncTracker
 from tempa_api.services.tenant_list import BilledTo
@@ -85,14 +86,13 @@ def overview(
                 select(Node.tenant_id, func.count()).where(only(Node.tenant_id)).group_by(Node.tenant_id)
             )
         )
-        devices = _by_tenant(
-            session.execute(
-                select(User.tenant_id, func.count(Device.id))
-                .join(User, Device.user_id == User.id)
-                .where(only(User.tenant_id), Device.revoked_at.is_(None), Device.last_seen_at >= cutoff)
-                .group_by(User.tenant_id)
-            )
-        )
+        logins = session.execute(
+            select(Device, User.tenant_id)
+            .join(User, Device.user_id == User.id)
+            .where(only(User.tenant_id), Device.revoked_at.is_(None), Device.last_seen_at >= cutoff)
+        ).all()
+        tenant_of = {login.user_id: tenant for login, tenant in logins}
+        devices = Counter(tenant_of[d.current.user_id] for d in group_logins(login for login, _ in logins))
         live = {
             row.id: row
             for row in session.execute(
@@ -357,11 +357,11 @@ def fleet_summary(session: Session, settings: Settings, tenant_id: str) -> dict[
     at = now()
     stale_after = timedelta(seconds=settings.device_stale_after_seconds)
     active_after = at - timedelta(days=ACTIVE_DAYS)
-    rows = session.execute(
-        select(Device.last_seen_at, Device.revoked_at, Device.cli_version, Device.harness, Device.os)
-        .join(User, Device.user_id == User.id)
-        .where(User.tenant_id == tenant_id)
-    ).all()
+    logins = session.scalars(
+        select(Device).join(User, Device.user_id == User.id).where(User.tenant_id == tenant_id)
+    )
+    # A device counts once, by its last seen login; as revoked when none of its logins is left.
+    rows = [device.current for device in group_logins(logins)]
     current = [r for r in rows if r.revoked_at is None]
     return {
         "devices": len(current),

@@ -48,8 +48,9 @@ Every change and every login lands in `audit_log`, an append-only, hash-chained 
 | `config.sync` | a platform owner asked for a sync of the config source now (`details.kind`); what it publishes is a `config.publish` with the same actor (TEMPA-079) | `api` / `mcp` |
 | `auth.login` | a person signs in to tempa-web, or switches to another of their tenants (TEMPA-066: recorded in the tenant entered, `details.signed_in_to` the sign-in's own tenant) | `web` |
 | `device.login` | a CLI completes the device flow (TEMPA-011); recorded in the tenant confirmed on the page (`tempa login --tenant`: `details.requested_tenant`, TEMPA-113); older entries may carry `details.signed_in_to` (TEMPA-066, before #579) | `cli` |
-| `device.revoke` | an admin revokes a device | `api` / `mcp` |
-| `device.revoke_own` | a person revokes one of their own devices (TEMPA-277: **My devices** in tempa-web, or `revoke_my_device`; `target` the device, `details.user`, `details.device_name`) | `api` / `mcp` |
+| `device.replace` | a new login on the same installation of the CLI, by the same person, ended the previous one ([auth.md](auth.md#devices-and-logins); `target` the login that ended, `details.user`, `details.device_name`, `details.replaced_by` the new login) | `cli` |
+| `device.revoke` | an admin revokes a device: one entry per login that ends | `api` / `mcp` |
+| `device.revoke_own` | a person revokes one of their own devices (TEMPA-277: **My devices** in tempa-web, or `revoke_my_device`; `target` the login, one entry per login that ends, `details.user`, `details.device_name`) | `api` / `mcp` |
 | `exception.request` | a developer asked for an exception from one of their own denied calls (TEMPA-278: **My decisions** or `request_exception`; `target` the request, `details.tool`, `details.policy_ids`, `details.request_node`; never the reason or the command) | `api` / `mcp` |
 | `exception.draft` | an approver made a config draft with a policy exception from a request (`target` the request, `details.draft`, `details.node` where the exception goes, `details.waives`); the draft itself is a `config.draft_create` | `api` / `mcp` |
 | `exception.decline` | an approver declined a request (`target` the request; the reason is kept with the request, not here) | `api` / `mcp` |

@@ -17,9 +17,10 @@ from tempa_api.auth.principal import Path, Permission, Principal, is_within
 from tempa_api.config import Settings, SettingsDep
 from tempa_api.db import SessionDep
 from tempa_api.db.models import ConfigRollout, ConfigVersion, Device, Node, User
-from tempa_api.routes.device import device_home, device_json, revoke
+from tempa_api.routes.device import RevokeDevice, device_home, device_json, revoke
 from tempa_api.services import cli_versions, tenant_settings
 from tempa_api.services.config import live_version
+from tempa_api.services.devices import INSTALLATION_ID, InstalledDevice, group_logins
 from tempa_api.services.tree import node_paths
 
 router = APIRouter(prefix="/v1", tags=["fleet"])
@@ -48,6 +49,8 @@ class Heartbeat(BaseModel):
     """The kind of Claude account of the device's last session (TEMPA-132); never which account."""
     account_signal: str | None = Field(default=None, max_length=32, pattern=r"^[a-z_]+$")
     training_attestation: TrainingAttestation | None = None
+    installation_id: str | None = Field(default=None, pattern=INSTALLATION_ID)
+    """The random UUID of this installation of the CLI; absent from an older CLI."""
 
 
 def record_account(device: Device, body: Heartbeat) -> None:
@@ -112,6 +115,9 @@ def heartbeat(
     device.profile_version = body.profile_version
     device.cache_age_seconds = body.cache_age_seconds
     record_account(device, body)
+    if body.installation_id is not None:
+        # Only this login's own row: a heartbeat groups a login with its device, it never ends another one.
+        device.installation_id = uuid.UUID(body.installation_id)
     device.last_seen_at = datetime.now(UTC)
     session.commit()
     minimum = tenant_settings.load(session, settings, principal.tenant_id).min_cli_version
@@ -136,6 +142,26 @@ def _node_scope(session: Session, principal: Principal, key: str) -> Path:
     return path
 
 
+def logins_json(device: InstalledDevice, settings: Settings, now: datetime) -> dict[str, Any]:
+    """The logins under a device. `active`: not revoked and seen within the stale window."""
+    return {
+        "logins": [
+            {
+                "id": str(login.id),
+                "created_at": login.created_at.isoformat(),
+                "last_seen_at": login.last_seen_at.isoformat() if login.last_seen_at else None,
+                "revoked_at": login.revoked_at.isoformat() if login.revoked_at else None,
+                "active": login.revoked_at is None and not is_stale(login, settings, now),
+                "cli_version": login.cli_version,
+                "harness": login.harness,
+                "harness_version": login.harness_version,
+            }
+            for login in device.logins
+        ],
+        "grouped_by_name": device.by_name,
+    }
+
+
 FleetFilter = Literal["stale", "behind"]
 """`stale`: no heartbeat within the stale window; `behind`: the last heartbeat named another config version
 than the one the device should run (part of TEMPA-250, #479)."""
@@ -151,19 +177,24 @@ def fleet_devices(
     only: FleetFilter | None = None,
 ) -> list[dict[str, Any]]:
     """Devices whose owner's default team lies in `scopes`, with health per device: what Fleet lists and the
-    overview counts, so their numbers are the same."""
+    overview counts, so their numbers are the same. One entry per device (`services/devices.py`), shown by its
+    last seen login (`id` and the health fields are that login's), with its `logins`."""
     now = datetime.now(UTC)
     current = current_versions(session, principal.tenant_id)
-    rows = session.execute(
+    query = (
         select(Device, User)
         .join(User, Device.user_id == User.id)
         .where(User.tenant_id == principal.tenant_id)
-    ).all()
+    )
+    if not include_revoked:
+        query = query.where(Device.revoked_at.is_(None))
+    rows = session.execute(query).all()
+    owners = {user.id: user for _, user in rows}
+    homes = {user.id: device_home(session, principal.tenant_id, user) for user in owners.values()}
     devices = []
-    for device, user in rows:
-        if device.revoked_at is not None and not include_revoked:
-            continue
-        home = device_home(session, principal.tenant_id, user)
+    for installed in group_logins(login for login, _ in rows):
+        device = installed.current
+        user, home = owners[device.user_id], homes[device.user_id]
         if not any(is_within(home, s) for s in scopes):
             continue
         devices.append(
@@ -175,6 +206,7 @@ def fleet_devices(
                 ),
                 "config": config_state(device, current),
             }
+            | logins_json(installed, settings, now)
         )
     if only == "stale":
         devices = [d for d in devices if d["stale"]]
@@ -199,8 +231,8 @@ def list_devices(
     ] = None,
 ) -> dict[str, Any]:
     """Devices whose owner's default team lies in the caller's subtrees (with `node`: in that node's subtree,
-    403 outside the caller's), with health per device; `filter` keeps the stale ones or the ones behind on
-    the config."""
+    403 outside the caller's), with health per device and its logins; `filter` keeps the stale ones or the
+    ones behind on the config. A device is one installation of the CLI, not one login."""
     scopes = principal.scopes(Permission.DEVICE_READ)
     if node is not None:
         scopes = [_node_scope(session, principal, node)]
@@ -264,14 +296,19 @@ def person(principal: PrincipalDep) -> Principal:
 PersonDep = Annotated[Principal, Depends(person)]
 
 
-def my_device_json(device: Device, user: User, home: Path, measure: Yardstick) -> dict[str, Any]:
+def my_device_json(installed: InstalledDevice, user: User, home: Path, measure: Yardstick) -> dict[str, Any]:
+    device = installed.current
     latest = measure.settings.latest_cli_version
-    return device_json(device, user, home) | {
-        "stale": is_stale(device, measure.settings, measure.now),
-        "update_available": bool(device.cli_version and update_available(device.cli_version, latest)),
-        "cli_status": cli_versions.status(device.cli_version, measure.min_cli_version, latest),
-        "config": config_state(device, measure.current),
-    }
+    return (
+        device_json(device, user, home)
+        | {
+            "stale": is_stale(device, measure.settings, measure.now),
+            "update_available": bool(device.cli_version and update_available(device.cli_version, latest)),
+            "cli_status": cli_versions.status(device.cli_version, measure.min_cli_version, latest),
+            "config": config_state(device, measure.current),
+        }
+        | logins_json(installed, measure.settings, measure.now)
+    )
 
 
 def own_user(session: Session, principal: Principal) -> User:
@@ -284,14 +321,17 @@ def own_user(session: Session, principal: Principal) -> User:
 @router.get("/me/devices")
 def my_devices(principal: PersonDep, settings: SettingsDep, session: SessionDep) -> dict[str, Any]:
     """Your own devices in this tenant (not the revoked ones), the last seen first, each with whether it is
-    stale, its CLI can update and its config is in sync. Anyone signed in; nobody else's devices."""
+    stale, its CLI can update and its config is in sync, and its logins. Anyone signed in; nobody else's
+    devices."""
     user = own_user(session, principal)
     measure = yardstick(session, settings, principal.tenant_id)
     home = device_home(session, principal.tenant_id, user)
     rows = session.scalars(select(Device).where(Device.user_id == user.id, Device.revoked_at.is_(None)))
     # The last seen first; devices that never sent a heartbeat after them, the newest first.
     ordered = sorted(
-        rows, key=lambda d: (d.last_seen_at is not None, d.last_seen_at or d.created_at), reverse=True
+        group_logins(rows),
+        key=lambda d: (d.current.last_seen_at is not None, d.current.last_seen_at or d.current.created_at),
+        reverse=True,
     )
     live = live_version(session, principal.tenant_id)
     return {
@@ -305,14 +345,21 @@ def my_devices(principal: PersonDep, settings: SettingsDep, session: SessionDep)
 
 @router.post("/me/devices/{device_id}/revoke")
 def revoke_my_device(
-    device_id: uuid.UUID, principal: PersonDep, settings: SettingsDep, session: SessionDep
+    device_id: uuid.UUID,
+    principal: PersonDep,
+    settings: SettingsDep,
+    session: SessionDep,
+    body: RevokeDevice | None = None,
 ) -> dict[str, Any]:
-    """Revoke one of your own devices: its tokens stop working at once and it cannot refresh them; it logs in
-    again with `tempa login`. 404 for a device that is not yours, whoever's it is."""
+    """Revoke one of your own devices, by the id of any of its logins: that login, every other one on the same
+    installation and the ones named in `logins` stop working at once and cannot refresh; it logs in again with
+    `tempa login`. 404 for a device that is not yours, whoever's it is."""
     user = own_user(session, principal)
     device = session.get(Device, device_id)
     if device is None or device.user_id != user.id:
         raise HTTPException(404, "no such device of yours")
     home = device_home(session, principal.tenant_id, user)
-    revoke(session, principal, device, user, home, audit.Action.DEVICE_REVOKE_OWN)
-    return {"device": my_device_json(device, user, home, yardstick(session, settings, principal.tenant_id))}
+    also = body.logins if body else ()
+    revoke(session, principal, device, user, home, audit.Action.DEVICE_REVOKE_OWN, also)
+    measure = yardstick(session, settings, principal.tenant_id)
+    return {"device": my_device_json(InstalledDevice((device,)), user, home, measure)}

@@ -86,6 +86,7 @@ export const AUDIT_ACTION_GROUPS: AuditActionGroup[] = [
       { action: "device.login", label: "Device login (CLI)" },
       { action: "device.revoke", label: "Device revoked" },
       { action: "device.revoke_own", label: "Own device revoked" },
+      { action: "device.replace", label: "Login replaced by a new one" },
       { action: "notification.settings_change", label: "Own notification settings changed" },
       { action: "mcp.authorize", label: "MCP client allowed" },
       { action: "mcp.token_revoke", label: "MCP connection ended" },

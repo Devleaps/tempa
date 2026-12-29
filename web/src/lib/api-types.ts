@@ -436,7 +436,22 @@ export interface KpiList {
   kpis: { name: string; title: string }[];
 }
 
+/** One `tempa login` on a device. */
+export interface DeviceLogin {
+  id: string;
+  created_at: string;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  /** Not revoked, and seen within the stale window. */
+  active: boolean;
+  cli_version: string | null;
+  harness: string | null;
+  harness_version: string | null;
+}
+
+/** One installation of the CLI on a computer, for one person in one tenant; shown by its last seen login. */
 export interface Device {
+  /** The id of the last seen login; a revoke with it ends every login of the installation. */
   id: string;
   name: string | null;
   user: string;
@@ -460,6 +475,10 @@ export interface Device {
   demo?: boolean;
   /** Whether the device runs the config it should (what `filter=behind` keeps). */
   config?: DeviceConfigState;
+  /** The last seen first; absent from an older API, which lists every login as a device. */
+  logins?: DeviceLogin[];
+  /** Some logins are only here because of the computer's name and OS (an older CLI): a revoke has to name them. */
+  grouped_by_name?: boolean;
 }
 
 /** `GET /v1/devices?filter=`: only the stale devices, or the ones behind on the config (TEMPA-276). */

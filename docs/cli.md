@@ -36,7 +36,7 @@ a control plane, keeps the profile in sync and answers the harness's hooks.
 | `tempa library publish DIR [--endpoint URL] [--visibility public\|private] [--forbid a,b]` | Operators only: uploads the library pack in DIR as a tar.gz with the Entra access token in `TEMPA_OPERATOR_TOKEN` (a device login is never an operator) and prints the validator's issues when it is refused ([library.md](library.md#publishing)) |
 | `tempa library publish --partner DIR [--endpoint URL] [--tenant ID] [--visibility partner_clients\|private] [--forbid a,b]` | Partner admins (TEMPA-169): uploads the pack in DIR (`publisher:` the partner tenant's id) for the partner's clients with your own device login (`tempa login`; `--tenant` picks the partner tenant's login), no operator token; never public. Needs the cloud module, whose routes take partner packs |
 | `tempa clean [--repo PATH] [--all] [--dry-run]` | Takes back what Tempa rendered into the repo, for every harness, and its `.git/info/exclude` blocks; with `--all` every repo it remembers rendering into, plus its keys in `~/.claude/settings.json` and `settings.json.tempa-backup` ([Cleaning up](#cleaning-up)) |
-| `tempa logout [--endpoint URL] [--tenant ID]` | Deletes the local tokens and cached profiles (with `--tenant`: only that tenant's login, its cached profiles and its repos; with `--endpoint`: only that control plane's logins, or that tenant there). The device stays registered until an admin revokes it |
+| `tempa logout [--endpoint URL] [--tenant ID]` | Deletes the local tokens and cached profiles (with `--tenant`: only that tenant's login, its cached profiles and its repos; with `--endpoint`: only that control plane's logins, or that tenant there). The device stays registered until someone revokes it, and the installation ID stays, so logging in again replaces the old login |
 
 A device login is scoped down: it never reads or changes the tenant's secrets, settings or domains, grants
 roles or invites people, or exports the tenant, whatever your roles. Do those in Tempa in your browser. Every
@@ -65,6 +65,7 @@ development.
 | `~/.tempa/` | Mode 0700 |
 | `~/.tempa/config.json` | User settings: `endpoint`, `decide_timeout_ms` |
 | `~/.tempa/credentials.json` | Mode 0600: one login per endpoint and tenant (endpoint, api and token URLs, access and refresh token, expiry, device id, user, tenant). The default endpoint's default login at the top level, its other tenants under `tenants`, other endpoints under `endpoints` ([Several endpoints](#several-endpoints)) |
+| `~/.tempa/installation-id` | Mode 0600: a random UUID made once, on the first login or heartbeat, and sent with both; not derived from the hardware. `tempa logout` keeps it, so a later login is the same device ([auth.md](auth.md#devices-and-logins)) |
 | `~/.tempa/pinned-keys.json` | Mode 0600: per endpoint, the profile signing keys pinned at `tempa login`; another key only with an endorsement by a pinned one (TEMPA-237, [profiles.md](profiles.md#signature)) |
 | `~/.tempa/repo-tenants.json` | Which tenant (and, when pinned, which endpoint) each repo uses, resolved or chosen with `tempa sync --tenant` / `--endpoint` |
 | `~/.tempa/credentials.lock` | Exists only while one process refreshes the tokens |

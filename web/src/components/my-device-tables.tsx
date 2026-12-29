@@ -1,10 +1,13 @@
 /** My devices (TEMPA-277): presentational pieces; the revoke comes in as a callback. */
 import Link from "next/link";
+import { Fragment } from "react";
 import type { MyDevice } from "@/lib/api-types";
+import { byActivity } from "@/lib/devices";
 import { formatDateTime, relativeTime } from "@/lib/format";
 import { harnessLabel } from "@/lib/harness";
 import { CLI_LABEL, CONFIG_LABEL, type CheckState, type SetupStatus } from "@/lib/my-devices";
 import { GET_STARTED_HREF } from "@/lib/nav";
+import { DeviceLoginsRow, InactiveDevices } from "./device-logins";
 import { Commands, Inline } from "./get-started-view";
 import { Badge, Card, EmptyState, Mono, TableFrame, dangerButtonClass, td, th } from "./ui";
 
@@ -14,17 +17,17 @@ const link = "text-fg underline underline-offset-2 hover:text-accent";
 const CLI_TONE = { current: "ok", outdated: "warn", unsupported: "err", unknown: "neutral" } as const;
 const CONFIG_TONE = { in_sync: "ok", behind: "warn", unknown: "neutral" } as const;
 
-/** The viewer's own devices, each with Revoke. */
-export function MyDevicesTable({
-  devices,
-  busy,
-  onRevoke,
-}: {
-  devices: MyDevice[];
+interface Revoking {
   /** The id of the device being revoked. */
   busy: string | null;
   onRevoke: (device: MyDevice) => void;
-}) {
+}
+
+/**
+ * The viewer's own devices, each with its active logins beneath it and Revoke; the ones without an active login
+ * in a collapsed group.
+ */
+export function MyDevicesTable({ devices, ...revoking }: { devices: MyDevice[] } & Revoking) {
   if (!devices.length) {
     return (
       <EmptyState title="No devices yet">
@@ -35,8 +38,26 @@ export function MyDevicesTable({
       </EmptyState>
     );
   }
+  const { active, inactive } = byActivity(devices);
   return (
-    <TableFrame label="My devices">
+    <>
+      {active.length ? (
+        <DeviceRows label="My devices" devices={active} {...revoking} />
+      ) : (
+        <p className="text-sm text-fg-muted">No active devices.</p>
+      )}
+      <InactiveDevices count={inactive.length}>
+        <DeviceRows label="My inactive devices" devices={inactive} {...revoking} />
+      </InactiveDevices>
+    </>
+  );
+}
+
+const COLUMNS = 6;
+
+function DeviceRows({ label, devices, busy, onRevoke }: { label: string; devices: MyDevice[] } & Revoking) {
+  return (
+    <TableFrame label={label}>
       <thead>
         <tr>
           <th className={th}>Device</th>
@@ -51,60 +72,63 @@ export function MyDevicesTable({
       </thead>
       <tbody>
         {devices.map((d) => (
-          <tr key={d.id}>
-            <td className={`${td} break-all`}>
-              <p className="text-sm font-medium text-fg">{d.name ?? "unnamed"}</p>
-              {d.os ? <p className="text-xs text-fg-muted">{d.os}</p> : null}
-            </td>
-            <td className={td}>
-              {d.harness ? (
-                <>
-                  {harnessLabel(d.harness)}
-                  {d.harness_version ? (
-                    <Mono className="block text-xs text-fg-muted">{d.harness_version}</Mono>
-                  ) : null}
-                </>
-              ) : (
-                <span className="text-fg-subtle">not reported</span>
-              )}
-            </td>
-            <td className={td}>
-              <Mono>{d.cli_version ?? "—"}</Mono>{" "}
-              {d.cli_status === "current" || d.cli_status === "unknown" ? null : (
-                <Badge tone={CLI_TONE[d.cli_status]}>{CLI_LABEL[d.cli_status]}</Badge>
-              )}
-            </td>
-            <td className={td}>
-              <Badge tone={CONFIG_TONE[d.config]}>{CONFIG_LABEL[d.config]}</Badge>
-            </td>
-            <td className={`${td} whitespace-nowrap`}>
-              {d.last_seen_at ? (
-                <time dateTime={d.last_seen_at} title={formatDateTime(d.last_seen_at)}>
-                  {relativeTime(d.last_seen_at)}
-                </time>
-              ) : (
-                <span className="text-fg-subtle">never</span>
-              )}
-              {d.stale && d.last_seen_at ? (
-                <span className="ml-1">
-                  <Badge tone="neutral" title="No heartbeat for a while">
-                    stale
-                  </Badge>
-                </span>
-              ) : null}
-            </td>
-            <td className={`${td} text-right`}>
-              <button
-                type="button"
-                className={smallDanger}
-                disabled={busy === d.id}
-                onClick={() => onRevoke(d)}
-                aria-label={`Revoke ${d.name ?? "unnamed device"}`}
-              >
-                Revoke
-              </button>
-            </td>
-          </tr>
+          <Fragment key={d.id}>
+            <tr>
+              <td className={`${td} break-all`}>
+                <p className="text-sm font-medium text-fg">{d.name ?? "unnamed"}</p>
+                {d.os ? <p className="text-xs text-fg-muted">{d.os}</p> : null}
+              </td>
+              <td className={td}>
+                {d.harness ? (
+                  <>
+                    {harnessLabel(d.harness)}
+                    {d.harness_version ? (
+                      <Mono className="block text-xs text-fg-muted">{d.harness_version}</Mono>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-fg-subtle">not reported</span>
+                )}
+              </td>
+              <td className={td}>
+                <Mono>{d.cli_version ?? "—"}</Mono>{" "}
+                {d.cli_status === "current" || d.cli_status === "unknown" ? null : (
+                  <Badge tone={CLI_TONE[d.cli_status]}>{CLI_LABEL[d.cli_status]}</Badge>
+                )}
+              </td>
+              <td className={td}>
+                <Badge tone={CONFIG_TONE[d.config]}>{CONFIG_LABEL[d.config]}</Badge>
+              </td>
+              <td className={`${td} whitespace-nowrap`}>
+                {d.last_seen_at ? (
+                  <time dateTime={d.last_seen_at} title={formatDateTime(d.last_seen_at)}>
+                    {relativeTime(d.last_seen_at)}
+                  </time>
+                ) : (
+                  <span className="text-fg-subtle">never</span>
+                )}
+                {d.stale && d.last_seen_at ? (
+                  <span className="ml-1">
+                    <Badge tone="neutral" title="No heartbeat for a while">
+                      stale
+                    </Badge>
+                  </span>
+                ) : null}
+              </td>
+              <td className={`${td} text-right`}>
+                <button
+                  type="button"
+                  className={smallDanger}
+                  disabled={busy === d.id}
+                  onClick={() => onRevoke(d)}
+                  aria-label={`Revoke ${d.name ?? "unnamed device"}`}
+                >
+                  Revoke
+                </button>
+              </td>
+            </tr>
+            <DeviceLoginsRow device={d} columns={COLUMNS} />
+          </Fragment>
         ))}
       </tbody>
     </TableFrame>

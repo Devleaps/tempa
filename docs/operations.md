@@ -1676,6 +1676,16 @@ Additive and idempotent; no setting, nothing to fill in. The checklist's progres
 from devices, config versions and the decide tally, so nothing else is stored. Rollback: the previous image
 ignores the columns; `alembic downgrade 0045` drops them (every checklist shows again).
 
+## Devices and logins: migration 0067
+
+Migration 0067 adds `installation_id` to `devices` and `device_authorizations`: which installation of the CLI a
+login is on ([auth.md](auth.md#devices-and-logins)). Additive and idempotent; no setting, nothing to fill in: a
+login gets its ID from the first heartbeat of an updated CLI, and until then logins are grouped by person,
+hostname and OS. Device counts (overview, digest, alerts, checklist, node counts, operator console, the account
+kinds KPI) go down where people logged in more than once on a computer, so look at the thresholds of the stale
+and behind alerts. Rollback: the previous image ignores the columns; `alembic downgrade 0066` drops them (logins
+that were replaced stay revoked).
+
 ## Rollback
 
 | What | How |
@@ -1765,7 +1775,7 @@ access.
   requests (an address, for a day after the link expires, [migration 0013](#e-mail-sign-in-migration-0013));
   users per tenant
   (Entra object id, e-mail, name), their roles, devices (name, OS, CLI
-  and harness versions, last seen), and the audit log (actor e-mail per change). The audit log is append-only
+  and harness versions, last seen, the random installation ID), and the audit log (actor e-mail per change). The audit log is append-only
   by design, so a GDPR erasure request of one person cannot remove rows from it; record that as the legal
   basis (accountability, legitimate interest) in the DPIA. A tenant that leaves gets everything with the
   export and is then deleted whole, its audit log and its telemetry included

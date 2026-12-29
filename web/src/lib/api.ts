@@ -1763,7 +1763,8 @@ export function createApiClient({
     context: () => request<McpContext>("context"),
     tenantSignIns: () => request<TenantSignInCounts>("tenantSignIns"),
     myDevices: () => request<MyDeviceList>("myDevices"),
-    revokeMyDevice: (id: string) => request<{ device: MyDevice }>("revokeMyDevice", { id }, {}, {}),
+    revokeMyDevice: (id: string, logins: string[] = []) =>
+      request<{ device: MyDevice }>("revokeMyDevice", { id }, {}, { logins }),
     myNotifications: () => request<NotificationSettings>("myNotifications"),
     setMyNotifications: (body: NotificationChange) =>
       request<NotificationSettings>("setMyNotifications", {}, {}, body),

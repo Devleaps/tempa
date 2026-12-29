@@ -15,6 +15,7 @@ import {
 import { ensurePrivateDir } from "./fsutil.js";
 import type { JsonResponse, RequestOptions } from "./http.js";
 import { FORM_HEADERS, HttpError, formBody, requestBytes, requestJson, serverMessage } from "./http.js";
+import { installationId } from "./installation.js";
 
 export const CLIENT_ID = "tempa-cli";
 export const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
@@ -55,7 +56,8 @@ export interface DeviceCode {
 /**
  * Start the device flow. With `tenant` (`tempa login --tenant`, TEMPA-113) the verification page names that
  * tenant and approves the device for it only; a control plane from before TEMPA-113 ignores it (the CLI then
- * names the tenant again when it collects the tokens, as TEMPA-066 did).
+ * names the tenant again when it collects the tokens, as TEMPA-066 did). The installation ID makes the new login
+ * replace the previous one on this computer; an older control plane ignores it.
  */
 export async function requestDeviceCode(
   ctx: Context,
@@ -65,7 +67,13 @@ export async function requestDeviceCode(
   const { body } = await requestJson<DeviceCode>(ctx.fetch, deviceAuthorizationEndpoint, {
     method: "POST",
     headers: FORM_HEADERS,
-    body: formBody({ client_id: CLIENT_ID, device_name: hostname(), os: osLabel(ctx.platform), tenant }),
+    body: formBody({
+      client_id: CLIENT_ID,
+      device_name: hostname(),
+      os: osLabel(ctx.platform),
+      installation_id: installationId(ctx),
+      tenant,
+    }),
   });
   return body;
 }
