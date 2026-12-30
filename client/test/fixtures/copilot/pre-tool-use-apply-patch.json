@@ -1,0 +1,8 @@
+{
+  "sessionId": "5c0b7f0e-2a51-4d1c-9a57-0f3d4be2c1a8",
+  "timestamp": 1798600000000,
+  "cwd": "/home/dev/project",
+  "toolCallId": "custom_call_1",
+  "toolName": "apply_patch",
+  "toolArgs": "*** Begin Patch\n*** Update File: greeting.txt\n@@\n-hello\n+hello world\n*** End Patch\n"
+}

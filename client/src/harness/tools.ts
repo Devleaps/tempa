@@ -173,6 +173,8 @@ export const COPILOT_TOOLS: ToolTable = {
     view: "read",
     create: "write",
     edit: "edit",
+    // What GPT models edit with instead of `edit` (1.0.114): the patch is in `command`, as in Codex.
+    apply_patch: "edit",
     glob: "search",
     grep: "search",
     web_fetch: "fetch",
@@ -213,6 +215,7 @@ export const COPILOT_TOOLS: ToolTable = {
     view: "Read",
     create: "Write",
     edit: "Edit",
+    apply_patch: "Edit",
     glob: "Glob",
     grep: "Grep",
     web_fetch: "WebFetch",
