@@ -621,9 +621,28 @@ names its size.
 |---------|------------|----------|
 | Claude Code | `transcript_path`, JSONL | yes |
 | Codex | `transcript_path` (its rollout file), JSONL, when Codex keeps one | yes, the same way (shell tool calls) |
-| GitHub Copilot | `transcriptPath` on its agent hooks | when it is a `.jsonl` file |
+| GitHub Copilot | `transcriptPath` on its agent hooks, JSONL | not yet: its tool hooks carry no path (below) |
 | Gemini CLI | `transcript_path`, one JSON document, not lines | no: appending per push needs lines |
 | Antigravity | `transcriptPath` | when it is a `.jsonl` file |
+
+**What the transcripts hold.** Checked with real sessions of Claude Code 2.1.358 and the Copilot CLI 1.0.114 on
+macOS (December 2026). Each session edited a file, ran a command that failed, used a subagent, committed and
+pushed. Neither file format is a documented, stable interface.
+
+| | Claude Code | Copilot CLI |
+|---|---|---|
+| Events with a transcript path | every event | only `agentStop`, `subagentStart` and `subagentStop` (`Stop` in the VS Code-compatible shape); not `postToolUse`, in either shape, and not `sessionEnd` |
+| Captured today | yes | **no**: the CLI looks for the path on `PostToolUse` |
+| Prompts, answers, tool calls with input and output | yes | yes |
+| Reasoning | the thinking block was empty: it shows that the model thought, not what | a text for some messages of a GPT model, none for a Claude model |
+| Tempa's decisions | yes, as hook records | yes, as `hook.end` records |
+| Subagents | **a file of its own**, named by `agent_transcript_path` on `SubagentStop`; the session's file has only the task and its result | in the session's file, as records with an `agentId`; its own hook events have the subagent's id as `sessionId` and the session's as `parentAgentId`, also on the `agentStop` it sends |
+| Complete when the hook runs | `Stop` has the final answer; `PostToolUse` has the call but not yet its result | **no**: the final answer came after `agentStop` and was there at `sessionEnd` |
+| Resumed session | the same file, appended | not checked |
+| Compacted context | the same file, nothing earlier removed | not checked |
+| A hook that times out | not checked | the tool call runs, also on `preToolUse` |
+
+Not checked yet: Copilot in VS Code, and policy hooks deployed by an administrator.
 
 A pull request opened outside an agent session (by hand, or by an agent without Tempa) has no trail. Matching
 the GitHub App's `pull_request.opened` webhook to a session is a follow-up.
