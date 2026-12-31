@@ -100,6 +100,8 @@ export interface SessionFile {
   /** The login key of the track that captures now. */
   active?: string;
   tracks: Record<string, Track>;
+  /** The harness's reason, when the last notice was the session's end. */
+  ended?: string;
   /** The last notice. */
   at: number;
 }

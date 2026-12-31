@@ -116,6 +116,9 @@ export function replaced(path: string, stream: Stream): boolean {
   return withFile(path, (fd, size) => !same(fd, size, stream)) ?? false;
 }
 
+/** Whether there is a file under the path that can be read. */
+export const readable = (path: string): boolean => withFile(path, () => true) ?? false;
+
 /** How much of the file, up to `limit`, was not read yet, complete lines or not. */
 export function unread(path: string, stream: Stream, limit = Infinity): number {
   return withFile(path, (_, size) => Math.max(0, Math.min(size, limit) - stream.offset)) ?? 0;

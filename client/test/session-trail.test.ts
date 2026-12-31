@@ -592,6 +592,57 @@ describe("what is lost is a gap", () => {
     t.later(2 * DAY);
     await t.work();
     expect(dropped(t.ctx).at(-1)?.reason).toBe("queue_age");
+    t.later(29 * DAY);
+    expect(trailCheck(t.ctx, true)?.detail).toContain("queue_age"); // from the day it was dropped
+    expect(SESSION_MAX_AGE_MS).toBeGreaterThan(MAX_PART_AGE_MS); // else its session goes first, without a gap
+  });
+
+  it("when the session's own transcript was never readable though a subagent's was", async () => {
+    const t = setup();
+    const agent = join(t.transcript.replace(/\.jsonl$/, ""), "subagents", "agent-a1.jsonl");
+    await t.start();
+    t.write("a subagent", agent);
+    await t.hook("SubagentStop", { agent_id: "a1", agent_transcript_path: agent });
+    await t.hook("SessionEnd");
+    await t.work();
+    expect(t.server.said("sess-1")).toEqual(["a subagent"]);
+    expect(t.server.of("sess-1").map((p) => p.reason ?? p.kind)).toEqual([
+      "content",
+      "transcript_missing",
+      "other",
+    ]);
+    expect(t.server.status("sess-1")).toBe("incomplete");
+  });
+
+  it("when a subagent's transcript that its hook named is not there", async () => {
+    const t = setup();
+    await t.start();
+    await t.turn("one");
+    await t.hook("SubagentStop", {
+      agent_id: "a1",
+      agent_transcript_path: join(tempDir(), "agent-a1.jsonl"),
+    });
+    await t.hook("SessionEnd");
+    await t.work();
+    expect(t.server.status("sess-1")).toBe("incomplete");
+  });
+
+  it("when the transcript cannot be read any more at the end", async () => {
+    if (process.platform === "win32" || process.getuid?.() === 0) return;
+    const t = setup();
+    await t.start();
+    await t.turn("one");
+    await t.work();
+    t.write("two");
+    chmodSync(t.transcript, 0o000);
+    await t.hook("SessionEnd");
+    await t.work();
+    chmodSync(t.transcript, 0o600);
+    expect(t.server.of("sess-1").map((p) => p.reason ?? p.kind)).toEqual([
+      "content",
+      "transcript_missing",
+      "other",
+    ]);
   });
 
   it("when a line is longer than a part may be", async () => {
@@ -635,6 +686,79 @@ describe("what is lost is a gap", () => {
     ];
     await t.work();
     expect(t.server.of("sess-1")).toMatchObject([{ seq: 1, kind: "gap", reason: "refused" }]);
+  });
+});
+
+describe("lines written after the session's end", () => {
+  it("are captured by the next worker, and the trail ends again after them", async () => {
+    const t = setup();
+    const agent = join(t.transcript.replace(/\.jsonl$/, ""), "subagents", "agent-late.jsonl");
+    await t.start();
+    await t.turn("one");
+    await t.hook("SessionEnd", { reason: "logout" });
+    await t.work();
+    expect(t.server.status("sess-1")).toBe("complete");
+    const posts = t.server.posts;
+    await t.work();
+    expect(t.server.posts).toBe(posts); // nothing new: no second end
+    t.write("late");
+    t.write("a late subagent", agent);
+    await t.work();
+    expect(t.server.said("sess-1")).toEqual(["one", "late", "a late subagent"]);
+    expect(t.server.of("sess-1").map((p) => p.reason ?? p.kind)).toEqual([
+      "content",
+      "logout",
+      "content",
+      "content",
+      "logout",
+    ]);
+    expect(t.server.status("sess-1")).toBe("complete");
+  });
+
+  it("that are cut off are looked at again without a new part each time", async () => {
+    const t = setup();
+    await t.start();
+    await t.turn("one");
+    await t.hook("SubagentStop", {
+      agent_id: "a1",
+      agent_transcript_path: join(tempDir(), "agent-a1.jsonl"),
+    });
+    appendFileSync(t.transcript, t.line("late").slice(0, 20));
+    await t.hook("SessionEnd");
+    await t.work();
+    const posts = t.server.posts;
+    await t.work();
+    await t.work();
+    expect(t.server.posts).toBe(posts);
+    expect(t.server.status("sess-1")).toBe("in_progress");
+  });
+
+  it("stay out when the trail was turned off since", async () => {
+    const t = setup();
+    await t.start();
+    await t.turn("one");
+    await t.hook("SessionEnd");
+    await t.work();
+    await t.setTrail(false);
+    t.write("late");
+    await t.work();
+    expect(t.server.said("sess-1")).toEqual(["one"]);
+  });
+
+  it("are no end for a session that was resumed and still runs", async () => {
+    const t = setup();
+    await t.start();
+    await t.turn("one");
+    await t.hook("SessionEnd");
+    await t.work();
+    await t.start("resume");
+    await t.work();
+    t.write("in the middle of a turn");
+    await t.work();
+    expect(t.server.of("sess-1").map((p) => p.kind)).toEqual(["content", "end"]);
+    await t.hook("Stop");
+    await t.work();
+    expect(t.server.status("sess-1")).toBe("in_progress");
   });
 });
 

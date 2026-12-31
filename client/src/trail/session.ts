@@ -3,13 +3,13 @@
 //
 // A part is written before the session's state moves on, and only parts below `next_seq` are ever sent. So after a
 // crash halfway the same transcript lines are read again and get the same number; none is lost or sent twice.
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Context } from "../context.js";
 import { loadVerifiedCache } from "../sync.js";
 import { headSha, trailEnabled } from "./capture.js";
-import { nextPiece, replaced, streamAfter, streamSince, unread } from "./read.js";
+import { nextPiece, readable, replaced, streamAfter, streamSince, unread } from "./read.js";
 import { redactJsonl } from "./redact.js";
 import type { Notice, PartBody, SessionFile, Stream, Track, WorkerLock } from "./store.js";
 import {
@@ -247,15 +247,22 @@ function capture(work: Work, id: string, track: Track, limit = Infinity, last = 
   work.save();
 }
 
+/** Whether a transcript of the session is not there or cannot be read, so nobody knows what it held last. */
+function missesTranscript(session: SessionFile, track: Track): boolean {
+  const main = session.transcript;
+  // Nothing was read and there is nothing to read: a session that was opened and closed again.
+  if (track.next_seq === 1 && !(main && track.streams[main])) return false;
+  return !main || [main, ...Object.keys(track.agents)].some((path) => !readable(path));
+}
+
 /** Mark the session's end, but only when everything there is was read. */
-function finish(work: Work, id: string, track: Track, reason: string | undefined): void {
+function finish(work: Work, id: string, track: Track): void {
   if (track.ended) return;
-  const main = work.session.transcript;
-  if (main && track.streams[main] && !existsSync(main)) {
-    work.gap(id, track, "transcript_missing", { bytes: 0 });
-  }
+  const reason = work.session.ended;
   const left = Object.entries(track.streams).some(([path, stream]) => unread(path, stream) > 0);
-  if (left || track.next_seq === 1) return;
+  if (left) return;
+  if (missesTranscript(work.session, track)) work.gap(id, track, "transcript_missing", { bytes: 0 });
+  if (track.next_seq === 1) return;
   work.pendingGap(id, track);
   const why = reason && /^[a-z][a-z_]{1,31}$/.test(reason) ? reason : "other";
   work.add(id, track, { kind: "end", reason: why }, 0);
@@ -274,6 +281,8 @@ export function applyNotice(ctx: Context, lock: WorkerLock, notice: Notice, stop
   };
   const work = new Work(ctx, lock, session);
   session.at = Math.max(session.at, notice.at);
+  if (notice.kind === "end") session.ended = notice.reason ?? "other";
+  else delete session.ended;
   if (notice.kind === "off") {
     if (!Object.keys(session.tracks).length) return;
     pause(session, "turned_off");
@@ -289,10 +298,22 @@ export function applyNotice(ctx: Context, lock: WorkerLock, notice: Notice, stop
   work.save();
   if (track.paused || notice.kind === "start" || notice.kind === "prompt") return;
   capture(work, id, track, stopsAfter ? (notice.size ?? 0) : Infinity, notice.kind === "end");
-  if (notice.kind === "end") finish(work, id, track, notice.reason);
+  if (notice.kind === "end") finish(work, id, track);
 }
 
-/** Read what sessions left that never ended, and forget the ones nothing was heard of for a long time. */
+/** Whether a transcript holds anything that was not read, a new subagent's file included. */
+function hasMore(session: SessionFile, track: Track): boolean {
+  findSubagents(session, track);
+  return [...(session.transcript ? [session.transcript] : []), ...Object.keys(track.agents)].some((path) => {
+    const stream = track.streams[path];
+    return stream ? unread(path, stream) > 0 : readable(path);
+  });
+}
+
+/**
+ * Read what sessions left that never ended, and what a harness still wrote after a session's end; and forget the
+ * sessions nothing was heard of for a long time.
+ */
 export function sweepSessions(ctx: Context, lock: WorkerLock): void {
   for (const session of sessions(ctx)) {
     const quiet = ctx.now() - session.at;
@@ -307,8 +328,12 @@ export function sweepSessions(ctx: Context, lock: WorkerLock): void {
     }
     const id = session.active;
     const track = id === undefined ? undefined : session.tracks[id];
-    if (id === undefined || !track || quiet < ABANDONED_MS || track.paused || track.ended) continue;
+    if (id === undefined || !track || track.paused) continue;
+    const ended = session.ended !== undefined;
+    if (ended ? !hasMore(session, track) : track.ended || quiet < ABANDONED_MS) continue;
     if (turnedOff(ctx, track)) continue;
-    capture(new Work(ctx, lock, session), id, track);
+    const work = new Work(ctx, lock, session);
+    capture(work, id, track, Infinity, ended);
+    if (ended) finish(work, id, track);
   }
 }

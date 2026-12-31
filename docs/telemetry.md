@@ -678,7 +678,9 @@ one at a time per laptop:
 A resumed session goes on with the next number, and compacting the context changes nothing that was captured. A
 Claude Code subagent's own transcript is read at `SubagentStop`, and at the next turn when that hook did not come; its
 parts carry `agent_id` and `agent_type`. Copilot's subagents are in the session's file. A session the harness left
-without an end is read to where it stopped by a later worker, after 12 hours.
+without an end is read to where it stopped by a later worker, after 12 hours. Lines a harness still writes after the
+session's end are read by the next worker, which then sends a new end; until it runs, the trail can say `complete`
+without them. A transcript that is missing or unreadable at the end, a subagent's included, is a gap.
 
 **What stays out.** With `decision_trail` off nothing is noted, read or queued. When it is turned on during a
 session, what was written before stays out; when it is turned off, so does what follows. Both are gaps.
