@@ -130,14 +130,18 @@ function Privacy({ data }: { data: TenantPrivacy }) {
           {data.decision_trail.included ? (
             <>
               <Names
-                label="Kept per pull request on"
+                label="Whole sessions are kept on"
                 nodes={data.nodes.filter((n) => n.decision_trail).map((n) => n.node)}
                 none="no node"
               />
               <p className="mt-3 text-sm text-fg-muted">
-                The agent&apos;s complete history for every pull request it creates, secrets redacted, kept{" "}
-                {data.decision_trail.retention_days} days after the last push and read only by auditors and
-                platform owners, every read logged. {data.decision_trail.trails} kept now.
+                Every session with a coding agent, from the first prompt to the last answer, with its tool
+                calls, their output and its subagents: also a session that never creates a pull request.
+                Secrets are redacted on the computer and again on arrival. A session that belongs to a pull
+                request is kept {data.decision_trail.retention_days} days after the last capture, any other
+                session {data.decision_trail.unlinked_retention_days} days. Only auditors and platform owners
+                read it, every read logged. Kept now: {data.decision_trail.sessions} sessions and{" "}
+                {data.decision_trail.trails} pull requests.
               </p>
             </>
           ) : (

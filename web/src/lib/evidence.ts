@@ -22,7 +22,7 @@ export interface EvidenceNodeData {
   work_board: "team" | "named";
   approved_ref: string | null;
   account_policy: EvidenceAccountPolicy;
-  /** Whether the node keeps a decision trail per pull request (#678); off everywhere without the plan. */
+  /** Whether the node keeps a decision trail of its sessions (#678); off everywhere without the plan. */
   decision_trail?: boolean;
 }
 
@@ -30,8 +30,12 @@ export interface DecisionTrailState {
   included: boolean;
   /** The plan that has it, when the tenant's does not. */
   needs_plan: string | null;
+  /** How long the trail of a pull request, and of its sessions, is kept. */
   retention_days: number;
+  /** How long a session without a pull request is kept. */
+  unlinked_retention_days: number;
   trails: number;
+  sessions: number;
 }
 
 /** The sections of the evidence report (TEMPA-134), in the report's order. */
