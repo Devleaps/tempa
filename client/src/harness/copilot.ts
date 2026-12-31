@@ -102,7 +102,7 @@ function fromVsCode(raw: Raw): CopilotPayload {
     ...optional("source", str(raw.source)),
     ...optional("prompt", str(raw.prompt)),
     ...optional("tool_name", str(raw.tool_name)),
-    ...optional("tool_input", toolInput(raw.tool_input)),
+    ...optional("tool_input", toolInput(raw.tool_input, str(raw.tool_name))),
     ...optional("tool_response", result),
     ...optional("reason", str(raw.reason)),
     ...optional("transcript_path", str(raw.transcript_path)),
@@ -122,7 +122,7 @@ function fromCamel(raw: Raw, event: string | undefined): CopilotPayload {
     ...optional("source", str(raw.source)),
     ...optional("prompt", str(raw.prompt)),
     ...optional("tool_name", str(raw.toolName)),
-    ...optional("tool_input", toolInput(raw.toolArgs)),
+    ...optional("tool_input", toolInput(raw.toolArgs, str(raw.toolName))),
     ...optional("tool_response", raw.toolResult),
     ...optional("reason", mapped === "SessionEnd" ? str(raw.reason) : undefined),
     ...optional("transcript_path", str(raw.transcriptPath)),
@@ -149,10 +149,13 @@ function requireCwd(raw: Raw): string {
 
 /**
  * `toolArgs` is an object in what the Copilot CLI sends (1.0.105, TEMPA-167) and a JSON string in the docs'
- * examples; both are taken, anything else fails closed.
+ * examples; both are taken, anything else fails closed. Except `apply_patch` (the edit tool of GPT models),
+ * whose arguments are the patch as plain text (recorded from 1.0.114): it goes in `command`, as Codex sends it.
  */
-function toolInput(value: unknown): Record<string, unknown> | undefined {
+function toolInput(value: unknown, tool: string | undefined): Record<string, unknown> | undefined {
   if (value === undefined || value === null) return undefined;
+  if (tool === "apply_patch" && typeof value === "string" && /^\s*\*\*\* Begin Patch/.test(value))
+    return { command: value };
   let parsed = value;
   if (typeof value === "string") {
     try {

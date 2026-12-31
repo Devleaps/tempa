@@ -37,9 +37,19 @@ const PATH_KEYS = new Set([
 /** Tools whose `pattern` is a path glob rather than a regular expression (Glob, glob). */
 const GLOB_TOOLS = /^glob$/i;
 
+/** The files an `apply_patch` text adds, updates, moves to or deletes. Its content lines start with +, - or a space. */
+const PATCH_FILE = /^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to):(.*)$/gm;
+
+function patchPaths(input: Record<string, unknown>): string[] {
+  return Object.values(input)
+    .flatMap((value) => (typeof value === "string" ? [...value.matchAll(PATCH_FILE)] : []))
+    .map((match) => (match[1] ?? "").trim())
+    .filter(Boolean);
+}
+
 /** The path-like strings in a tool call's input. */
 export function toolPaths(name: string, input: Record<string, unknown>): string[] {
-  const out: string[] = [];
+  const out: string[] = name === "apply_patch" ? patchPaths(input) : [];
   for (const [key, value] of Object.entries(input)) {
     const k = key.toLowerCase().replace(/_/g, "");
     if (!PATH_KEYS.has(k) && !(k === "pattern" && GLOB_TOOLS.test(name))) continue;

@@ -263,13 +263,13 @@ decision in both harnesses. A conformance test sends the same shell call in all 
 
 | Shape | When | Fields | Tool names |
 |-------|------|--------|------------|
-| camelCase | The Copilot CLI with camelCase event names (the plugin's hooks) | `sessionId`, `timestamp` (epoch ms), `cwd`, `toolName`, `toolArgs` (an object; a JSON string is read too), `toolResult`, `prompt`, `reason`, `traceparent` (the W3C trace of Copilot's OTel spans; not on `sessionStart`); no event name, hence `--event` | Copilot's (`bash`, `view`, `create`, `edit`, ...), `COPILOT_TOOLS` |
+| camelCase | The Copilot CLI with camelCase event names (the plugin's hooks) | `sessionId`, `timestamp` (epoch ms), `cwd`, `toolName`, `toolArgs` (an object; a JSON string is read too; for `apply_patch` the patch as plain text), `toolResult`, `prompt`, `reason`, `traceparent` (the W3C trace of Copilot's OTel spans; not on `sessionStart`); no event name, hence `--event` | Copilot's (`bash`, `view`, `create`, `edit`, ...), `COPILOT_TOOLS` |
 | VS Code-compatible | PascalCase event names, and VS Code | `hook_event_name`, `session_id`, `cwd`, `tool_name`, `tool_input`, `tool_result` | Claude Code's (`Bash`), plus Copilot's in case VS Code sends them |
 
 A payload whose `hook_event_name` is set is read as the VS Code shape, whatever `--event` says. Without `--event`
 the camelCase event is told from its fields (`toolResult`, `toolName`, `prompt`, ...). A payload the adapter
 cannot read fails closed with exit 2, which Copilot treats as a deny on `preToolUse`: no JSON, no `cwd`,
-`toolArgs` that is not a JSON object, an event it cannot tell. Without a `sessionId`, one session per working
+`toolArgs` that is not a JSON object (or, for `apply_patch`, a patch), an event it cannot tell. Without a `sessionId`, one session per working
 directory is used.
 
 | Copilot event | Tempa event | Output |

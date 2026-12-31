@@ -177,7 +177,7 @@ Names not in a table are `other`. The table below is generated from `client/src/
 | `shell` | `Bash` | `Bash`, `exec_command`*, `shell`*, `local_shell`* | `run_shell_command` | `bash`, `powershell`* | `run_command` |
 | `read` | `Read`, `NotebookRead` | `view_image` | `read_file`, `read_many_files`, `get_internal_docs` | `view` | `view_file`, `read_file` |
 | `write` | `Write` | – | `write_file` | `create` | `write_to_file`, `write_file` |
-| `edit` | `Edit`, `MultiEdit`, `NotebookEdit` | `apply_patch` | `replace` | `edit` | `replace_file_content`, `multi_replace_file_content`, `edit_file`, `sed_file`*, `notebook_edit`* |
+| `edit` | `Edit`, `MultiEdit`, `NotebookEdit` | `apply_patch` | `replace` | `edit`, `apply_patch` | `replace_file_content`, `multi_replace_file_content`, `edit_file`, `sed_file`*, `notebook_edit`* |
 | `search` | `Glob`, `Grep`, `LS` | – | `glob`, `grep_search`, `search_file_content`, `list_directory` | `glob`, `grep` | `list_dir`, `find_by_name`, `grep_search` |
 | `fetch` | `WebFetch`, `WebSearch` | `web_search`* | `web_fetch`, `google_web_search` | `web_fetch`* | `search_web`, `read_url_content` |
 | `mcp` | `mcp__<server>__<tool>` | `mcp__<server>__<tool>` | `mcp_<server>_<tool>` | `<server>-<tool>` | `call_mcp_tool` (`ServerName`, `ToolName`); also `mcp__<server>__<tool>`*, `<server>/<tool>`*, `mcp_<server>_<tool>`* |
