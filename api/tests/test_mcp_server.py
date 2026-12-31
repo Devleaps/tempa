@@ -125,6 +125,8 @@ READ_TOOLS = {
     "get_privacy",  # what the tenant's telemetry keeps per node (TEMPA-292)
     "list_decision_trails",  # the decision trails (#678); audited
     "get_decision_trail",
+    "list_session_trails",  # and those of every session; audited
+    "get_session_trail",
     # The audit log for auditors (TEMPA-275): actors in scope, a range's chain check, an audited export.
     "list_audit_actors",
     "verify_audit_range",
@@ -565,6 +567,10 @@ PARITY = {
     "GET /v1/decision-trails": "list_decision_trails",
     "GET /v1/decision-trails/{id}": "get_decision_trail",
     "GET /v1/decision-trails/{id}/content": "get_decision_trail",
+    # The trails of whole sessions; the JSONL download streams through /api/evidence/session-trail.
+    "GET /v1/session-trails": "list_session_trails",
+    "GET /v1/session-trails/{id}": "get_session_trail",
+    "GET /v1/session-trails/{id}/content": "get_session_trail",
     # Settings, Audit forwarding (TEMPA-133); the secret goes through PUT /v1/tenant/secrets/{name}.
     "GET /v1/tenant/audit/forwarding": "get_audit_forwarding",
     "PUT /v1/tenant/audit/forwarding": "set_audit_forwarding",

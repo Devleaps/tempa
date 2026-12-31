@@ -374,6 +374,13 @@ DecisionTrailRetentionDays = Annotated[
     StrictInt, Field(ge=DECISION_TRAIL_RETENTION_MIN, le=DECISION_TRAIL_RETENTION_MAX)
 ]
 
+UNLINKED_RETENTION_DEFAULT = 30
+"""Days the trail of a session that belongs to no pull request is kept after its last part when the tenant
+chose nothing: long enough to look into something that went wrong, and no longer."""
+UNLINKED_RETENTION_MIN = 7
+UNLINKED_RETENTION_MAX = 365
+UnlinkedRetentionDays = Annotated[StrictInt, Field(ge=UNLINKED_RETENTION_MIN, le=UNLINKED_RETENTION_MAX)]
+
 
 def default_config_mode(source: object | None) -> ConfigMode:
     """Unset: `git` when the tenant has a config source, else `managed`."""
@@ -415,6 +422,8 @@ class PlatformSettings(BaseModel):
     """How long telemetry is kept (TEMPA-285); unset: tenant.yaml, else the installation's default."""
     decision_trail_retention_days: DecisionTrailRetentionDays | None = None
     """Days a decision trail is kept after its last segment (#678), 183 to 2555; unset: 365."""
+    decision_trail_unlinked_retention_days: UnlinkedRetentionDays | None = None
+    """Days the trail of a session without a pull request is kept after its last part, 7 to 365; unset: 30."""
     strict_repos: StrictBool | None = None
     """Strict mode for repos no tenant registered (TEMPA-290, `strict_repos_default`); unset: on for a
     partner tenant and its clients, off for any other tenant."""
@@ -454,6 +463,9 @@ class SettingsPatch(BaseModel):
     decision_trail_retention_days: DecisionTrailRetentionDays | None = None
     """Days a decision trail is kept after its last segment (#678): at least 183 (six months), at most 2555
     (seven years), 422 otherwise; null: back to the default of 365."""
+    decision_trail_unlinked_retention_days: UnlinkedRetentionDays | None = None
+    """Days the trail of a session without a pull request is kept after its last part: 7 to 365, 422
+    otherwise; null: back to the default of 30."""
     strict_repos: StrictBool | None = None
     """`true` or `false` (TEMPA-290); null: back to the default (on for a partner tenant and its clients)."""
 
@@ -520,6 +532,9 @@ class Effective:
     `strict_repos_of` has the value that applies (with the default for partners and their clients)."""
     decision_trail_retention_days: int = DECISION_TRAIL_RETENTION_DEFAULT
     """Days a decision trail is kept after its last segment (#678): the stored value, else 365."""
+    decision_trail_unlinked_retention_days: int = UNLINKED_RETENTION_DEFAULT
+    """Days the trail of a session without a pull request is kept after its last part: the stored value,
+    else 30."""
 
     @property
     def policy(self) -> LoginPolicy:
@@ -548,6 +563,7 @@ class Effective:
             ),
             "strict_repos": self.strict_repos,
             "decision_trail_retention_days": self.decision_trail_retention_days,
+            "decision_trail_unlinked_retention_days": self.decision_trail_unlinked_retention_days,
         }
 
     @property
@@ -653,6 +669,9 @@ def resolve(
         strict_repos=values["strict_repos"],
         decision_trail_retention_days=(
             values["decision_trail_retention_days"] or DECISION_TRAIL_RETENTION_DEFAULT
+        ),
+        decision_trail_unlinked_retention_days=(
+            values["decision_trail_unlinked_retention_days"] or UNLINKED_RETENTION_DEFAULT
         ),
     )
 

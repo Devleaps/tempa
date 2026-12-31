@@ -293,7 +293,8 @@ _SPECS: list[SettingSpec] = [
         "decision_trail",
         "Decision trail",
         "Whether the CLI keeps the agent's complete history (prompts, answers, tool calls with their full "
-        "output, Tempa's decisions) for every pull request it creates, with secrets redacted, as evidence "
+        "output, Tempa's decisions) of every session, with or without a pull request, with secrets redacted, "
+        "as evidence "
         "that only auditors and platform owners read. The developer's profile shows it. Enterprise plan; "
         "on other plans it stays off.",
         BOOLEAN,

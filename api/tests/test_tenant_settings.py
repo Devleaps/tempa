@@ -84,6 +84,7 @@ def test_the_home_tenant_falls_back_to_the_environment_for_every_unset_key() -> 
         "telemetry_retention": "default",
         "strict_repos": "default",
         "decision_trail_retention_days": "default",
+        "decision_trail_unlinked_retention_days": "default",
     }
 
 

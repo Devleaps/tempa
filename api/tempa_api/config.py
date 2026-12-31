@@ -264,10 +264,12 @@ class Settings(BaseSettings):
     Needs the ClickHouse reader and writer (`TEMPA_CLICKHOUSE_*`); 0 turns it off."""
     decision_trail_purge_hours: int = Field(24, ge=0, le=7 * 24)
     """Hours between runs of the decision trail purge (#678, `services.decision_trail`): it deletes a tenant's
-    decision trails whose last segment is older than its `decision_trail_retention_days`; 0 turns it off."""
+    decision trails whose last segment is older than its `decision_trail_retention_days`, and the trails of
+    sessions without a pull request after `decision_trail_unlinked_retention_days`; 0 turns it off."""
     decision_trail_max_upload_bytes: int = Field(8 * 1024 * 1024, ge=4 * 1024 * 1024, le=64 * 1024 * 1024)
-    """The most transcript one upload of a decision trail segment may carry, uncompressed (#678); the CLI
-    splits a longer transcript into segments of at most 4 MiB, so it is never lower. Default 8 MiB."""
+    """The most transcript one upload of a decision trail segment, or of a session's part, may carry,
+    uncompressed (#678); the CLI splits a longer transcript into segments of at most 4 MiB, so it is
+    never lower. Default 8 MiB."""
 
     # Rate limits (TEMPA-056, docs/operations.md "Rate limits"): requests per minute, per API replica; 0 turns
     # a limit off. A tenant's `limits.<name>_per_minute` setting overrides the tenant and device limits.

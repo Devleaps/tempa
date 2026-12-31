@@ -37,7 +37,7 @@ SETTING = providers.DECISION_TRAIL
 
 def trail_error(_: Request, exc: Exception) -> Response:
     assert isinstance(exc, TrailError)
-    return JSONResponse({"detail": exc.message}, status_code=exc.status)
+    return JSONResponse({"detail": exc.message} | exc.extra, status_code=exc.status)
 
 
 def _refuse_plan(session: Session, settings: Settings, tenant: str) -> None:
@@ -98,7 +98,7 @@ def upload_segment(
     }
 
 
-def _reader(
+def reader(
     principal: Principal,
     session: Session,
     settings: Settings,
@@ -127,7 +127,7 @@ def _reader(
     _refuse_plan(session, settings, tenant)
 
 
-def _read(principal: Principal, session: Session, target: str | None, details: dict[str, Any]) -> None:
+def audit_read(principal: Principal, session: Session, target: str | None, details: dict[str, Any]) -> None:
     audit.record(
         session,
         tenant_id=principal.tenant_id,
@@ -152,13 +152,13 @@ def list_trails(
 ) -> dict[str, Any]:
     """The tenant's decision trails, newest activity first: metadata only (never a transcript), `total`
     counted on the server, `next_before` for the next page. Audited."""
-    _reader(principal, session, settings, "list", None)
+    reader(principal, session, settings, "list", None)
     tenant = principal.tenant_id
     filters = trails.Filters(repo, pr_number, work_item, before, limit)
     rows, total = trails.listing(session, tenant, filters)
     days = trails.retention_days(session, settings, tenant)
     asked = {"repo": repo, "pr_number": pr_number, "work_item": work_item}
-    _read(
+    audit_read(
         principal, session, None, {"what": "list", "count": len(rows)} | {k: v for k, v in asked.items() if v}
     )
     return {
@@ -175,7 +175,7 @@ def get_trail(
 ) -> dict[str, Any]:
     """One trail's metadata with its segments (sizes, hashes, `has_content`) and whether its hash chain
     verifies (`verification`). Never the transcript. Audited."""
-    _reader(principal, session, settings, "detail", trail_id)
+    reader(principal, session, settings, "detail", trail_id)
     trail = trails.get(session, principal.tenant_id, trail_id)
     rows = trails.segments(session, trail, content=True)
     days = trails.retention_days(session, settings, principal.tenant_id)
@@ -183,7 +183,7 @@ def get_trail(
         "segment_list": [trails.segment_json(row) for row in rows],
         "verification": trails.verify(rows).json(),
     }
-    _read(
+    audit_read(
         principal,
         session,
         str(trail.id),
@@ -203,12 +203,12 @@ def get_trail_content(
     """The trail's transcript, redacted as stored: `json` (default) is the export, the trail's metadata, the
     chain check and every segment with its records parsed; `jsonl` the transcript lines as a download.
     Audited."""
-    _reader(principal, session, settings, "content", trail_id)
+    reader(principal, session, settings, "content", trail_id)
     trail = trails.get(session, principal.tenant_id, trail_id)
     rows = trails.segments(session, trail, content=True)
     days = trails.retention_days(session, settings, principal.tenant_id)
     details = {"what": "content", "format": format, "repo": trail.repo, "pr_number": trail.pr_number}
-    _read(principal, session, str(trail.id), details)
+    audit_read(principal, session, str(trail.id), details)
     if format == "jsonl":
         name = f"decision-trail-{trail.repo.rsplit('/', 1)[-1]}-{trail.pr_number}.jsonl"
         return Response(

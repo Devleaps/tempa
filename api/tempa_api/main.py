@@ -55,6 +55,7 @@ from tempa_api.routes import (
     pull_requests,
     rollout,
     secrets,
+    session_trails,
     signin,
     source_switch,
     status,
@@ -268,6 +269,7 @@ def create_app() -> FastAPI:
     app.include_router(overview.router)  # what needs attention, per role (TEMPA-276)
     app.include_router(privacy.router)  # what the tenant's telemetry keeps (TEMPA-292)
     app.include_router(decision_trails.router)  # the agent's history per pull request (#678)
+    app.include_router(session_trails.router)  # and of every session
     app.add_exception_handler(TrailError, decision_trails.trail_error)
     app.include_router(secrets.router)  # the tenant's encrypted secrets (TEMPA-053)
     app.include_router(config_tokens.router)  # config tokens for CI (TEMPA-083)

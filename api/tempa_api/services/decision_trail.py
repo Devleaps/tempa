@@ -13,14 +13,15 @@ before anything is written, so no secret reaches storage even from a CLI that mi
 size and hash; the transcript only through `content`). Moving them to encrypted object storage is a
 follow-up.
 
+The trail of every session, with or without a pull request, is `services.session_trail`'s; a segment stored
+here marks its session as linked.
+
 **Retention** is the tenant's `decision_trail_retention_days` (default 365, 183 to 2555), counted from a
 trail's last segment; `purge_everywhere` deletes what is older and audits it.
 """
 
 import asyncio
 import gzip
-import hashlib
-import json
 import logging
 import uuid
 from collections.abc import Sequence
@@ -38,27 +39,26 @@ from tempa_api.config import Settings
 from tempa_api.db import get_engine
 from tempa_api.db.models import DecisionTrail, DecisionTrailSegment, User
 from tempa_api.db.rls import bind_tenant
-from tempa_api.profile import normalize_remote
 from tempa_api.redaction import redact_jsonl
-from tempa_api.services import tenant_settings
+from tempa_api.services import session_trail, tenant_settings, trail_chain
 from tempa_api.services.telemetry_retention import tenants_to_purge
+from tempa_api.services.trail_chain import GENESIS as GENESIS
+from tempa_api.services.trail_chain import TrailError as TrailError
+from tempa_api.services.trail_chain import Verification as Verification
+from tempa_api.services.trail_chain import compress as compress
+from tempa_api.services.trail_chain import decompress as decompress
+from tempa_api.services.trail_chain import records
+from tempa_api.services.trail_chain import repo_key as repo_key
+from tempa_api.services.trail_chain import sha256 as sha256
 
 log = logging.getLogger(__name__)
 
-GENESIS = "0" * 64
 PURGE_ACTOR = "tempa:decision-trail-purge"
 MAX_LIST = 100
 _CHAIN_LOCK = 7_402_678
 """With the pull request's hash, serialises the writers of one trail so its chain never forks."""
 
 Trigger = Literal["pull_request", "push"]
-
-
-class TrailError(Exception):
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(message)
-        self.status = status
-        self.message = message
 
 
 class Upload(BaseModel):
@@ -117,24 +117,8 @@ def chained_fields(segment: DecisionTrailSegment) -> dict[str, Any]:
 
 
 def digest(prev_hash: str, fields: dict[str, Any]) -> str:
-    """sha256 of the previous hash and the canonical JSON of the chained fields. Pure."""
-    canonical = json.dumps(
-        {k: fields.get(k) for k in CHAINED_FIELDS}, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    )
-    return hashlib.sha256((prev_hash + canonical).encode()).hexdigest()
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def compress(text_: str) -> bytes:
-    """gzip, without a timestamp, so the same transcript compresses to the same bytes."""
-    return gzip.compress(text_.encode(), mtime=0)
-
-
-def decompress(data: bytes) -> str:
-    return gzip.decompress(data).decode()
+    """The hash of a segment with `fields` (`CHAINED_FIELDS` of them) after `prev_hash`. Pure."""
+    return trail_chain.digest(prev_hash, {k: fields.get(k) for k in CHAINED_FIELDS})
 
 
 # --- storing ------------------------------------------------------------------------------------------------
@@ -146,11 +130,6 @@ class Stored:
     segment: DecisionTrailSegment
     created: bool
     """False when the same content was stored for this trail before (a retried upload)."""
-
-
-def repo_key(repo: str) -> str:
-    """The repo as the profile and the work board name it (`github.com/org/repo`)."""
-    return normalize_remote(repo) or repo.strip().lower()
 
 
 def _lock(session: Session, tenant: str, repo: str, pr_number: int) -> None:
@@ -253,6 +232,7 @@ def store(
     trail.work_item = trail.work_item or upload.work_item
     trail.branch = trail.branch or upload.branch
     session.flush()
+    session_trail.link(session, tenant, user_id, upload.session_id, now)
     audit.record(
         session,
         tenant_id=tenant,
@@ -346,18 +326,6 @@ def segments(session: Session, trail: DecisionTrail, *, content: bool = False) -
     return list(session.scalars(query))
 
 
-@dataclass(frozen=True)
-class Verification:
-    ok: bool
-    checked: int
-    broken_at: int | None = None
-    """The first segment (its `seq`) that does not continue the chain."""
-    reason: str | None = None
-
-    def json(self) -> dict[str, Any]:
-        return {"ok": self.ok, "checked": self.checked, "broken_at": self.broken_at, "reason": self.reason}
-
-
 def verify(rows: Sequence[DecisionTrailSegment]) -> Verification:
     """Recompute the chain over a trail's segments in order, each segment's content hash included: an edited,
     removed or re-ordered segment breaks it from there on. The segments must have their content loaded."""
@@ -380,13 +348,7 @@ def verify(rows: Sequence[DecisionTrailSegment]) -> Verification:
 
 def entries(segment: DecisionTrailSegment) -> list[Any]:
     """The segment's transcript records, parsed (a line that is not JSON as `{"text": line}`)."""
-    out: list[Any] = []
-    for line in decompress(segment.content).splitlines():
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            out.append({"text": line})
-    return out
+    return records(decompress(segment.content))
 
 
 def jsonl(rows: Sequence[DecisionTrailSegment]) -> str:
@@ -465,8 +427,9 @@ def purge_tenant(session: Session, settings: Settings, tenant: str, now: datetim
 
 
 def purge_everywhere(settings: Settings, now: datetime | None = None) -> dict[str, int]:
-    """One run over every tenant that is not being deleted, each in a session bound to it. One tenant's
-    failure is logged and the run goes on. Returns the trails deleted per tenant (only where any were)."""
+    """One run over every tenant that is not being deleted, each in a session bound to it: the pull request
+    trails and the session trails (`session_trail.purge_tenant`). One tenant's failure is logged and the run
+    goes on. Returns the trails deleted per tenant, of both kinds (only where any were)."""
     at = now or datetime.now(UTC)
     factory = sessionmaker(get_engine(settings), expire_on_commit=False)
     with factory() as session:
@@ -477,13 +440,14 @@ def purge_everywhere(settings: Settings, now: datetime | None = None) -> dict[st
         with factory() as session:
             bind_tenant(session, tenant)
             try:
-                gone = purge_tenant(session, settings, tenant, at)
+                gone = len(purge_tenant(session, settings, tenant, at))
+                gone += session_trail.purge_tenant(session, settings, tenant, at)
             except SQLAlchemyError:
                 session.rollback()
                 log.warning("decision trail purge of tenant %s failed", tenant, exc_info=True)
                 continue
         if gone:
-            deleted[tenant] = len(gone)
+            deleted[tenant] = gone
     return deleted
 
 

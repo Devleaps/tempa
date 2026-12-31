@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 
 from tempa_api import providers
 from tempa_api.config import Settings
-from tempa_api.db.models import DecisionTrail
+from tempa_api.db.models import DecisionTrail, DecisionTrailSession
 from tempa_api.profile.resolver import SCALAR_DEFAULTS, UserContext, resolve, work_board_visibility
-from tempa_api.services import tenant_settings
+from tempa_api.services import session_trail
 from tempa_api.services.config import live_model
 from tempa_api.telemetry_store import stores
 from tempa_config.model import ConfigModel
@@ -55,16 +55,25 @@ def node_settings(model: ConfigModel, version: str, now: datetime) -> list[dict[
 
 def decision_trail(session: Session, settings: Settings, tenant_id: str) -> dict[str, Any]:
     """The decision trail (#678) as it applies: whether the plan includes it (`needs_plan` names the plan
-    that does when not), how long a trail is kept, and how many the tenant keeps now."""
+    that does when not), how long a pull request's trail and a session without one are kept, and how many of
+    each the tenant keeps now."""
     access = providers.active().entitlements.decision_trail(session, settings, tenant_id)
     count = session.scalar(
         select(func.count()).select_from(DecisionTrail).where(DecisionTrail.tenant_id == tenant_id)
     )
+    sessions = session.scalar(
+        select(func.count())
+        .select_from(DecisionTrailSession)
+        .where(DecisionTrailSession.tenant_id == tenant_id)
+    )
+    kept = session_trail.retention(session, settings, tenant_id)
     return {
         "included": access.allowed,
         "needs_plan": None if access.allowed else access.needs_plan,
-        "retention_days": tenant_settings.load(session, settings, tenant_id).decision_trail_retention_days,
+        "retention_days": kept.linked,
+        "unlinked_retention_days": kept.unlinked,
         "trails": int(count or 0),
+        "sessions": int(sessions or 0),
     }
 
 

@@ -51,6 +51,8 @@ from tempa_api.db.models import (
     DecideTally,
     DecisionTrail,
     DecisionTrailSegment,
+    DecisionTrailSession,
+    DecisionTrailSessionPart,
     Device,
     DeviceAuthorization,
     DirectoryRequest,
@@ -297,6 +299,8 @@ TENANT_TABLES: tuple[TenantTable, ...] = (
     # in the file), so a restore keeps the evidence and its hash chain. The export itself is audited.
     TenantTable(DecisionTrail, lambda t: DecisionTrail.tenant_id == t),
     TenantTable(DecisionTrailSegment, lambda t: DecisionTrailSegment.tenant_id == t),
+    TenantTable(DecisionTrailSession, lambda t: DecisionTrailSession.tenant_id == t),
+    TenantTable(DecisionTrailSessionPart, lambda t: DecisionTrailSessionPart.tenant_id == t),
     TenantTable(AuditLog, lambda t: AuditLog.tenant_id == t),
 )
 """Parents before children: the export's order. The delete runs it backwards."""

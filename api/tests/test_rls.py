@@ -40,6 +40,8 @@ from tempa_api.db.models import (
     DecideTally,
     DecisionTrail,
     DecisionTrailSegment,
+    DecisionTrailSession,
+    DecisionTrailSessionPart,
     Device,
     DeviceAuthorization,
     DirectoryRequest,
@@ -86,6 +88,7 @@ from tempa_api.db.rls import TenantAlreadyBound, bind_tenant, bound_tenant, syst
 from tests.conftest import CONFIG_FIXTURE, publish_config
 from tests.test_decision_trail import seed_trail
 from tests.test_mcp_user_sign_in import seed_sign_in
+from tests.test_session_trail import seed_session_trail
 from tests.test_tenant_isolation import acme_config
 
 API_DIR = Path(__file__).parents[1]
@@ -139,6 +142,8 @@ MODELS: list[type[Base]] = [
     TenantBranding,
     DecisionTrail,
     DecisionTrailSegment,
+    DecisionTrailSession,
+    DecisionTrailSessionPart,
 ]
 GLOBAL_MODELS: list[type[Base]] = [
     BillingEvent,
@@ -251,6 +256,7 @@ def seed_tenant(db: Session, tenant: str) -> None:
     db.add(NotificationSetting(user_id=user.id, tenant_id=tenant, kinds={"fleet_alert": False}))
     db.add(TenantBranding(tenant_id=tenant, display_name=tenant, accent="#1a6dff", updated_by="seed"))
     seed_trail(db, tenant, user.id)
+    seed_session_trail(db, tenant, user.id)
     seed_sign_in(db, tenant, user.id)
     db.add(
         ExceptionRequest(
@@ -1078,6 +1084,7 @@ def test_only_the_rls_module_sets_the_settings() -> None:
         "migrations/versions/0063_tenant_branding.py",  # the policy of tenant_branding
         "migrations/versions/0055_mcp_user_connections.py",  # the policies of the MCP sign-in tables
         "migrations/versions/0064_decision_trails.py",  # the policies of the decision trail tables
+        "migrations/versions/0068_decision_trail_sessions.py",  # and of the session trails'
         "migrations/versions/0065_telemetry_store_postgres.py",  # the telemetry store's policies
         "migrations/versions/0066_installation_identity.py",  # the policy of installation
         # the policies of the cloud module's fleet tables

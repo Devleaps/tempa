@@ -1815,6 +1815,7 @@ class DecisionTrailSegment(Base):
         UniqueConstraint("trail_id", "seq", name="uq_decision_trail_segments_seq"),
         UniqueConstraint("trail_id", "content_sha256", name="uq_decision_trail_segments_content"),
         CheckConstraint(_in("trigger", DECISION_TRAIL_TRIGGERS), name="ck_decision_trail_segments_trigger"),
+        Index("ix_decision_trail_segments_session", "tenant_id", "session_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -1841,4 +1842,98 @@ class DecisionTrailSegment(Base):
     hash: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[str] = mapped_column(Text)
     """The actor that uploaded it, as the audit log names them."""
+    created_at: Mapped[datetime] = _created()
+
+
+DECISION_TRAIL_PART_KINDS = ("content", "gap", "end")
+"""What a part of a session's decision trail is: transcript lines, something that is not there, or its end."""
+
+
+class DecisionTrailSession(Base):
+    """One agent session's decision trail (migration 0068): one per (tenant, person, session id), its
+    transcript in `DecisionTrailSessionPart`s. Whether it is complete is derived from the counters
+    (`services.session_trail.completeness`), never stored. `updated_at` is the last part's arrival, from which
+    the retention purge counts."""
+
+    __tablename__ = "decision_trail_sessions"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "user_id", "session_id", name="uq_decision_trail_sessions_session"),
+        Index("ix_decision_trail_sessions_updated", "tenant_id", "updated_at"),
+        Index("ix_decision_trail_sessions_work_item", "tenant_id", "work_item"),
+        Index("ix_decision_trail_sessions_user_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    """Whose session it is: only a device of this person adds to it."""
+    session_id: Mapped[str] = mapped_column(Text)
+    """The harness's own id of the session."""
+    harness: Mapped[str] = mapped_column(String(32))
+    repo: Mapped[str | None] = mapped_column(Text)
+    """The repo of the first part (`normalize_remote`); null outside a repo with a remote."""
+    branch: Mapped[str | None] = mapped_column(Text)
+    work_item: Mapped[str | None] = mapped_column(Text)
+    node: Mapped[str | None] = mapped_column(Text)
+    last_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """The highest part number received; with `parts` it tells whether any before it are missing."""
+    parts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    gaps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """Parts that say something is not there."""
+    end_seq: Mapped[int | None] = mapped_column(Integer)
+    """The number of the last `end` part; the session went on when `last_seq` is higher."""
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the session was known to belong to a pull request; null: the shorter retention applies."""
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _created()
+
+
+class DecisionTrailSessionPart(Base):
+    """One part of a session's decision trail (migration 0068), as the CLI numbered it (`seq`). `position` is
+    the order of arrival, which the hash chain follows. Never updated (a trigger refuses it)."""
+
+    __tablename__ = "decision_trail_session_parts"
+    __table_args__ = (
+        UniqueConstraint("trail_id", "seq", name="uq_decision_trail_session_parts_seq"),
+        UniqueConstraint("trail_id", "position", name="uq_decision_trail_session_parts_position"),
+        CheckConstraint(_in("kind", DECISION_TRAIL_PART_KINDS), name="ck_decision_trail_session_parts_kind"),
+        CheckConstraint("seq > 0", name="ck_decision_trail_session_parts_seq"),
+        CheckConstraint(
+            "(kind = 'content') = (content IS NOT NULL)", name="ck_decision_trail_session_parts_content"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    trail_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("decision_trail_sessions.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    seq: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str | None] = mapped_column(String(32))
+    """A gap's reason (`queue_size`, `turned_off`, ...) or how the session ended."""
+    agent_id: Mapped[str | None] = mapped_column(Text)
+    """The subagent whose own transcript this is; null for the session's."""
+    agent_type: Mapped[str | None] = mapped_column(Text)
+    harness: Mapped[str] = mapped_column(String(32))
+    repo: Mapped[str | None] = mapped_column(Text)
+    branch: Mapped[str | None] = mapped_column(Text)
+    head_sha: Mapped[str | None] = mapped_column(String(64))
+    profile_version: Mapped[str | None] = mapped_column(Text)
+    entries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """Transcript lines in the part, or lost in a gap (0: not known)."""
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    """The part's redacted transcript, uncompressed."""
+    redactions: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    lost_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    """How much transcript a gap stands for, as far as the CLI knows."""
+    content: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    """The redacted JSONL, gzip-compressed; null for a gap or an end."""
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    """sha256 of the redacted JSONL, uncompressed (of nothing, for a gap or an end)."""
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the CLI read it, by the developer's clock; `created_at` is when it arrived."""
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
