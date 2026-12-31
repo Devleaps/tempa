@@ -618,7 +618,7 @@ session uploads the lines since the previous segment. The transcript holds the p
 and reasoning summaries, every tool call with its full input and output (not truncated), and Tempa's decisions
 as the hook's reasons. Each segment also names the session, the harness, the profile version, the head commit
 and the work item the session was on. The upload runs in the background and never blocks
-or fails the developer's tool call; one that failed waits on the laptop and is tried again for 14 days (a CLI from
+or fails the developer's tool call; one that failed waits on the laptop and is tried again for 30 days (a CLI from
 before the trail per session drops it). One upload carries at most 4 MiB of
 transcript (the server takes up to `TEMPA_DECISION_TRAIL_MAX_UPLOAD_BYTES`, default 8 MiB): a longer
 transcript goes in several segments, and a single transcript line over that is replaced by a marker that

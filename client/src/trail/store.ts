@@ -16,10 +16,14 @@ import type { RepoLogin } from "../tenants.js";
 
 /** The queue's limits: beyond either, the oldest content goes first and a gap takes its number. */
 export const MAX_QUEUE_BYTES = 100 * 1024 * 1024;
-export const MAX_PART_AGE_MS = 14 * 86_400_000;
-/** A session nothing was heard of for this long is forgotten, with the gaps it could not deliver. */
+export const MAX_PART_AGE_MS = 30 * 86_400_000;
+/**
+ * A session nothing was heard of for this long is forgotten, with the gaps it could not deliver. Longer than
+ * MAX_PART_AGE_MS, so its content always becomes a gap first.
+ */
 export const SESSION_MAX_AGE_MS = 90 * 86_400_000;
 const LOCK_STALE_MS = 10 * 60_000;
+/** How long `tempa doctor` shows what was dropped, from the day it was dropped. */
 const DROPPED_KEPT_MS = 30 * 86_400_000;
 const DROPPED_KEPT = 200;
 

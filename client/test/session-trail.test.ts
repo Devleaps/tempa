@@ -28,6 +28,7 @@ import { noticeSession } from "../src/trail/notice.js";
 import { PART_BYTES } from "../src/trail/read.js";
 import {
   MAX_PART_AGE_MS,
+  SESSION_MAX_AGE_MS,
   addNotice,
   dropped,
   enforceLimits,
@@ -584,7 +585,11 @@ describe("what is lost is a gap", () => {
     t.offline(true);
     await t.turn("four");
     await t.work();
-    t.later(MAX_PART_AGE_MS + DAY);
+    const before = dropped(t.ctx).length;
+    t.later(29 * DAY);
+    await t.work();
+    expect(dropped(t.ctx).length).toBe(before); // "four" still waits
+    t.later(2 * DAY);
     await t.work();
     expect(dropped(t.ctx).at(-1)?.reason).toBe("queue_age");
   });

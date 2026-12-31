@@ -378,9 +378,24 @@ describe("capture", () => {
     expect(t.queue()).toEqual([]);
     t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
     t.fail(true);
-    t.ctx.clock.now += 15 * 86_400_000;
+    t.ctx.clock.now += 29 * 86_400_000;
+    await uploadQueued(t.ctx, 0);
+    expect(t.queue()).toHaveLength(1);
+    t.ctx.clock.now += 2 * 86_400_000;
     await uploadQueued(t.ctx, 0);
     expect(t.queue()).toEqual([]);
+  });
+
+  it("a push that waited 29 days still finds which pull request it is for", async () => {
+    const t = setup();
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    await uploadQueued(t.ctx, 0);
+    t.ctx.clock.now += 20 * 86_400_000;
+    appendFileSync(t.transcript, `${prompt("later")}\n`);
+    expect(t.notice(bash("git push"), { stdout: "" })).toBe("push");
+    t.ctx.clock.now += 29 * 86_400_000; // the laptop was off
+    await uploadQueued(t.ctx, 0);
+    expect(t.uploads).toHaveLength(2);
   });
 
   it("a transcript that is not JSONL (the Gemini CLI's JSON document) is not captured", () => {

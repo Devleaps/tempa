@@ -219,8 +219,11 @@ export function noticeToolCall(
 
 // --- the upload ---------------------------------------------------------------------------------------------
 
-/** A session's state is needed while it can still push: forget the ones untouched for STATE_MAX_AGE_MS. */
-const STATE_MAX_AGE_MS = 30 * 86_400_000;
+/**
+ * A session's state is needed while it can still push: forget the ones untouched for STATE_MAX_AGE_MS. A push up to
+ * 30 days after the last one still finds it when its upload waits as long as it may.
+ */
+const STATE_MAX_AGE_MS = MAX_PART_AGE_MS + 30 * 86_400_000;
 
 function pruneStates(ctx: Context): void {
   try {
