@@ -107,7 +107,7 @@ working without any action. For maintainers, the files below come from `plugins/
 (manifest, hooks, MCP declaration, commands) and `plugins/core` (the launcher and the install-cli wrapper).
 
 - `hooks/hooks.json` runs `tempa hook --harness claude-code` on SessionStart, UserPromptSubmit,
-  PreToolUse, PostToolUse, Stop and SessionEnd (see [hooks.md](hooks.md)). PreToolUse and UserPromptSubmit
+  PreToolUse, PostToolUse, Stop, SubagentStop and SessionEnd (see [hooks.md](hooks.md)). PreToolUse and UserPromptSubmit
   fail closed: if the hook cannot run, the tool call or prompt is blocked.
 - `.mcp.json` declares one MCP server, `tempa`, that runs `tempa mcp`.
 - `commands/` adds `/tempa:login` and `/tempa:install-cli`.

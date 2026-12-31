@@ -8,10 +8,10 @@
 // upload is dropped, and the next push sends what it missed.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, openSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { authedRequest } from "../auth.js";
+import { AuthError } from "../auth.js";
 import type { Context } from "../context.js";
 import { ensurePrivateDir, readJsonLenient, writeJsonAtomic } from "../fsutil.js";
 import type { Profile } from "../generated/index.js";
@@ -19,17 +19,18 @@ import { currentBranch } from "../git.js";
 import type { HookPayload } from "../harness/claude-code.js";
 import type { NormalisedTool } from "../harness/tools.js";
 import { readSession } from "../hook/state.js";
+import { HttpError, NetworkError } from "../http.js";
 import type { RepoContext } from "../sync.js";
 import type { RepoLogin } from "../tenants.js";
-import { rootOnlyHeaders } from "../tenants.js";
 import { redactJsonl, secretToolUses } from "./redact.js";
+import { Retries } from "./retry.js";
+import { post } from "./send.js";
+import { MAX_PART_AGE_MS, loginId, uploadOf } from "./store.js";
 
 /** The most transcript one upload carries; tempa-api takes up to TEMPA_DECISION_TRAIL_MAX_UPLOAD_BYTES (8 MiB). */
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 /** How long `tempa trail upload` waits before reading, so the harness has written the tool's result. */
 export const SETTLE_MS = 3000;
-const UPLOAD_TIMEOUT_MS = 30_000;
-const LOCK_STALE_MS = 10 * 60_000;
 const PR_URL = /https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/(\d+)/g;
 
 export interface PullRequestRef {
@@ -143,7 +144,7 @@ export function queueJob(ctx: Context, job: TrailJob): boolean {
 
 export type Spawner = (command: string, args: string[], env: Record<string, string | undefined>) => void;
 
-const detached: Spawner = (command, args, env) => {
+export const detached: Spawner = (command, args, env) => {
   // Never the hook's stdio: the harness waits for the hook's pipes to close.
   spawn(command, args, { detached: true, stdio: "ignore", env }).unref();
 };
@@ -218,25 +219,11 @@ export function noticeToolCall(
 
 // --- the upload ---------------------------------------------------------------------------------------------
 
-/** One process works the queue at a time; a lock older than LOCK_STALE_MS is taken over. */
-function lock(ctx: Context): (() => void) | undefined {
-  ensurePrivateDir(trailDir(ctx));
-  const path = join(trailDir(ctx), "upload.lock");
-  try {
-    if (Date.now() - statSync(path).mtimeMs > LOCK_STALE_MS) rmSync(path, { force: true });
-  } catch {
-    // no lock
-  }
-  try {
-    closeSync(openSync(path, "wx", 0o600));
-  } catch {
-    return undefined;
-  }
-  return () => rmSync(path, { force: true });
-}
-
-/** A session's state is needed while it can still push: forget the ones untouched for STATE_MAX_AGE_MS. */
-const STATE_MAX_AGE_MS = 30 * 86_400_000;
+/**
+ * A session's state is needed while it can still push: forget the ones untouched for STATE_MAX_AGE_MS. A push up to
+ * 30 days after the last one still finds it when its upload waits as long as it may.
+ */
+const STATE_MAX_AGE_MS = MAX_PART_AGE_MS + 30 * 86_400_000;
 
 function pruneStates(ctx: Context): void {
   try {
@@ -251,7 +238,7 @@ function pruneStates(ctx: Context): void {
   }
 }
 
-function queued(ctx: Context): string[] {
+export function queuedJobs(ctx: Context): string[] {
   try {
     return readdirSync(queueDir(ctx))
       .filter((name) => name.endsWith(".json"))
@@ -291,9 +278,13 @@ export function chunks(
   return out;
 }
 
-function headSha(root: string): string | undefined {
+export function headSha(root: string): string | undefined {
   try {
-    const sha = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8", timeout: 2000 });
+    const sha = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+      timeout: 2000,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
     return /^[0-9a-f]{7,64}$/.test(sha.trim()) ? sha.trim() : undefined;
   } catch {
     return undefined;
@@ -318,14 +309,7 @@ async function send(ctx: Context, job: TrailJob, pr: TrailPullRequest, lines: st
     transcript: redacted.text,
     redactions: redacted.redactions,
   };
-  await authedRequest(ctx, "/decision-trails", {
-    method: "POST",
-    headers: { "content-type": "application/json", ...rootOnlyHeaders(job.login) },
-    body: JSON.stringify(body),
-    timeoutMs: UPLOAD_TIMEOUT_MS,
-    tenant: job.login.tenant,
-    endpoint: job.login.endpoint,
-  });
+  await post(ctx, { path: "/decision-trails", login: job.login, body });
 }
 
 /** The session's pull requests this job uploads for, the pull request it created added to the state. */
@@ -375,29 +359,56 @@ export async function uploadJob(ctx: Context, job: TrailJob): Promise<void> {
   }
 }
 
-/** `tempa trail upload`: work the queue until it is empty. Fails open: a job that fails is dropped. */
+/** Whether an upload that failed may work later. What the server refuses, or a transcript that is gone, will not. */
+function mayWorkLater(err: unknown): boolean {
+  if (err instanceof HttpError) return err.status === 401 || err.status === 429 || err.status >= 500;
+  return err instanceof NetworkError || err instanceof AuthError;
+}
+
+/** A job's place among the pauses: apart from the session trails, which an older server may not have. */
+const jobUpload = (job: TrailJob) => uploadOf(`${loginId(job.login)}-pull-requests`, job.session_id);
+
+/** The jobs not tried yet: what failed least first, then the oldest. One that cannot be read is removed. */
+function jobsLeft(ctx: Context, retries: Retries, tried: Set<string>): { file: string; job: TrailJob }[] {
+  const jobs = queuedJobs(ctx)
+    .filter((file) => !tried.has(file))
+    .flatMap((file) => {
+      const job = readJsonLenient<TrailJob>(file);
+      if (!job) rmSync(file, { force: true });
+      return job ? [{ file, job }] : [];
+    });
+  return retries.inOrder(jobs, ({ job }) => jobUpload(job));
+}
+
+/**
+ * Upload the pull requests' jobs, a session's in order. One that failed and may work later stays in the queue for
+ * the next worker, up to MAX_PART_AGE_MS (the session's own trail has the same lines); the next push also sends
+ * what it missed. The caller holds the worker's lock. Returns how many were done.
+ */
 export async function uploadQueued(ctx: Context, settleMs = SETTLE_MS): Promise<number> {
-  const release = lock(ctx);
-  if (!release) return 0;
   let done = 0;
-  try {
-    pruneStates(ctx);
-    if (settleMs > 0) await ctx.sleep(settleMs);
-    for (let files = queued(ctx); files.length; files = queued(ctx)) {
-      for (const file of files) {
-        const job = readJsonLenient<TrailJob>(file);
-        rmSync(file, { force: true });
-        if (!job) continue;
-        try {
-          await uploadJob(ctx, job);
-          done += 1;
-        } catch {
-          // fail open: the next push sends what this one missed
-        }
+  pruneStates(ctx);
+  if (settleMs > 0) await ctx.sleep(settleMs);
+  const retries = new Retries(ctx);
+  const tried = new Set<string>();
+  const next = () => jobsLeft(ctx, retries, tried)[0];
+  for (let one = next(); one; one = next()) {
+    const { file, job } = one;
+    const upload = jobUpload(job);
+    tried.add(file);
+    if (retries.waits(upload)) continue;
+    try {
+      await uploadJob(ctx, job);
+      retries.worked(upload);
+      done += 1;
+    } catch (err) {
+      if (mayWorkLater(err) && ctx.now() - Date.parse(job.queued_at) < MAX_PART_AGE_MS) {
+        retries.failed(upload, err);
+        continue;
       }
+      retries.gaveUp(upload);
     }
-  } finally {
-    release();
+    rmSync(file, { force: true });
   }
   return done;
 }

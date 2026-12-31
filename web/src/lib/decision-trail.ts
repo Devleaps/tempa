@@ -66,7 +66,18 @@ export interface DecisionTrailContent extends DecisionTrail {
   segment_list: (DecisionTrailSegment & { records: unknown[] })[];
 }
 
-export type EntryKind = "prompt" | "answer" | "thinking" | "tool_call" | "tool_result" | "decision" | "other";
+export type EntryKind =
+  "prompt" | "answer" | "thinking" | "tool_call" | "tool_result" | "decision" | "missing" | "other";
+
+/** What the timeline needs of a segment, or of a session's part (session-trail.ts). */
+export interface TimelineSegment {
+  seq: number;
+  records: unknown[];
+  /** The subagent whose work it is. */
+  agent?: string;
+  /** What is missing here. */
+  missing?: string;
+}
 
 export interface TrailEntry {
   kind: EntryKind;
@@ -80,6 +91,8 @@ export interface TrailEntry {
   input?: string;
   /** A tool result the harness marked as an error (a denied call too). */
   error?: boolean;
+  /** The subagent that did it. */
+  agent?: string;
 }
 
 type Json = Record<string, unknown>;
@@ -158,27 +171,33 @@ function blockEntries(
  * results in full, and Tempa's decisions (a hook's reason in a result or a system message), oldest first.
  * Records the page cannot read (the harness's own bookkeeping) are left out; the JSON export has everything.
  */
-export function timeline(content: Pick<DecisionTrailContent, "segment_list">): TrailEntry[] {
+export function timeline(content: { segment_list: TimelineSegment[] }): TrailEntry[] {
   const tools = new Map<string, string>();
+  return content.segment_list.flatMap((segment) => {
+    const entries = segmentEntries(segment, tools);
+    return segment.agent ? entries.map((entry) => ({ ...entry, agent: segment.agent })) : entries;
+  });
+}
+
+function segmentEntries(segment: TimelineSegment, tools: Map<string, string>): TrailEntry[] {
   const out: TrailEntry[] = [];
-  for (const segment of content.segment_list) {
-    for (const record of segment.records) {
-      if (!isObject(record)) continue;
-      const at = typeof record.timestamp === "string" ? record.timestamp : null;
-      if (record.type === "user" || record.type === "assistant") {
-        out.push(...blockEntries(record, segment.seq, at, tools));
-      } else if (record.type === "system" && typeof record.content === "string") {
-        const text = record.content;
-        out.push({ kind: isTempaDecision(text) ? "decision" : "other", at, seq: segment.seq, text });
-      } else if (record.type === "tempa.omitted") {
-        const bytes = typeof record.bytes === "number" ? record.bytes : 0;
-        out.push({
-          kind: "other",
-          at,
-          seq: segment.seq,
-          text: `A line of ${bytes} bytes, over the upload cap`,
-        });
-      }
+  if (segment.missing) out.push({ kind: "missing", at: null, seq: segment.seq, text: segment.missing });
+  for (const record of segment.records) {
+    if (!isObject(record)) continue;
+    const at = typeof record.timestamp === "string" ? record.timestamp : null;
+    if (record.type === "user" || record.type === "assistant") {
+      out.push(...blockEntries(record, segment.seq, at, tools));
+    } else if (record.type === "system" && typeof record.content === "string") {
+      const text = record.content;
+      out.push({ kind: isTempaDecision(text) ? "decision" : "other", at, seq: segment.seq, text });
+    } else if (record.type === "tempa.omitted") {
+      const bytes = typeof record.bytes === "number" ? record.bytes : 0;
+      out.push({
+        kind: "other",
+        at,
+        seq: segment.seq,
+        text: `A line of ${bytes} bytes, over the upload cap`,
+      });
     }
   }
   return out;
@@ -191,6 +210,7 @@ export const ENTRY_LABELS: Record<EntryKind, string> = {
   tool_call: "Tool call",
   tool_result: "Result",
   decision: "Tempa decision",
+  missing: "Missing",
   other: "Note",
 };
 

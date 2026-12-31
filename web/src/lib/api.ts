@@ -8,6 +8,7 @@
 import type { AskDraftRequest, AskDraftResult, AsksReport } from "./asks";
 import type { Branding, BrandingChange, BrandingPreview, TenantBranding } from "./branding";
 import type { DecisionTrailContent, DecisionTrailDetail, DecisionTrailList } from "./decision-trail";
+import type { SessionTrailContent, SessionTrailDetail, SessionTrailList } from "./session-trail";
 import type { Guardrails } from "./guardrails";
 import type { TenantPrivacy } from "./privacy";
 import type {
@@ -491,6 +492,27 @@ export const API_CALLS = {
     method: "GET",
     path: "/v1/decision-trails/{id}/content",
     purpose: "the same transcript as a JSON download, streamed through /api/evidence/decision-trail",
+  },
+  // The trails of whole sessions: the same readers, plan and audit.
+  sessionTrails: {
+    method: "GET",
+    path: "/v1/session-trails",
+    purpose: "the decision trails per session, metadata and completeness only",
+  },
+  sessionTrail: {
+    method: "GET",
+    path: "/v1/session-trails/{id}",
+    purpose: "one session's metadata, parts, gaps, pull requests and chain check",
+  },
+  sessionTrailContent: {
+    method: "GET",
+    path: "/v1/session-trails/{id}/content",
+    purpose: "one session's redacted transcript, a page of parts",
+  },
+  sessionTrailExport: {
+    method: "GET",
+    path: "/v1/session-trails/{id}/content",
+    purpose: "the same transcript as a JSONL download, streamed through /api/evidence/session-trail",
   },
   kpis: { method: "GET", path: "/v1/kpis", purpose: "the available KPIs" },
   kpi: { method: "GET", path: "/v1/kpis/{kpi}", purpose: "one KPI for a node and period" },
@@ -1810,6 +1832,15 @@ export function createApiClient({
     decisionTrailContent: (id: string) => request<DecisionTrailContent>("decisionTrailContent", { id }),
     /** The transcript as it comes, for the JSON download. */
     decisionTrailExport: (id: string) => raw("decisionTrailExport", { id }),
+    sessionTrails: (
+      q: { repo?: string; session_id?: string; work_item?: string; before?: string; limit?: number } = {},
+    ) => request<SessionTrailList>("sessionTrails", {}, { ...q }),
+    sessionTrail: (id: string) => request<SessionTrailDetail>("sessionTrail", { id }),
+    /** The parts after number `after`. */
+    sessionTrailContent: (id: string, after = 0) =>
+      request<SessionTrailContent>("sessionTrailContent", { id }, { after }),
+    /** The transcript as it comes, for the JSONL download. */
+    sessionTrailExport: (id: string) => raw("sessionTrailExport", { id }, { format: "jsonl" }),
     kpis: () => request<KpiList>("kpis"),
     kpi: <K extends KpiName>(kpi: K, q: KpiQuery = {}) => request<KpiResult<K>>("kpi", { kpi }, { ...q }),
     devices: (q: { node?: string; filter?: FleetFilter } = {}) => request<DeviceList>("devices", {}, q),

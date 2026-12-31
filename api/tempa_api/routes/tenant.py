@@ -108,6 +108,10 @@ def _retention_details(body: SettingsPatch, change: Change) -> dict[str, Any]:
         details["decision_trail_retention_days"] = body.decision_trail_retention_days
     if "decision_trail_retention_days" in change.cleared:
         details["decision_trail_retention_days"] = None
+    if "decision_trail_unlinked_retention_days" in change.set:
+        details["decision_trail_unlinked_retention_days"] = body.decision_trail_unlinked_retention_days
+    if "decision_trail_unlinked_retention_days" in change.cleared:
+        details["decision_trail_unlinked_retention_days"] = None
     return details
 
 

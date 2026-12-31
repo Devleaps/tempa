@@ -64,6 +64,7 @@ const TONE: Record<EntryKind, "neutral" | "ok" | "warn" | "err" | "strong"> = {
   tool_call: "neutral",
   tool_result: "neutral",
   decision: "warn",
+  missing: "err",
   other: "neutral",
 };
 
@@ -112,6 +113,7 @@ export function TrailTimeline({ entries }: { entries: TrailEntry[] }) {
             ) : null}
           </div>
           <div className="min-w-0">
+            {e.agent ? <p className="text-xs text-fg-muted">Subagent {e.agent}</p> : null}
             {e.kind === "tool_call" ? (
               <>
                 <Mono className="text-xs font-semibold">{e.tool}</Mono>

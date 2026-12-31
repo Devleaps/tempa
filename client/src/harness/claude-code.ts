@@ -27,6 +27,12 @@ export interface HookPayload {
   tool_response?: unknown;
   tool_use_id?: string;
   reason?: string;
+  /** Claude Code's SubagentStop: the subagent, and the transcript it keeps next to the session's. */
+  agent_id?: string;
+  agent_type?: string;
+  agent_transcript_path?: string;
+  /** Copilot, on an event inside a subagent: the session, as `session_id` is then the subagent's own. */
+  parent_session_id?: string;
   stop_hook_active?: boolean;
   /** Codex: `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` (TEMPA-143). */
   permission_mode?: string;

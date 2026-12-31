@@ -49,6 +49,8 @@ from tempa_api.db.models import (
     DecideTally,
     DecisionTrail,
     DecisionTrailSegment,
+    DecisionTrailSession,
+    DecisionTrailSessionPart,
     Device,
     DeviceAuthorization,
     DirectoryRequest,
@@ -98,6 +100,7 @@ from tests.test_decision_trail import seed_trail
 from tests.test_mcp_server import HEADERS as MCP_HEADERS
 from tests.test_mcp_user_sign_in import seed_sign_in
 from tests.test_policy_engine import event
+from tests.test_session_trail import seed_session_trail
 from tests.test_tenant_isolation import acme_config
 
 SECRET = "test-token-secret-0123456789abcdef-xyz"
@@ -740,6 +743,8 @@ def counts(db: Session, tenant: str) -> dict[str, int]:
         TenantBranding: TenantBranding.tenant_id == tenant,
         DecisionTrail: DecisionTrail.tenant_id == tenant,
         DecisionTrailSegment: DecisionTrailSegment.tenant_id == tenant,
+        DecisionTrailSession: DecisionTrailSession.tenant_id == tenant,
+        DecisionTrailSessionPart: DecisionTrailSessionPart.tenant_id == tenant,
         AuditLog: AuditLog.tenant_id == tenant,
     }
     assert {m.__tablename__ for m in filters} == {t.name for t in TENANT_TABLES}
@@ -805,6 +810,7 @@ def full(world: dict[str, Any], db: Session, client: TestClient) -> dict[str, An
         )
         db.add(NotificationSetting(user_id=user.id, tenant_id=tenant, digest_day=2))
         seed_trail(db, tenant, user.id)
+        seed_session_trail(db, tenant, user.id)
         db.add(
             TenantBranding(
                 tenant_id=tenant,

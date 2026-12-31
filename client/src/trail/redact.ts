@@ -7,6 +7,8 @@
 // replaced whole, and the contents of a secrets file a tool read, printed or wrote are replaced whole. Each
 // replacement is `[REDACTED:<kind>]`, counted; the value is never kept.
 
+import { patchPaths } from "../patch.js";
+
 const REDACTED = /^\[REDACTED:[a-z_]+\]$/;
 
 const PLACEHOLDER = new RegExp(
@@ -59,13 +61,13 @@ const RULES: Rule[] = [
   { kind: "bearer_token", pattern: /(\bbearer\s+)([A-Za-z0-9._~+/=-]{20,})/gi, group: 2 },
   {
     kind: "url_credentials",
-    pattern: /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"']+:)(?!\[REDACTED:)([^\s@/"']{3,})(@)/gi,
+    pattern: /([a-z0-9+.-]:\/\/[^\s:/@"']+:)(?!\[REDACTED:)([^\s@/"']{3,})(@)/gi,
     group: 2,
   },
 ];
 
 const ASSIGNMENT = new RegExp(
-  `(?<![A-Za-z0-9])([A-Za-z0-9_.-]*${SECRET_NAME_SOURCE}[A-Za-z0-9_.-]*)(\\\\?["']?\\s*[:=]\\s*\\\\?["']?)([^\\s"'\`,;\\\\]{6,})`,
+  `(${SECRET_NAME_SOURCE}[A-Za-z0-9_.-]{0,200})(\\\\?["']?\\s*[:=]\\s*\\\\?["']?)([^\\s"'\`,;\\\\]{6,})`,
   "gi",
 );
 
@@ -75,8 +77,32 @@ const SECRET_FILES =
 const SHELL_READS_SECRET_FILE =
   /\b(?:cat|less|more|head|tail|bat|type|strings|xxd|base64|source|\.)\s+[^|;&]*?(?:\.env(?:\.[A-Za-z0-9_-]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|id_(?:rsa|ed25519)|\.pem|\.key)\b|^\s*(?:printenv|env)\s*(?:$|\|)/i;
 
-const SHELL_TOOLS = new Set(["Bash", "shell", "run_shell_command", "exec_command", "local_shell"]);
-const FILE_CONTENT_KEYS = ["content", "new_string", "old_string", "new_source", "edits"];
+/** The harnesses' shell tools, in lower case. */
+const SHELL_TOOLS = new Set([
+  "bash",
+  "shell",
+  "run_shell_command",
+  "exec_command",
+  "local_shell",
+  "shell_command",
+  "powershell",
+  "run_in_terminal",
+]);
+const PATH_KEYS = ["file_path", "path", "notebook_path", "filePath"];
+/** Tool input keys that carry file contents. */
+const FILE_CONTENT_KEYS = [
+  ...["content", "new_string", "old_string", "new_source", "edits"],
+  ...["file_text", "old_str", "new_str", "newString", "oldString", "patch", "input"],
+];
+/** Tool input keys that can hold a patch, as such or in a shell command. */
+const PATCH_KEYS = ["input", "patch", "command", "cmd"];
+/** How Codex (`call_id`) and Copilot (`toolCallId`) name the tool call a record is about. */
+const CALL_ID_KEYS = ["call_id", "toolCallId", "tool_call_id"];
+/** Where those records carry a tool call's result. */
+const RESULT_KEYS = [
+  ...["output", "result", "content", "detailedContent", "aggregated_output", "formatted_output"],
+  ...["stdout", "stderr", "toolResult"],
+];
 
 /** How many values were replaced. */
 export class Counter {
@@ -139,15 +165,96 @@ export function secretFile(path: string): boolean {
 }
 
 function touchesSecrets(name: string, input: unknown): boolean {
+  if (typeof input === "string") return patchesSecrets(input);
   if (!input || typeof input !== "object") return false;
   const fields = input as Record<string, unknown>;
-  for (const key of ["file_path", "path", "notebook_path"]) {
+  for (const key of PATH_KEYS) {
     const path = fields[key];
     if (typeof path === "string" && secretFile(path)) return true;
   }
+  if (PATCH_KEYS.some((key) => patchesSecrets(fields[key]))) return true;
   const command = fields.command ?? fields.cmd;
   const text = Array.isArray(command) ? command.join(" ") : command;
-  return SHELL_TOOLS.has(name) && typeof text === "string" && SHELL_READS_SECRET_FILE.test(text);
+  return (
+    SHELL_TOOLS.has(name.toLowerCase()) && typeof text === "string" && SHELL_READS_SECRET_FILE.test(text)
+  );
+}
+
+/** Whether a patch, or a shell command (as text or as a list) with one in it, names a secrets file. */
+function patchesSecrets(value: unknown): boolean {
+  const text = Array.isArray(value) ? value.join("\n") : value;
+  return typeof text === "string" && patchPaths(text).some(secretFile);
+}
+
+function withholdPatches(fields: Fields, counter: Counter): void {
+  for (const key of PATCH_KEYS)
+    if (patchesSecrets(fields[key])) fields[key] = counter.withhold(fields[key], "secrets_file");
+}
+
+type Fields = Record<string, unknown>;
+
+/** The JSON object `text` holds (Codex writes a call's arguments as a string). */
+function parsedObject(text: unknown): Fields | undefined {
+  if (typeof text !== "string" || !text.trimStart().startsWith("{")) return undefined;
+  try {
+    const value = JSON.parse(text) as unknown;
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Fields) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every object in a record that names a tool call the way Codex or Copilot does, with the call's id. */
+function callRecords(value: unknown, found: [string, Fields][] = []): [string, Fields][] {
+  if (Array.isArray(value)) for (const item of value) callRecords(item, found);
+  else if (value && typeof value === "object") {
+    const fields = value as Fields;
+    const id = CALL_ID_KEYS.map((key) => fields[key]).find((v) => typeof v === "string");
+    if (typeof id === "string") found.push([id, fields]);
+    for (const item of Object.values(fields)) if (item && typeof item === "object") callRecords(item, found);
+  }
+  return found;
+}
+
+/**
+ * The key and the value of a call's input: `arguments` or `input`, parsed when it is a JSON string, else the
+ * object itself (Codex's command events carry `command` next to the id).
+ */
+function callInput(call: Fields): [string, unknown] {
+  for (const key of ["arguments", "input", "action"])
+    if (key in call) return [key, parsedObject(call[key]) ?? call[key]];
+  return ["", call];
+}
+
+function callTouchesSecrets(call: Fields): boolean {
+  const [key, input] = callInput(call);
+  let name = call.name ?? call.toolName;
+  if (name == null && (key === "action" || "command" in call)) name = "shell";
+  return touchesSecrets(typeof name === "string" ? name : "", input);
+}
+
+/** A secrets-file call's input with the file contents it carries replaced whole. */
+function withholdInput(input: unknown, counter: Counter): unknown {
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    const fields = input as Fields;
+    for (const key of FILE_CONTENT_KEYS)
+      if (key in fields) fields[key] = counter.withhold(fields[key], "secrets_file");
+    withholdPatches(fields, counter);
+    return fields;
+  }
+  return touchesSecrets("", input) ? counter.withhold(input, "secrets_file") : input;
+}
+
+/** The contents a Codex or Copilot record about a secrets-file call carries, replaced whole. */
+function withholdCall(call: Fields, counter: Counter): void {
+  const [key, input] = callInput(call);
+  if (key) {
+    const clean = withholdInput(input, counter);
+    const wasText = typeof call[key] === "string" && typeof clean === "object";
+    call[key] = wasText ? JSON.stringify(clean) : clean;
+  } else withholdPatches(call, counter);
+  for (const result of RESULT_KEYS)
+    if (call[result] != null) call[result] = counter.withhold(call[result], "secrets_file");
 }
 
 function blocks(record: unknown): Record<string, unknown>[] {
@@ -168,6 +275,7 @@ export function secretToolUses(records: unknown[]): Set<string> {
       if (block.type === "tool_use" && touchesSecrets(String(block.name ?? ""), block.input))
         ids.add(String(block.id));
     }
+    for (const [id, call] of callRecords(record)) if (callTouchesSecrets(call)) ids.add(id);
   }
   return ids;
 }
@@ -182,9 +290,7 @@ function withholdSecretFiles(record: unknown, ids: Set<string>, counter: Counter
       block.input &&
       typeof block.input === "object"
     ) {
-      const input = block.input as Record<string, unknown>;
-      for (const key of FILE_CONTENT_KEYS)
-        if (key in input) input[key] = counter.withhold(input[key], "secrets_file");
+      withholdInput(block.input, counter);
     }
     if (block.type === "tool_result" && ids.has(String(block.tool_use_id))) {
       block.content = counter.withhold(block.content, "secrets_file");
@@ -193,6 +299,7 @@ function withholdSecretFiles(record: unknown, ids: Set<string>, counter: Counter
   }
   const top = record as Record<string, unknown>;
   if (hit && "toolUseResult" in top) top.toolUseResult = counter.withhold(top.toolUseResult, "secrets_file");
+  for (const [id, call] of callRecords(record)) if (ids.has(id)) withholdCall(call, counter);
   return record;
 }
 
@@ -201,6 +308,8 @@ export interface Redacted {
   text: string;
   entries: number;
   redactions: number;
+  /** The tool calls in these lines that touch a secrets file: their results may be in later lines. */
+  secretIds: string[];
 }
 
 /**
@@ -218,14 +327,17 @@ export function redactJsonl(lines: string[], secretIds: Set<string> = new Set())
         return { line };
       }
     });
-  const ids = new Set([
-    ...secretToolUses(parsed.flatMap((p) => ("record" in p ? [p.record] : []))),
-    ...secretIds,
-  ]);
+  const found = secretToolUses(parsed.flatMap((p) => ("record" in p ? [p.record] : [])));
+  const ids = new Set([...found, ...secretIds]);
   const out = parsed.map((p) =>
     "record" in p
       ? JSON.stringify(redactValue(withholdSecretFiles(p.record, ids, counter), counter))
       : redactText(p.line, counter),
   );
-  return { text: out.map((line) => `${line}\n`).join(""), entries: out.length, redactions: counter.total };
+  return {
+    text: out.map((line) => `${line}\n`).join(""),
+    entries: out.length,
+    redactions: counter.total,
+    secretIds: [...found],
+  };
 }

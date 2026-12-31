@@ -15,6 +15,7 @@ export const HOOK_TIMEOUTS_MS: Record<HarnessId, Readonly<Record<string, number>
     PreToolUse: 10_000,
     PostToolUse: 10_000,
     Stop: 5_000,
+    SubagentStop: 5_000,
   },
   codex: {
     SessionStart: 15_000,

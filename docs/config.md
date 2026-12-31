@@ -125,7 +125,7 @@ Single values use `value`, with `locked` or `open`:
 | `work_references` | list of `{tracker, pattern, url}`: how the CLI recognises an issue or story in a prompt or branch name (default `[]`) |
 | `work_board` | `{visibility: team \| named, approved_ref}`: whether the work board shows people by name (default `team`, see below) |
 | `account_policy` | `{allowed_kinds, on_violation, require_training_attestation}`: which kinds of Claude account a session may use (default all, `inform`, no attestation; see below) |
-| `decision_trail` | `true` / `false`; whether the CLI keeps the agent's complete history for every pull request it creates (default `false`; on Tempa Cloud its Enterprise and Partner plans; see below) |
+| `decision_trail` | `true` / `false`; whether the CLI keeps the agent's complete history of every session, with or without a pull request (default `false`; on Tempa Cloud its Enterprise and Partner plans; see below) |
 
 Every setting, with its shape, modes, value schema and default, is also described for forms and tools in the
 [settings catalogue](#the-settings-catalogue).
@@ -164,11 +164,11 @@ are in [hooks.md](hooks.md#fail-mode); the coverage view in tempa-web names the 
 hold. CLIs that already read `offline.default_decision` (TEMPA-224 and later) deny on `closed`; the reason that
 names the fail mode comes with CLI 0.1.7.
 
-### decision_trail: the agent's history per pull request
+### decision_trail: the agent's history of every session
 
-`decision_trail` (#678) turns on the decision trail for a node and its subtree: when the agent creates a pull
-request (Claude Code first), the CLI uploads the session's transcript, with secrets redacted, and again the new
-part on every later push to that pull request. Auditors and platform owners of the whole tenant read it; team
+`decision_trail` (#678) turns on the decision trail for a node and its subtree: the CLI uploads every session's
+transcript, with secrets redacted, after each turn and at the session's end. **Whole sessions are captured, not only
+those that create a pull request**; a pull request the agent creates also gets a trail of its own. Auditors and platform owners of the whole tenant read it; team
 leads and developers cannot. Lock it at the tenant node to make it tenant-wide:
 
 ```yaml
@@ -179,7 +179,8 @@ settings:
 On Tempa Cloud it needs the plan's `decision_trail` entitlement (Enterprise and Partner; the home tenant always has it); elsewhere every tenant has it. On
 another plan the profile carries it as `false` with `needs_plan: Enterprise`, whatever the config says, so the
 CLI captures nothing. Developers see it in `tempa profile` and the session summary. How long a trail is kept is
-the tenant setting `decision_trail_retention_days` ([below](#tenant-settings)). What is captured and how it is
+the tenant setting `decision_trail_retention_days`, and for a session without a pull request the shorter
+`decision_trail_unlinked_retention_days` ([below](#tenant-settings)). What is captured and how it is
 redacted is in [telemetry.md](telemetry.md#decision-trail-678).
 
 ### work_board: names on the work board
@@ -1139,7 +1140,7 @@ key:
 | Owner | Where | Keys | Changed by |
 |-------|-------|------|------------|
 | config repo | `tenants.settings` | `profile_ttl_seconds`, `retention_days`, `default_node` (from `tenant.yaml`) | every publish, which replaces them whole |
-| platform | `tenants.platform_settings` | `config_source`, `git_known_hosts`, `config_mode`, `mcp_urls`, `bootstrap_admins`, `feature_flags`, `login_policy`, `min_cli_version`, `publish_approvals`, `config_pull_requests`, `strict_repos`, `decision_trail_retention_days` | the tenant's `platform_owner`, `PATCH /v1/tenant/settings` (`git_known_hosts` also by the first sync over SSH) |
+| platform | `tenants.platform_settings` | `config_source`, `git_known_hosts`, `config_mode`, `mcp_urls`, `bootstrap_admins`, `feature_flags`, `login_policy`, `min_cli_version`, `publish_approvals`, `config_pull_requests`, `strict_repos`, `decision_trail_retention_days`, `decision_trail_unlinked_retention_days` | the tenant's `platform_owner`, `PATCH /v1/tenant/settings` (`git_known_hosts` also by the first sync over SSH) |
 | platform (operator) | `tenants.platform_settings` | `entra_tenant_ids`, `limits` | the installation's operator only, in the operator console or `PATCH /v1/operator/tenants/{id}/settings` (TEMPA-057, [operations.md](operations.md#operator-console-tempa-057)); a tenant must not claim a directory or raise its own limits |
 | plan | `tenants.plan` | the plan id from the plan catalogue (null: the catalogue's default plan) | the installation's operator, or the tenant's partner for its client (TEMPA-071; plans are Tempa Cloud's); never the tenant itself |
 
@@ -1157,6 +1158,7 @@ key:
 | `min_cli_version` | `major.minor.patch`: the oldest `tempa` CLI the tenant supports (TEMPA-114, [cli-versions.md](cli-versions.md)). Older CLIs keep working and are told to update. Unset, or lower than the installation's `TEMPA_MIN_CLI_VERSION`: the installation's minimum applies (source `environment`, for every tenant) |
 | `strict_repos` | `true` or `false`: strict mode for repos no tenant registered (TEMPA-290, [cli.md](cli.md#several-tenants)). On a laptop with several Tempa logins, a repo none of them registered, or several registered and the developer did not choose, gets the root rule: the root node's profile of the developer's default tenant (its top-level standards, guardrails and settings, no team's), without MCP endpoints and with telemetry off. Unset: on for a partner tenant and its clients, else off. `GET /v1/tenant/settings` has the value that applies as `strict_repos`, and `GET /v1/repos/resolve` tells the CLI |
 | `decision_trail_retention_days` | 183 to 2555: how many days a decision trail is kept after its last segment (#678, [telemetry.md](telemetry.md#decision-trail-678)). Unset: 365. A value below 183 (six months, the AI Act's floor for the logs of high-risk systems) or above 2555 (seven years) is refused with 422. Let your DPO confirm the value |
+| `decision_trail_unlinked_retention_days` | 7 to 365: how many days the trail of a session that never got a pull request is kept after its last part. Unset: 30. Never longer than `decision_trail_retention_days` |
 | `entra_tenant_ids` | Entra directory ids whose sign-ins belong to the tenant |
 | `limits` | rate limit overrides, `{<limit>_per_minute: <n>}` for `decide`, `decide_device`, `profile`, `profile_device`, `heartbeat`, `mcp`, `mcp_session`, `ingest`, `config_upload` and `config_webhook` (0: no limit); unset limits keep the installation's `TEMPA_LIMIT_*` defaults ([operations.md](operations.md#rate-limits-tempa-056)) |
 

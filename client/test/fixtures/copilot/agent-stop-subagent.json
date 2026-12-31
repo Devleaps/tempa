@@ -1,0 +1,11 @@
+{
+  "sessionId": "9d2e4c61-7b3a-4f0e-8c15-6a1b2c3d4e5f",
+  "timestamp": 1798600000000,
+  "cwd": "/home/dev/project",
+  "transcriptPath": "/home/dev/.copilot/session-state/5c0b7f0e-2a51-4d1c-9a57-0f3d4be2c1a8/events.jsonl",
+  "stopReason": "end_turn",
+  "stop_hook_active": false,
+  "agentId": "9d2e4c61-7b3a-4f0e-8c15-6a1b2c3d4e5f",
+  "agentType": "task",
+  "parentAgentId": "5c0b7f0e-2a51-4d1c-9a57-0f3d4be2c1a8"
+}

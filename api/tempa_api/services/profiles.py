@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from tempa_api import providers
@@ -289,8 +290,10 @@ def _cache(
     node_id = session.scalar(
         select(Node.id).where(Node.tenant_id == principal.tenant_id, Node.key == body["node"]["id"])
     )
-    session.add(
-        Profile(
+    # Another request of the same person may cache it at the same time: theirs is the same.
+    session.execute(
+        insert(Profile)
+        .values(
             user_id=principal.user_id,
             repo=remote,
             harness=harness,
@@ -298,6 +301,7 @@ def _cache(
             node_id=node_id,
             body={"profile": body, "matched_by": matched_by},
         )
+        .on_conflict_do_nothing()
     )
     session.commit()
 

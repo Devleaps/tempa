@@ -98,6 +98,76 @@ describe("redaction before upload", () => {
     expect(out.redactions).toBeGreaterThanOrEqual(5);
   });
 
+  it("withholds a secrets file's contents in Codex's and Copilot's records too, also when read in an earlier part", () => {
+    const value = "blue-" + "green";
+    const codex = [
+      {
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "shell",
+          call_id: "c1",
+          arguments: JSON.stringify({ command: ["cat", ".env"] }),
+        },
+      },
+      {
+        type: "response_item",
+        payload: { type: "function_call_output", call_id: "c1", output: `FEATURE=${value}` },
+      },
+    ].map((record) => JSON.stringify(record));
+    const copilot = [
+      {
+        type: "tool.execution_start",
+        data: { toolCallId: "p1", toolName: "bash", arguments: { command: "cat .env" } },
+      },
+      {
+        type: "tool.execution_complete",
+        data: { toolCallId: "p1", success: true, result: { content: `FEATURE=${value}` } },
+      },
+    ].map((record) => JSON.stringify(record));
+    for (const [call, result] of [codex, copilot] as [string, string][]) {
+      expect(redactJsonl([call, result]).text).not.toContain(value);
+      const { secretIds } = redactJsonl([call]);
+      expect(redactJsonl([result], new Set(secretIds)).text).not.toContain(value);
+    }
+  });
+
+  it("withholds a patch of a secrets file, in every form a harness records it", () => {
+    const value = "blue-" + "green";
+    const patch = `*** Begin Patch\n*** Update File: .env\n+FEATURE=${value}\n*** End Patch\n`;
+    const shell = `cd app && apply_patch <<EOF\n${patch}EOF`;
+    const data = { toolCallId: "p1", toolName: "apply_patch" };
+    const call = { type: "function_call", name: "apply_patch", call_id: "c1" };
+    const records = {
+      "Copilot, as text": { type: "tool.execution_start", data: { ...data, arguments: patch } },
+      "Copilot, as a field": {
+        type: "tool.execution_start",
+        data: { ...data, arguments: { command: patch } },
+      },
+      "Codex, custom tool": { payload: { ...call, input: patch } },
+      "Codex, arguments": { payload: { ...call, arguments: JSON.stringify({ input: patch }) } },
+      "Codex, command": { payload: { ...call, arguments: JSON.stringify({ command: patch }) } },
+      "Codex, argument list": {
+        payload: { ...call, name: "shell", arguments: JSON.stringify({ command: ["apply_patch", patch] }) },
+      },
+      "Codex, heredoc": {
+        payload: { ...call, name: "exec_command", arguments: JSON.stringify({ cmd: shell }) },
+      },
+      "Codex, command event": {
+        payload: { type: "exec_command_begin", call_id: "c1", command: ["bash", "-lc", shell] },
+      },
+      "Claude Code": JSON.parse(toolUse("t1", "Bash", { command: shell })) as unknown,
+    };
+    for (const [form, record] of Object.entries(records)) {
+      const { text, secretIds } = redactJsonl([JSON.stringify(record)]);
+      expect(text, form).not.toContain(value);
+      expect(text, form).toContain("[REDACTED:secrets_file]");
+      expect(secretIds, form).toHaveLength(1);
+      const other = JSON.stringify(record).replaceAll(".env", "a.txt");
+      expect(redactJsonl([other]).text, form).toContain(value);
+    }
+  });
+
   it("keeps stand-ins, and redacting twice changes nothing", () => {
     for (const line of ["PASSWORD=${DB_PASSWORD}", "api_key: <your-key>", "max_tokens = 4096"]) {
       const counter = new Counter();
@@ -151,9 +221,11 @@ function setup() {
   const ctx = testContext();
   const cp = new FakeControlPlane(ctx.clock);
   const uploads: FakeRequest[] = [];
-  let failing = false;
+  let failing = 0;
+  let poisoned = "";
   cp.extra["POST /v1/decision-trails"] = (req) => {
-    if (failing) return { status: 503, json: { detail: "down" } };
+    if (poisoned && bodyOf(req).session_id === poisoned) return { status: 500, json: {} };
+    if (failing) return { status: failing, json: { detail: "down" } };
     uploads.push(req);
     return { status: 201, json: { created: true } };
   };
@@ -172,13 +244,13 @@ function setup() {
   );
   const login = { endpoint: cp.endpoint, tenant: "devleaps" };
   const spawned: string[][] = [];
-  const notice = (call: ReturnType<typeof tool>, response: unknown, on = true) =>
+  const notice = (call: ReturnType<typeof tool>, response: unknown, on = true, session = "sess-1") =>
     noticeToolCall(
       ctx,
       {
         payload: {
           hook_event_name: "PostToolUse",
-          session_id: "sess-1",
+          session_id: session,
           cwd: dir,
           transcript_path: transcript,
           tool_response: response,
@@ -197,8 +269,11 @@ function setup() {
     transcript,
     spawned,
     notice,
-    fail: (value: boolean) => {
-      failing = value;
+    fail: (value: boolean, status = 503) => {
+      failing = value ? status : 0;
+    },
+    poison: (session: string) => {
+      poisoned = session;
     },
     queue: () => {
       try {
@@ -261,21 +336,66 @@ describe("capture", () => {
     expect(t.queue()).toEqual([]);
   });
 
-  it("fails open: a failed upload is dropped, and the next push sends what it missed", async () => {
+  it("a failed upload stays queued, is tried again later, and sends what came since", async () => {
     const t = setup();
     t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
     t.fail(true);
     await uploadQueued(t.ctx, 0);
     expect(t.uploads).toEqual([]);
-    expect(t.queue()).toEqual([]);
+    expect(t.queue()).toHaveLength(1);
     expect(readTrailState(t.ctx, "sess-1").prs[0]?.sent).toBe(0);
     t.fail(false);
-    appendFileSync(t.transcript, `${prompt("later")}\n`);
-    t.notice(bash("git push origin 45-invoice-total"), { stdout: "" });
     await uploadQueued(t.ctx, 0);
-    const body = bodyOf(t.uploads[0] as FakeRequest);
-    expect(body.trigger).toBe("push");
-    expect((body.transcript as string).trimEnd().split("\n")).toHaveLength(3);
+    expect(t.uploads).toEqual([]); // not again at once
+    appendFileSync(t.transcript, `${prompt("later")}\n`);
+    t.ctx.clock.now += 61_000;
+    await uploadQueued(t.ctx, 0);
+    expect((bodyOf(t.uploads[0] as FakeRequest).transcript as string).trimEnd().split("\n")).toHaveLength(3);
+    expect(t.queue()).toEqual([]);
+  });
+
+  it("a session whose upload keeps failing does not hold up another session's", async () => {
+    const t = setup();
+    t.poison("sess-1");
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    t.ctx.clock.now += 1000;
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL }, true, "sess-2");
+    expect(await uploadQueued(t.ctx, 0)).toBe(1);
+    expect(t.uploads.map((req) => bodyOf(req).session_id)).toEqual(["sess-2"]);
+    expect(t.queue()).toHaveLength(1);
+    t.poison("");
+    expect(await uploadQueued(t.ctx, 0)).toBe(0); // its own pause holds
+    t.ctx.clock.now += 61_000;
+    expect(await uploadQueued(t.ctx, 0)).toBe(1);
+    expect(t.queue()).toEqual([]);
+  });
+
+  it("an upload the server refuses, or that failed for 30 days, is given up", async () => {
+    const t = setup();
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    t.fail(true, 413);
+    await uploadQueued(t.ctx, 0);
+    expect(t.queue()).toEqual([]);
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    t.fail(true);
+    t.ctx.clock.now += 29 * 86_400_000;
+    await uploadQueued(t.ctx, 0);
+    expect(t.queue()).toHaveLength(1);
+    t.ctx.clock.now += 2 * 86_400_000;
+    await uploadQueued(t.ctx, 0);
+    expect(t.queue()).toEqual([]);
+  });
+
+  it("a push that waited 29 days still finds which pull request it is for", async () => {
+    const t = setup();
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    await uploadQueued(t.ctx, 0);
+    t.ctx.clock.now += 20 * 86_400_000;
+    appendFileSync(t.transcript, `${prompt("later")}\n`);
+    expect(t.notice(bash("git push"), { stdout: "" })).toBe("push");
+    t.ctx.clock.now += 29 * 86_400_000; // the laptop was off
+    await uploadQueued(t.ctx, 0);
+    expect(t.uploads).toHaveLength(2);
   });
 
   it("a transcript that is not JSONL (the Gemini CLI's JSON document) is not captured", () => {

@@ -167,13 +167,16 @@ class Action(StrEnum):
     # The decision trail (#678): the agent's history per pull request. Details never hold transcript text.
     DECISION_TRAIL_CAPTURE = "decision_trail.capture"
     """A device stored a segment of a pull request's decision trail: the trail, repo, pull request, segment
-    number, trigger, size and redaction count."""
+    number, trigger, size and redaction count. Also a session trail's first part and each gap in it (`kind`,
+    `reason`); the parts of every turn have no entry of their own."""
     DECISION_TRAIL_READ = "decision_trail.read"
     """An auditor or platform owner read decision trails: the list (its filters and count), one trail's
-    metadata, or its transcript (`what`: list, detail, content)."""
+    metadata, or its transcript (`what`: list, detail, content; session_list, session_detail, session_content
+    for the trails of sessions)."""
     DECISION_TRAIL_PURGE = "decision_trail.purge"
     """The retention purge deleted the tenant's decision trails whose last segment is older than its
-    `decision_trail_retention_days`: their ids, repos and pull requests."""
+    `decision_trail_retention_days`: their ids, repos and pull requests. Or the session trails past theirs
+    (`sessions`: their ids; `unlinked`: how many had no pull request)."""
     # The status page's incidents (TEMPA-131): home tenant only.
     INCIDENT_CREATE = "incident.create"
     INCIDENT_UPDATE = "incident.update"

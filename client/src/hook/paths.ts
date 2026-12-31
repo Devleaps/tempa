@@ -5,6 +5,7 @@ import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { ToolKind } from "../generated/index.js";
+import { patchPaths } from "../patch.js";
 
 /** `inside` the roots, `outside` them (or not to be told), or into Tempa's own folder. */
 export type PathReach = "inside" | "outside" | "tempa";
@@ -37,19 +38,10 @@ const PATH_KEYS = new Set([
 /** Tools whose `pattern` is a path glob rather than a regular expression (Glob, glob). */
 const GLOB_TOOLS = /^glob$/i;
 
-/** The files an `apply_patch` text adds, updates, moves to or deletes. Its content lines start with +, - or a space. */
-const PATCH_FILE = /^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to):(.*)$/gm;
-
-function patchPaths(input: Record<string, unknown>): string[] {
-  return Object.values(input)
-    .flatMap((value) => (typeof value === "string" ? [...value.matchAll(PATCH_FILE)] : []))
-    .map((match) => (match[1] ?? "").trim())
-    .filter(Boolean);
-}
-
 /** The path-like strings in a tool call's input. */
 export function toolPaths(name: string, input: Record<string, unknown>): string[] {
-  const out: string[] = name === "apply_patch" ? patchPaths(input) : [];
+  const texts = name === "apply_patch" ? Object.values(input).filter((v) => typeof v === "string") : [];
+  const out = texts.flatMap(patchPaths);
   for (const [key, value] of Object.entries(input)) {
     const k = key.toLowerCase().replace(/_/g, "");
     if (!PATH_KEYS.has(k) && !(k === "pattern" && GLOB_TOOLS.test(name))) continue;

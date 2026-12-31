@@ -85,6 +85,7 @@ closed does not hold.
 | PreToolUse | `tool.pre` | See below | `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny\|ask","permissionDecisionReason":"...","additionalContext":"<guidance>"}}`; never `allow` (TEMPA-213) |
 | PostToolUse | `tool.post` | `POST /v1/decide` for guidance (1 s) after a file edit (`Edit`, `Write`, ...: the only tool calls the server judges after the fact; any other tool gets no call); failures are ignored, the tool already ran; skipped while the session backs off from a 429 | guidance: `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"..."}}`; deny: `{"decision":"block","reason":"..."}`; else nothing |
 | Stop | `turn.stop` | Ship the spooled Tempa events; `POST /v1/heartbeat`, at most every 10 minutes | nothing |
+| SubagentStop | none | Only for the decision trail ([telemetry.md](telemetry.md#a-trail-per-session)): note the subagent's transcript | nothing |
 | SessionEnd | `session.end` | Local clean-up only (1.5 s budget, no network) | nothing |
 
 The SessionStart summary puts the guardrails first, then the standards, skills, commands, agents and MCP
