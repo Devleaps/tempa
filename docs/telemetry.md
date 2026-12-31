@@ -593,37 +593,45 @@ on real ClickHouse in the `telemetry` CI job (the TTLs, and the purge in
 
 ## Decision trail (#678)
 
-The decision trail keeps the agent's complete history, from the first prompt to the output, for every pull
-request an agent creates, so that an auditor can show which decisions led to the result. It is not telemetry:
-it does not go through the collector or ClickHouse, and it is stored in tempa-api's Postgres.
+The decision trail keeps the agent's complete history, from the first prompt to the output, so that an auditor
+can show which decisions led to the result. It is not telemetry: it does not go through the collector or
+ClickHouse, and it is stored in tempa-api's Postgres. It has two forms:
 
-**Who decides.** A node turns it on with the setting `decision_trail` ([config.md](config.md#decision_trail-the-agents-history-per-pull-request),
+- **A trail per session.** Where the trail is on, **every session is captured whole, not only a session that
+  creates a pull request**: the CLI uploads the new part of the transcript after every turn and at the session's
+  end, and tempa-api can tell whether all of it arrived ([below](#a-trail-per-session)).
+- **A trail per pull request** an agent creates, with the transcript up to that point and what later pushes
+  added. This is what older CLIs send, and it did not change.
+
+**Who decides.** A node turns it on with the setting `decision_trail` ([config.md](config.md#decision_trail-the-agents-history-of-every-session),
 default off). It needs the plan's `decision_trail` entitlement, which Enterprise and Partner have (the installation's
 home tenant always has it; plans are Tempa Cloud's). Without it the profile carries `decision_trail: false` with
 `needs_plan: Enterprise`, the CLI captures nothing, and every endpoint below answers 403 with the plan's
 message. Developers see in their profile where it is on; no consent from teams or developers is asked
 (decided 2026-11-29).
 
-**What is captured** (CLI, Claude Code first). When a tool call creates a pull request (PostToolUse of a shell
+**What is captured per pull request** (CLI, Claude Code first). When a tool call creates a pull request (PostToolUse of a shell
 `gh pr create` whose output holds the pull request's URL, or a GitHub MCP `create_pull_request`), the CLI reads
 the session's transcript (`transcript_path` in the hook input: Claude Code's JSONL) from the first line to that
 point and uploads it as the trail's first segment. A later `git push` to that pull request's branch in the same
 session uploads the lines since the previous segment. The transcript holds the prompts, the agent's answers
 and reasoning summaries, every tool call with its full input and output (not truncated), and Tempa's decisions
 as the hook's reasons. Each segment also names the session, the harness, the profile version, the head commit
-and the work item the session was on. The upload runs in the background with a short deadline and never blocks
-or fails the developer's tool call; a failed upload is dropped (fail open). One upload carries at most 4 MiB of
+and the work item the session was on. The upload runs in the background and never blocks
+or fails the developer's tool call; one that failed waits on the laptop and is tried again for 14 days (a CLI from
+before the trail per session drops it). One upload carries at most 4 MiB of
 transcript (the server takes up to `TEMPA_DECISION_TRAIL_MAX_UPLOAD_BYTES`, default 8 MiB): a longer
 transcript goes in several segments, and a single transcript line over that is replaced by a marker that
 names its size.
 
-| Harness | Transcript | Captured |
-|---------|------------|----------|
-| Claude Code | `transcript_path`, JSONL | yes |
-| Codex | `transcript_path` (its rollout file), JSONL, when Codex keeps one | yes, the same way (shell tool calls) |
-| GitHub Copilot | `transcriptPath` on its agent hooks, JSONL | not yet: its tool hooks carry no path (below) |
-| Gemini CLI | `transcript_path`, one JSON document, not lines | no: appending per push needs lines |
-| Antigravity | `transcriptPath` | when it is a `.jsonl` file |
+| Harness | Transcript | Per pull request | Per session |
+|---------|------------|------------------|-------------|
+| Claude Code | `transcript_path`, JSONL | yes | yes, with the subagents' own files |
+| Codex | `transcript_path` (its rollout file), JSONL, when Codex keeps one | yes, the same way (shell tool calls) | built, not checked with a real session |
+| Copilot CLI | `transcriptPath` on its agent hooks, JSONL | no: its tool hooks carry no path (below) | yes, tested with recorded hook events; resume and compaction not checked |
+| Copilot in VS Code | not checked | no | not checked: captured only if its hooks name a `.jsonl` transcript |
+| Gemini CLI | `transcript_path`, one JSON document, not lines | no: appending needs lines | no, for the same reason |
+| Antigravity | `transcriptPath` | when it is a `.jsonl` file | the same, not checked; it has no session end, so never `complete` |
 
 **What the transcripts hold.** Checked with real sessions of Claude Code 2.1.358 and the Copilot CLI 1.0.114 on
 macOS (December 2026). Each session edited a file, ran a command that failed, used a subagent, committed and
@@ -632,7 +640,7 @@ pushed. Neither file format is a documented, stable interface.
 | | Claude Code | Copilot CLI |
 |---|---|---|
 | Events with a transcript path | every event | only `agentStop`, `subagentStart` and `subagentStop` (`Stop` in the VS Code-compatible shape); not `postToolUse`, in either shape, and not `sessionEnd` |
-| Captured today | yes | **no**: the CLI looks for the path on `PostToolUse` |
+| Captured per pull request | yes | **no**: the CLI looks for the path on `PostToolUse` |
 | Prompts, answers, tool calls with input and output | yes | yes |
 | Reasoning | the thinking block was empty: it shows that the model thought, not what | a text for some messages of a GPT model, none for a Claude model |
 | Tempa's decisions | yes, as hook records | yes, as `hook.end` records |
@@ -644,11 +652,55 @@ pushed. Neither file format is a documented, stable interface.
 
 Not checked yet: Copilot in VS Code, and policy hooks deployed by an administrator.
 
-A pull request opened outside an agent session (by hand, or by an agent without Tempa) has no trail. Matching
-the GitHub App's `pull_request.opened` webhook to a session is a follow-up.
+A pull request opened outside an agent session (by hand, or on GitHub) has no trail of its own, but the session
+that did the work has one. Linking the two is a follow-up; a session is linked today when it created the pull
+request or pushed to it with the trail on.
+
+### A trail per session
+
+**On the laptop.** A hook only writes a small note in `~/.tempa/trails/` (which session, where its transcript is
+and how large; no text of it) and starts `tempa trail upload` in the background. It reads no transcript and sends
+nothing, a note that cannot be written changes nothing in the hook's answer, and tool calls make none. The worker,
+one at a time per laptop:
+
+1. waits 3 seconds for the harness to finish writing, reads the complete lines since the last part (at most
+   3.5 MiB a part), removes the secrets, and only then writes the part to the queue. A line that is still being
+   written waits for the next turn. Directories are mode 0700 and files 0600;
+2. sends the queue in order. A part leaves it only when tempa-api confirmed that part. A failed upload is tried
+   again after 1 minute, doubling to 15, by whichever session's worker comes next, also after a restart. Only the
+   person who was logged in when the part was made sends it;
+3. drops the oldest content over 100 MiB, or after 14 days. The part's number stays and is sent as a **gap**, so what
+   was dropped shows. `tempa doctor` lists the parts that wait and those dropped in the last 30 days.
+
+A resumed session goes on with the next number, and compacting the context changes nothing that was captured. A
+Claude Code subagent's own transcript is read at `SubagentStop`, and at the next turn when that hook did not come; its
+parts carry `agent_id` and `agent_type`. Copilot's subagents are in the session's file. A session the harness left
+without an end is read to where it stopped by a later worker, after 12 hours.
+
+**What stays out.** With `decision_trail` off nothing is noted, read or queued. When it is turned on during a
+session, what was written before stays out; when it is turned off, so does what follows. Both are gaps.
+
+**On the server.** `decision_trail_sessions` has one record per (tenant, person, session) and
+`decision_trail_session_parts` its parts, redacted again, compressed and hash-chained in the order they arrived, so
+the chain holds when parts arrive out of order. The CLI numbers the parts from 1. The same part again stores
+nothing; other content under a taken number is refused (409 `seq_conflict`), never written over. A device can only
+add to its own person's sessions.
+
+| `status` | When |
+|----------|------|
+| `complete` | the last part is the session's end, every number up to it arrived, and there is no gap |
+| `incomplete` | a gap was reported, a number is missing, or nothing came for 7 days without an end |
+| `in_progress` | none of these: it is not known yet whether anything is missing |
+
+Gap reasons: `before_capture`, `turned_off`, `other_login`, `queue_size`, `queue_age`, `line_too_long` (a line over
+3.5 MiB), `transcript_replaced`, `transcript_missing` and `refused`.
+
+**Older versions.** An older CLI keeps sending trails per pull request, and existing trails and their hash chains
+are unchanged. A newer CLI on a tempa-api without session trails keeps its parts and tries again, within the
+limits above; its trails per pull request go through.
 
 **Redaction, twice.** The CLI removes secrets before it uploads (`client/src/trail/redact.ts`), and tempa-api
-scans every segment again before it is stored (`api/tempa_api/redaction.py`), so a secret the CLI missed, or an
+scans every segment and every part again before it is stored (`api/tempa_api/redaction.py`), so a secret the CLI missed, or an
 older CLI, never reaches storage. The rules follow gitleaks' known token formats (GitHub, GitLab, Anthropic,
 OpenAI, AWS, Slack, Google, Stripe, npm and PyPI tokens, JWTs, private key blocks, credentials in URLs,
 `Authorization` and `Bearer` headers), plus an assignment to a name that says it holds a secret
@@ -679,9 +731,14 @@ requests. Every read, and every refused one, is in the audit log (`decision_trai
 | `GET /v1/decision-trails` | the trails' metadata, newest activity first, filtered by `repo`, `pr_number`, `work_item`, paged with `before` and `limit`; `total` counted on the server |
 | `GET /v1/decision-trails/{id}` | one trail's metadata, its segments (`has_content`, size, hashes) and `verification`; never the bytes |
 | `GET /v1/decision-trails/{id}/content` | the export: `format=json` (default) every segment with its parsed `records`, or `format=jsonl` the transcript as a download |
+| `POST /v1/session-trails` | a device stores one part of a session: `session_id`, `seq`, `kind` (`content`, `gap`, `end`), `harness`, `repo`, `branch`, `head_sha`, `work_item`, `profile_version`, `agent_id`, `agent_type`, `captured_at`, `transcript`, `redactions`, `reason`, `lost_entries`, `lost_bytes`, `replaces`. 201, 200 for a part stored before; 403 without the plan or for anything but a device; 409 `trail_off` or `seq_conflict` (`code`); 413 over the cap |
+| `GET /v1/session-trails` | the sessions' metadata and `status`, newest activity first, filtered by `repo`, `session_id`, `work_item`, paged with `before` and `limit` |
+| `GET /v1/session-trails/{id}` | one session's metadata, its parts and gaps, `missing_parts`, its pull requests and `verification`; never the bytes |
+| `GET /v1/session-trails/{id}/content` | `format=json` (default) a page of parts with their `records`, from the part after `after` (`next_after` for the next); `format=jsonl` the whole transcript as a download, with a `tempa_gap` line for each gap |
 
-MCP: `list_decision_trails` and `get_decision_trail`. tempa-web shows the trail on the work item's log page and
-links it from the evidence report.
+MCP: `list_decision_trails`, `get_decision_trail`, `list_session_trails` and `get_session_trail`. tempa-web lists
+both under Evidence, Decision trails, shows a pull request's trail on the work item's log page and links it from
+the evidence report. Its timeline reads Claude Code's records; other harnesses' are in the export.
 
 **Retention.** `decision_trail_retention_days` is a tenant setting ([config.md](config.md#tenant-settings)):
 default 365 days (one ISO/IEC 27001 or SOC 2 audit period plus the evidence for the next), at least 183 (six
@@ -693,10 +750,16 @@ older than that with their segments, and records `decision_trail.purge` (the tra
 requests) in the tenant's audit log. This is evidence support, not legal advice: the tenant's DPO confirms the
 value, and the DPIA starter (the evidence module's documentation) lists the processing.
 
+A session's trail counts from its last part. One that belongs to a pull request's trail is kept as long as
+that: `decision_trail_retention_days`. **A session that never got a pull request is deleted sooner**, after
+`decision_trail_unlinked_retention_days`: default 30 days, 7 to 365, and never longer than the other period. The
+trails per pull request do not fall under it. The same purge deletes them, with an audit entry of its own.
+
 Tests: `api/tests/test_decision_trail.py` (capture, redaction on the server, appends and the hash chain, the
 node setting, the readers and their refusals, full tool output, the purge, the retention's range, the plan),
 `api/tests/test_redaction.py` (the rules), `api/tests/test_migration_0064.py`, and the CLI's
-`client/test/trail.test.ts`.
+`client/test/trail.test.ts`. The trail per session: `api/tests/test_session_trail.py`,
+`api/tests/test_migration_0068.py` and `client/test/session-trail.test.ts`.
 
 ## Tenant isolation in ClickHouse
 
