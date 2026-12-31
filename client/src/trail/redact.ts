@@ -7,6 +7,8 @@
 // replaced whole, and the contents of a secrets file a tool read, printed or wrote are replaced whole. Each
 // replacement is `[REDACTED:<kind>]`, counted; the value is never kept.
 
+import { patchPaths } from "../patch.js";
+
 const REDACTED = /^\[REDACTED:[a-z_]+\]$/;
 
 const PLACEHOLDER = new RegExp(
@@ -75,9 +77,6 @@ const SECRET_FILES =
 const SHELL_READS_SECRET_FILE =
   /\b(?:cat|less|more|head|tail|bat|type|strings|xxd|base64|source|\.)\s+[^|;&]*?(?:\.env(?:\.[A-Za-z0-9_-]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|id_(?:rsa|ed25519)|\.pem|\.key)\b|^\s*(?:printenv|env)\s*(?:$|\|)/i;
 
-/** The files an apply_patch text touches. */
-const PATCHES_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
-
 /** The harnesses' shell tools, in lower case. */
 const SHELL_TOOLS = new Set([
   "bash",
@@ -95,6 +94,8 @@ const FILE_CONTENT_KEYS = [
   ...["content", "new_string", "old_string", "new_source", "edits"],
   ...["file_text", "old_str", "new_str", "newString", "oldString", "patch", "input"],
 ];
+/** Tool input keys that can hold a patch, as such or in a shell command. */
+const PATCH_KEYS = ["input", "patch", "command", "cmd"];
 /** How Codex (`call_id`) and Copilot (`toolCallId`) name the tool call a record is about. */
 const CALL_ID_KEYS = ["call_id", "toolCallId", "tool_call_id"];
 /** Where those records carry a tool call's result. */
@@ -171,10 +172,7 @@ function touchesSecrets(name: string, input: unknown): boolean {
     const path = fields[key];
     if (typeof path === "string" && secretFile(path)) return true;
   }
-  for (const key of ["input", "patch"]) {
-    const patch = fields[key];
-    if (typeof patch === "string" && patchesSecrets(patch)) return true;
-  }
+  if (PATCH_KEYS.some((key) => patchesSecrets(fields[key]))) return true;
   const command = fields.command ?? fields.cmd;
   const text = Array.isArray(command) ? command.join(" ") : command;
   return (
@@ -182,8 +180,15 @@ function touchesSecrets(name: string, input: unknown): boolean {
   );
 }
 
-function patchesSecrets(patch: string): boolean {
-  return [...patch.matchAll(PATCHES_FILE)].some((m) => secretFile((m[1] ?? "").trim()));
+/** Whether a patch, or a shell command (as text or as a list) with one in it, names a secrets file. */
+function patchesSecrets(value: unknown): boolean {
+  const text = Array.isArray(value) ? value.join("\n") : value;
+  return typeof text === "string" && patchPaths(text).some(secretFile);
+}
+
+function withholdPatches(fields: Fields, counter: Counter): void {
+  for (const key of PATCH_KEYS)
+    if (patchesSecrets(fields[key])) fields[key] = counter.withhold(fields[key], "secrets_file");
 }
 
 type Fields = Record<string, unknown>;
@@ -234,6 +239,7 @@ function withholdInput(input: unknown, counter: Counter): unknown {
     const fields = input as Fields;
     for (const key of FILE_CONTENT_KEYS)
       if (key in fields) fields[key] = counter.withhold(fields[key], "secrets_file");
+    withholdPatches(fields, counter);
     return fields;
   }
   return touchesSecrets("", input) ? counter.withhold(input, "secrets_file") : input;
@@ -246,7 +252,7 @@ function withholdCall(call: Fields, counter: Counter): void {
     const clean = withholdInput(input, counter);
     const wasText = typeof call[key] === "string" && typeof clean === "object";
     call[key] = wasText ? JSON.stringify(clean) : clean;
-  }
+  } else withholdPatches(call, counter);
   for (const result of RESULT_KEYS)
     if (call[result] != null) call[result] = counter.withhold(call[result], "secrets_file");
 }

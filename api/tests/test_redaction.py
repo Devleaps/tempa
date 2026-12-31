@@ -181,6 +181,41 @@ def test_codex_calls_on_a_secrets_file_are_withheld() -> None:
     assert count == 2
 
 
+def _patch_records() -> dict[str, dict[str, object]]:
+    patch = "*** Begin Patch\n*** Update File: .env\n+GREETING=plain-value-1\n*** End Patch\n"
+    shell = f"cd app && apply_patch <<EOF\n{patch}EOF"
+    data = {"toolCallId": "p1", "toolName": "apply_patch"}
+    call = {"type": "function_call", "name": "apply_patch", "call_id": "c1"}
+    block = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": shell}}
+    return {
+        "copilot text": {"type": "tool.execution_start", "data": data | {"arguments": patch}},
+        "copilot field": {"type": "tool.execution_start", "data": data | {"arguments": {"command": patch}}},
+        "codex custom tool": {"payload": call | {"input": patch}},
+        "codex arguments": {"payload": call | {"arguments": json.dumps({"input": patch})}},
+        "codex command": {"payload": call | {"arguments": json.dumps({"command": patch})}},
+        "codex argument list": {
+            "payload": call | {"name": "shell", "arguments": json.dumps({"command": ["apply_patch", patch]})}
+        },
+        "codex heredoc": {
+            "payload": call | {"name": "exec_command", "arguments": json.dumps({"cmd": shell})}
+        },
+        "codex command event": {
+            "payload": {"type": "exec_command_begin", "call_id": "c1", "command": ["bash", "-lc", shell]}
+        },
+        "claude code": {"type": "assistant", "message": {"content": [block]}},
+    }
+
+
+@pytest.mark.parametrize("form", _patch_records())
+def test_a_patch_of_a_secrets_file_is_withheld_in_every_form(form: str) -> None:
+    record = _patch_records()[form]
+    text, _ = _marked([record])
+    assert "plain-value-1" not in text
+    assert "[REDACTED:secrets_file]" in text
+    other = json.loads(json.dumps(record).replace(".env", "a.txt"))
+    assert "plain-value-1" in _marked([other])[0]
+
+
 def test_copilot_calls_on_a_secrets_file_are_withheld() -> None:
     text, count = _marked(
         [

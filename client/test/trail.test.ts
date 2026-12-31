@@ -132,6 +132,42 @@ describe("redaction before upload", () => {
     }
   });
 
+  it("withholds a patch of a secrets file, in every form a harness records it", () => {
+    const value = "blue-" + "green";
+    const patch = `*** Begin Patch\n*** Update File: .env\n+FEATURE=${value}\n*** End Patch\n`;
+    const shell = `cd app && apply_patch <<EOF\n${patch}EOF`;
+    const data = { toolCallId: "p1", toolName: "apply_patch" };
+    const call = { type: "function_call", name: "apply_patch", call_id: "c1" };
+    const records = {
+      "Copilot, as text": { type: "tool.execution_start", data: { ...data, arguments: patch } },
+      "Copilot, as a field": {
+        type: "tool.execution_start",
+        data: { ...data, arguments: { command: patch } },
+      },
+      "Codex, custom tool": { payload: { ...call, input: patch } },
+      "Codex, arguments": { payload: { ...call, arguments: JSON.stringify({ input: patch }) } },
+      "Codex, command": { payload: { ...call, arguments: JSON.stringify({ command: patch }) } },
+      "Codex, argument list": {
+        payload: { ...call, name: "shell", arguments: JSON.stringify({ command: ["apply_patch", patch] }) },
+      },
+      "Codex, heredoc": {
+        payload: { ...call, name: "exec_command", arguments: JSON.stringify({ cmd: shell }) },
+      },
+      "Codex, command event": {
+        payload: { type: "exec_command_begin", call_id: "c1", command: ["bash", "-lc", shell] },
+      },
+      "Claude Code": JSON.parse(toolUse("t1", "Bash", { command: shell })) as unknown,
+    };
+    for (const [form, record] of Object.entries(records)) {
+      const { text, secretIds } = redactJsonl([JSON.stringify(record)]);
+      expect(text, form).not.toContain(value);
+      expect(text, form).toContain("[REDACTED:secrets_file]");
+      expect(secretIds, form).toHaveLength(1);
+      const other = JSON.stringify(record).replaceAll(".env", "a.txt");
+      expect(redactJsonl([other]).text, form).toContain(value);
+    }
+  });
+
   it("keeps stand-ins, and redacting twice changes nothing", () => {
     for (const line of ["PASSWORD=${DB_PASSWORD}", "api_key: <your-key>", "max_tokens = 4096"]) {
       const counter = new Counter();

@@ -152,10 +152,11 @@ SHELL_READS_SECRET_FILE = re.compile(
 )
 """A shell command that prints a secrets file or the whole environment."""
 
-PATCHES_SECRET_FILE = re.compile(
-    r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
-)
-"""The files an apply_patch text touches."""
+PATCH_FILE = re.compile(r"^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to):(.*)$", re.MULTILINE)
+"""The files an apply_patch text touches (`client/src/patch.ts`)."""
+
+PATCH_KEYS = ("input", "patch", "command", "cmd")
+"""Tool input keys that can hold a patch, as such or in a shell command."""
 
 SHELL_TOOLS = frozenset(
     ("bash", "shell", "run_shell_command", "exec_command", "local_shell", "shell_command", "powershell")
@@ -274,9 +275,7 @@ def _touches_secrets(name: str, tool_input: Any) -> bool:
         path = tool_input.get(key)
         if isinstance(path, str) and secret_file(path):
             return True
-    if any(
-        isinstance(tool_input.get(k), str) and _patches_secrets(tool_input[k]) for k in ("input", "patch")
-    ):
+    if any(_patches_secrets(tool_input.get(key)) for key in PATCH_KEYS):
         return True
     command = tool_input.get("command", tool_input.get("cmd"))
     if isinstance(command, list):
@@ -288,8 +287,16 @@ def _touches_secrets(name: str, tool_input: Any) -> bool:
     )
 
 
-def _patches_secrets(patch: str) -> bool:
-    return any(secret_file((a or b).strip()) for a, b in PATCHES_SECRET_FILE.findall(patch))
+def _patches_secrets(value: Any) -> bool:
+    """Whether a patch, or a shell command (as text or as a list) with one in it, names a secrets file."""
+    text = "\n".join(str(part) for part in value) if isinstance(value, list) else value
+    return isinstance(text, str) and any(secret_file(path.strip()) for path in PATCH_FILE.findall(text))
+
+
+def _withhold_patches(fields: dict[str, Any], counter: Counter) -> None:
+    for key in PATCH_KEYS:
+        if _patches_secrets(fields.get(key)):
+            fields[key] = counter.withhold(fields[key], "secrets_file")
 
 
 def _object(text: Any) -> dict[str, Any] | None:
@@ -341,6 +348,7 @@ def _withhold_input(tool_input: Any, counter: Counter) -> Any:
         for key in FILE_CONTENT_KEYS:
             if key in tool_input:
                 tool_input[key] = counter.withhold(tool_input[key], "secrets_file")
+        _withhold_patches(tool_input, counter)
         return tool_input
     return counter.withhold(tool_input, "secrets_file") if _touches_secrets("", tool_input) else tool_input
 
@@ -352,6 +360,8 @@ def _withhold_call(call: dict[str, Any], counter: Counter) -> None:
         clean = _withhold_input(tool_input, counter)
         parsed = isinstance(call[key], str) and isinstance(clean, dict)
         call[key] = _dump(clean) if parsed else clean
+    else:
+        _withhold_patches(call, counter)
     for result in RESULT_KEYS:
         if result in call and call[result] is not None:
             call[result] = counter.withhold(call[result], "secrets_file")
