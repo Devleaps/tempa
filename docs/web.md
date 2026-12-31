@@ -70,7 +70,7 @@ heading (#620), and a group without items for the viewer is left out:
 | Organisation | **Teams and repos** (`/teams`, `tree.read`), **People** (`/people`, `member.read`), **Devices** (`/devices`, `device.read`) |
 | What agents get | **Standards and skills** (`/catalogue/library`, `config.read`; the library until the catalogue page exists), **Guardrails** (`/guardrails/exceptions`, `config.approve`, with the open exception requests as a badge; the exception requests until the Guardrails page exists), **Context** (`/me/servers`, `config.read`; the MCP servers page until the Context page exists), **Changes** (`/config`, `config.read`) |
 | Insights | **Adoption and decisions** (`/insights`, `kpi.read`), **Work** (`/insights/work`, `work.read`) |
-| Evidence | **Evidence report**, **Audit log**, **Privacy** (below) |
+| Evidence | **Evidence report**, **Audit log**, **Decision trails**, **Privacy** (below) |
 | Admin | **Settings** (`/settings`), **Operator console** (`/operator`), and the admin items of a module |
 | Me | the viewer's own pages (below) |
 
@@ -88,7 +88,9 @@ over (`menu`, [modules.md](modules.md#menu-items)); a module adds cards and tabs
 slots ([modules.md](modules.md#slots-in-the-cores-pages)). The
 **Evidence** group (TEMPA-288) holds **Evidence report** (`/evidence`, for platform owners and auditors of
 the whole tenant, `evidence.read` on the tenant node; with *Download DPIA starter*, TEMPA-293,
-the evidence module's documentation), **Audit log** (`/evidence/audit`, `audit.read`)
+the evidence module's documentation), **Audit log** (`/evidence/audit`, `audit.read`),
+**Decision trails** (`/evidence/decision-trails`, for platform owners and auditors of the whole tenant,
+`decision_trail.read` on the tenant node; [telemetry.md](telemetry.md))
 and **Privacy** (`/evidence/privacy`, as the report); a node admin or an auditor of an opco or team sees the
 audit log only. Last,
 everyone signed in gets the **Me** group (TEMPA-277), in the side menu and in the phone-width drawer alike:

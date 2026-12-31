@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountKindRow, ActiveUseRow, EnrolmentRow, PolicyDecisionRow, TreeNode } from "./api-types";
 import { auditHref, auditQuery, hasFilters, parseAuditFilters } from "./audit";
-import { dayRange, formatPercent, relativeTime } from "./format";
+import { dayRange, formatPercent, plural, relativeTime } from "./format";
 import { commitUrl, fileUrl, nodeSearchUrl, nodeUrl, overlayCommitUrl } from "./github";
 import {
   accountKindTotals,
@@ -211,6 +211,8 @@ describe("format", () => {
   it("formats rates and relative times", () => {
     expect(formatPercent(0.6667)).toBe("67%");
     expect(formatPercent(null)).toBe("—");
+    expect(plural(1, "pull request")).toBe("1 pull request");
+    expect(plural(1200, "session")).toBe("1,200 sessions");
     const now = new Date("2026-10-17T12:00:00Z");
     expect(relativeTime("2026-10-17T09:00:00Z", now)).toBe("3 hours ago");
     expect(relativeTime(null, now)).toBe("never");

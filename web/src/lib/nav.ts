@@ -30,6 +30,7 @@ export const NAV_ICONS = [
   "profile",
   "evidence",
   "privacy",
+  "trails",
   "guardrails",
   "context",
   "setup",
@@ -134,7 +135,7 @@ export function trailReader(roles: RoleBinding[]): boolean {
   return onTenant(roles, "decision_trail.read");
 }
 
-/** The decision trails, the agent's history per pull request (#678). */
+/** The decision trails, the agent's history per session and per pull request. */
 export const DECISION_TRAILS_HREF = "/evidence/decision-trails";
 
 /** The evidence report on AI use and governance (TEMPA-134). It was `/audit/evidence` (next.config.ts). */
@@ -262,6 +263,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Evidence (TEMPA-288): the audit log, and the Privacy page (TEMPA-292) for readers of the whole tenant's.
   // The evidence report itself is the evidence module's menu item (TEMPA-324).
   { href: AUDIT_HREF, label: "Audit log", icon: "audit", needs: "audit.read", group: "evidence" },
+  // What the agents did, per session and per pull request: for its readers of the whole tenant's.
+  {
+    href: DECISION_TRAILS_HREF,
+    label: "Decision trails",
+    icon: "trails",
+    needs: "decision_trail.read",
+    tenantWide: ["decision_trail.read"],
+    group: "evidence",
+  },
   {
     href: PRIVACY_HREF,
     label: "Privacy",

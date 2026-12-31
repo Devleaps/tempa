@@ -4,6 +4,7 @@ import { ApiErrorState } from "@/components/api-error";
 import { NoAccess } from "@/components/no-access";
 import { Badge, Card, EmptyState, Mono, PageHeader, TableFrame, labelClass, td, th } from "@/components/ui";
 import { COLLECTED_HREF } from "@/lib/collected";
+import { plural } from "@/lib/format";
 import { evidenceReader } from "@/lib/nav";
 import { rolesWith } from "@/lib/permissions";
 import {
@@ -140,8 +141,8 @@ function Privacy({ data }: { data: TenantPrivacy }) {
                 Secrets are redacted on the computer and again on arrival. A session that belongs to a pull
                 request is kept {data.decision_trail.retention_days} days after the last capture, any other
                 session {data.decision_trail.unlinked_retention_days} days. Only auditors and platform owners
-                read it, every read logged. Kept now: {data.decision_trail.sessions} sessions and{" "}
-                {data.decision_trail.trails} pull requests.
+                read it, every read logged. Kept now: {plural(data.decision_trail.sessions, "session")} and{" "}
+                {plural(data.decision_trail.trails, "pull request")}.
               </p>
             </>
           ) : (

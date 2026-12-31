@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ModuleMenuItem, Role, RoleBinding, TreeNode } from "./api-types";
 import { firstSettingsHref, settingsTabs } from "./config-pages";
 import {
+  DECISION_TRAILS_HREF,
   EVIDENCE_HREF,
   EXCEPTIONS_HREF,
   GUARDRAILS_HREF,
@@ -22,6 +23,7 @@ import {
   operatorConsoleShown,
   rootRedirect,
   setupOpen,
+  trailReader,
   withExceptionBadge,
   withOverviewLink,
   withSetUp,
@@ -80,8 +82,8 @@ const group = (roles: RoleBinding[], id: NavGroup | undefined) =>
     .filter((i) => i.group === id)
     .map((i) => i.href);
 
-/** The core's Evidence group: the audit log and, for readers of the whole tenant's, Privacy (TEMPA-292). */
-const CORE_EVIDENCE = ["/evidence/audit", "/evidence/privacy"];
+/** The core's Evidence group: the audit log and, for readers of the whole tenant's, the trails and Privacy. */
+const CORE_EVIDENCE = ["/evidence/audit", "/evidence/decision-trails", "/evidence/privacy"];
 
 /** The Evidence group (TEMPA-288) of a reader of the whole tenant's report: the module's report comes last. */
 const EVIDENCE = [...CORE_EVIDENCE, "/evidence"];
@@ -141,6 +143,7 @@ describe("the grouped navigation (gap audit 5.4, #620)", () => {
       ["/insights", "Adoption and decisions", "insights"],
       ["/insights/work", "Work", "insights"],
       ["/evidence/audit", "Audit log", "evidence"],
+      ["/evidence/decision-trails", "Decision trails", "evidence"],
       ["/evidence/privacy", "Privacy", "evidence"],
       ["/evidence", "Evidence report", "evidence"],
       ["/settings", "Settings", "admin"],
@@ -433,8 +436,10 @@ describe("nobody sees more than before the move (gap audit 5.4)", () => {
 
   it.each(BEFORE)("gives a %s the same pages, at their new URLs", (who, roles, operator, before) => {
     const moved = new Set([...before.map((href) => MENU[href] ?? href), ...(ADDED[who] ?? [])]);
-    // The Context page (gap audit step 8) is new, for config.read only; everything else is as before.
+    // New since: the Context page (gap audit step 8), for config.read, and the decision trails, for their
+    // readers of the whole tenant. Everything else is as before.
     if (hasPermission(roles, "config.read")) moved.add("/context");
+    if (trailReader(roles)) moved.add(DECISION_TRAILS_HREF);
     expect(new Set(hrefs(roles, operator))).toEqual(moved);
   });
 });
@@ -484,6 +489,7 @@ describe("the Evidence group (TEMPA-288)", () => {
         .map((i) => [i.href, i.label]),
     ).toEqual([
       ["/evidence/audit", "Audit log"],
+      ["/evidence/decision-trails", "Decision trails"],
       ["/evidence/privacy", "Privacy"],
       ["/evidence", "Evidence report"],
     ]);
@@ -504,9 +510,21 @@ describe("the Evidence group (TEMPA-288)", () => {
     }
   });
 
+  it("shows the decision trails to auditors and platform owners of the whole tenant only", () => {
+    for (const roles of [owner, auditor]) {
+      expect(group(roles, "evidence")).toContain(DECISION_TRAILS_HREF);
+      expect(allowedPath(`${DECISION_TRAILS_HREF}/session`, roles)).toBe(true);
+      expect(activeHref(`${DECISION_TRAILS_HREF}/session`, nav(roles))).toBe(DECISION_TRAILS_HREF);
+    }
+    for (const roles of [nodeAdmin, nlAuditor, lead, standards, dev]) {
+      expect(hrefs(roles)).not.toContain(DECISION_TRAILS_HREF);
+      expect(allowedPath(DECISION_TRAILS_HREF, roles)).toBe(false);
+    }
+  });
+
   it("has no report without the evidence module, and lands its auditor on the Overview (TEMPA-324)", () => {
     expect(navFor(auditor, false, { menu: [] }).map((i) => i.href)).not.toContain(EVIDENCE_HREF);
-    expect(navFor(auditor, false, { menu: [] }).filter((i) => i.group === "evidence").length).toBe(2);
+    expect(navFor(auditor, false, { menu: [] }).filter((i) => i.group === "evidence").length).toBe(3);
     expect(landingFor({ roles: auditor, features: [] })).toBe("/");
     expect(landingFor({ roles: auditor, features: ["evidence_report"] })).toBe(EVIDENCE_HREF);
   });
