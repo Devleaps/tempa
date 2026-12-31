@@ -42,7 +42,10 @@ from tempa_api.redaction import redact_jsonl
 from tempa_api.services import tenant_settings
 from tempa_api.services.trail_chain import (
     GENESIS,
+    Label,
+    Name,
     TrailError,
+    Transcript,
     Verification,
     compress,
     decompress,
@@ -73,19 +76,21 @@ class Part(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    session_id: str = Field(min_length=1, max_length=200)
+    session_id: Name = Field(min_length=1, max_length=200)
     seq: int = Field(gt=0, lt=1_000_000_000, description="the part's number in the session, from 1")
     kind: Kind = "content"
     harness: str = Field(pattern=r"^[a-z][a-z0-9-]{1,31}$")
-    repo: str | None = Field(default=None, min_length=1, max_length=500, description="null outside a repo")
-    branch: str | None = Field(default=None, max_length=300)
+    repo: Name | None = Field(default=None, min_length=1, max_length=500, description="null outside a repo")
+    branch: Label = Field(default=None, max_length=300)
     head_sha: str | None = Field(default=None, pattern=r"^[0-9a-f]{7,64}$")
-    work_item: str | None = Field(default=None, max_length=300)
-    profile_version: str | None = Field(default=None, max_length=200)
-    agent_id: str | None = Field(default=None, max_length=200, description="the subagent whose file it is")
-    agent_type: str | None = Field(default=None, max_length=200)
+    work_item: Label = Field(default=None, max_length=300)
+    profile_version: Label = Field(default=None, max_length=200)
+    agent_id: Label = Field(default=None, max_length=200, description="the subagent whose file it is")
+    agent_type: Label = Field(default=None, max_length=200)
     captured_at: datetime | None = None
-    transcript: str | None = Field(default=None, min_length=1, description="JSONL, redacted by the CLI")
+    transcript: Transcript | None = Field(
+        default=None, min_length=1, description="JSONL, redacted by the CLI"
+    )
     redactions: int = Field(default=0, ge=0, le=10_000_000)
     reason: str | None = Field(default=None, pattern=r"^[a-z][a-z_]{1,31}$", description="of a gap or an end")
     replaces: bool = Field(

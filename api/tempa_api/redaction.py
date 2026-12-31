@@ -31,6 +31,49 @@ class Rule:
     """The group replaced by the marker; 0 is the whole match."""
 
 
+LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+"""Half a character: text cut in the middle of an emoji. JSON can escape it, UTF-8 cannot hold it."""
+
+MAX_DEPTH = 100
+"""How deep a record may nest to be read as one; deeper is handled as text."""
+
+
+def escape_surrogates(text: str) -> str:
+    """`text` with every lone surrogate as its JSON escape: a JSON record stays the same record, and any other
+    text stays readable. Text without one is not changed."""
+    return LONE_SURROGATE.sub(lambda m: f"\\u{ord(m.group()):04x}", text)
+
+
+def _no_json(name: str) -> Any:
+    raise ValueError(f"{name} is no JSON")
+
+
+def _too_deep(value: Any) -> bool:
+    level = [value]
+    for _ in range(MAX_DEPTH):
+        inner = [v.values() if isinstance(v, dict) else v for v in level if isinstance(v, dict | list)]
+        level = [item for items in inner for item in items]
+        if not level:
+            return False
+    return True
+
+
+def parse_json(text: str) -> Any:
+    """`text` as JSON, or a ValueError: also for `NaN` and `Infinity`, which Python takes and JSON does not
+    have, and for a value nested deeper than `MAX_DEPTH`."""
+    try:
+        value = json.loads(text, parse_constant=_no_json)
+    except RecursionError as exc:
+        raise ValueError("nested too deep") from exc
+    if text.count("[") + text.count("{") > MAX_DEPTH and _too_deep(value):
+        raise ValueError("nested too deep")
+    return value
+
+
+def _dump(value: Any) -> str:
+    return escape_surrogates(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+
 PLACEHOLDER = re.compile(
     r"^(?:<.*>|\$\{?.*|\{\{.*|%\(?.*|x{3,}|\*{3,}|\.{3,}|changeme|password|secret|example|redacted|"
     r"your[_-].*|none|null|true|false|undefined|\[REDACTED:.*|"
@@ -254,7 +297,7 @@ def _object(text: Any) -> dict[str, Any] | None:
     if not isinstance(text, str) or not text.lstrip().startswith("{"):
         return None
     try:
-        value = json.loads(text)
+        value = parse_json(text)
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
@@ -308,7 +351,7 @@ def _withhold_call(call: dict[str, Any], counter: Counter) -> None:
     if key:
         clean = _withhold_input(tool_input, counter)
         parsed = isinstance(call[key], str) and isinstance(clean, dict)
-        call[key] = json.dumps(clean, ensure_ascii=False, separators=(",", ":")) if parsed else clean
+        call[key] = _dump(clean) if parsed else clean
     for result in RESULT_KEYS:
         if result in call and call[result] is not None:
             call[result] = counter.withhold(call[result], "secrets_file")
@@ -376,17 +419,17 @@ def redact_jsonl(transcript: str, secret_ids: set[str] | None = None) -> Redacte
     parsed: list[Any] = []
     for line in lines:
         try:
-            parsed.append(json.loads(line))
+            parsed.append(parse_json(line))
         except ValueError:
             parsed.append(_NotJson(line))
     ids = secret_tool_uses([p for p in parsed if not isinstance(p, _NotJson)]) | (secret_ids or set())
     out: list[str] = []
     for record in parsed:
         if isinstance(record, _NotJson):
-            out.append(redact_text(record.line, counter))
+            out.append(escape_surrogates(redact_text(record.line, counter)))
             continue
         clean = redact_value(_withhold_secret_files(record, ids, counter), counter)
-        out.append(json.dumps(clean, ensure_ascii=False, separators=(",", ":")))
+        out.append(_dump(clean))
     text = "".join(f"{line}\n" for line in out)
     return Redacted(text, len(out), counter.total)
 

@@ -684,7 +684,9 @@ session, what was written before stays out; when it is turned off, so does what 
 `decision_trail_session_parts` its parts, redacted again, compressed and hash-chained in the order they arrived, so
 the chain holds when parts arrive out of order. The CLI numbers the parts from 1. The same part again stores
 nothing; other content under a taken number is refused (409 `seq_conflict`), never written over. A device can only
-add to its own person's sessions.
+add to its own person's sessions. Half a character (text cut in the middle of an emoji) stays in the stored record
+and the JSONL download as its JSON escape, and is U+FFFD where records are shown; so is one, or a NUL, in a branch
+or work item.
 
 | `status` | When |
 |----------|------|

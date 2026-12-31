@@ -18,6 +18,9 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -29,6 +32,7 @@ from tempa_api.db import SessionDep
 from tempa_api.services import decision_trail as trails
 from tempa_api.services.decision_trail import TrailError, Upload
 from tempa_api.services.profiles import NoLiveConfig, NotAPerson, RootOnlyDep, effective_for
+from tempa_api.services.trail_chain import Label, shown, storable
 
 router = APIRouter(prefix="/v1/decision-trails", tags=["decision trail"])
 
@@ -38,6 +42,15 @@ SETTING = providers.DECISION_TRAIL
 def trail_error(_: Request, exc: Exception) -> Response:
     assert isinstance(exc, TrailError)
     return JSONResponse({"detail": exc.message} | exc.extra, status_code=exc.status)
+
+
+async def invalid_request(request: Request, exc: Exception) -> Response:
+    """FastAPI's 422, which repeats the input: with half a character in it that answer cannot be sent."""
+    assert isinstance(exc, RequestValidationError)
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except UnicodeEncodeError:
+        return JSONResponse({"detail": shown(jsonable_encoder(exc.errors()))}, status_code=422)
 
 
 def _refuse_plan(session: Session, settings: Settings, tenant: str) -> None:
@@ -119,7 +132,7 @@ def reader(
             tenant_id=tenant,
             actor=principal.actor,
             action=audit.Action.DECISION_TRAIL_READ,
-            target=target,
+            target=storable(target),
             details={"what": what, "refused": True},
         )
         session.commit()
@@ -144,9 +157,9 @@ def list_trails(
     principal: PrincipalDep,
     session: SessionDep,
     settings: SettingsDep,
-    repo: Annotated[str | None, Query(max_length=500)] = None,
+    repo: Annotated[Label, Query(max_length=500)] = None,
     pr_number: Annotated[int | None, Query(gt=0)] = None,
-    work_item: Annotated[str | None, Query(max_length=300)] = None,
+    work_item: Annotated[Label, Query(max_length=300)] = None,
     before: datetime | None = None,
     limit: Annotated[int, Query(ge=1, le=trails.MAX_LIST)] = 50,
 ) -> dict[str, Any]:

@@ -43,11 +43,11 @@ from tempa_api.redaction import redact_jsonl
 from tempa_api.services import session_trail, tenant_settings, trail_chain
 from tempa_api.services.telemetry_retention import tenants_to_purge
 from tempa_api.services.trail_chain import GENESIS as GENESIS
+from tempa_api.services.trail_chain import Label, Name, Transcript, records
 from tempa_api.services.trail_chain import TrailError as TrailError
 from tempa_api.services.trail_chain import Verification as Verification
 from tempa_api.services.trail_chain import compress as compress
 from tempa_api.services.trail_chain import decompress as decompress
-from tempa_api.services.trail_chain import records
 from tempa_api.services.trail_chain import repo_key as repo_key
 from tempa_api.services.trail_chain import sha256 as sha256
 
@@ -66,17 +66,19 @@ class Upload(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    repo: str = Field(min_length=1, max_length=500, description="the repo's remote, as the profile names it")
+    repo: Name = Field(min_length=1, max_length=500, description="the repo's remote, as the profile names it")
     pr_number: int = Field(gt=0, lt=1_000_000_000)
-    pr_url: str = Field(min_length=9, max_length=500, pattern=r"^https://\S+$")
-    branch: str | None = Field(default=None, max_length=300)
+    pr_url: Name = Field(min_length=9, max_length=500, pattern=r"^https://\S+$")
+    branch: Label = Field(default=None, max_length=300)
     head_sha: str | None = Field(default=None, pattern=r"^[0-9a-f]{7,64}$")
-    work_item: str | None = Field(default=None, max_length=300, description="the session's work item key")
-    session_id: str = Field(min_length=1, max_length=200)
+    work_item: Label = Field(default=None, max_length=300, description="the session's work item key")
+    session_id: Name = Field(min_length=1, max_length=200)
     harness: str = Field(pattern=r"^[a-z][a-z0-9-]{1,31}$")
-    profile_version: str | None = Field(default=None, max_length=200)
+    profile_version: Label = Field(default=None, max_length=200)
     trigger: Trigger
-    transcript: str = Field(min_length=1, description="the transcript lines (JSONL), redacted by the CLI")
+    transcript: Transcript = Field(
+        min_length=1, description="the transcript lines (JSONL), redacted by the CLI"
+    )
     redactions: int = Field(default=0, ge=0, le=10_000_000, description="what the CLI redacted, counted")
 
 

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from tempa_api import providers
 from tempa_api.config import Settings
 from tempa_api.db.models import DecisionTrail, DecisionTrailSession, DecisionTrailSessionPart
+from tempa_api.redaction import redact_jsonl
 from tempa_api.services import decision_trail
 from tempa_api.services import session_trail as trails
 from tempa_api.services.trail_chain import GENESIS, compress, decompress, digest, sha256
@@ -564,3 +565,118 @@ def test_the_privacy_page_counts_sessions_and_names_both_periods(
     send(client, device(client, db, trail_on), part(1))
     trail = client.get("/v1/tenant/privacy", headers=auth(OWNER)).json()["decision_trail"]
     assert trail | {"retention_days": 365, "unlinked_retention_days": 30, "sessions": 1, "trails": 0} == trail
+
+
+# --- text that is no valid Unicode --------------------------------------------------------------------------
+
+CUT = "cut \ud83d"
+"""Text cut in the middle of an emoji, as truncated tool output is."""
+
+
+def odd_transcript() -> str:
+    """As the CLI sends it: JSON.stringify escapes half a character; a line that is no JSON goes as is."""
+    arguments = json.dumps({"command": ["cat", ".env"], "note": CUT})
+    return transcript(
+        json.dumps({"type": "user", "text": CUT, CUT: "caf\u00e9 \U0001f600"}),
+        json.dumps({"type": "function_call", "name": "shell", "call_id": "c1", "arguments": arguments}),
+        "no json: " + CUT + " \x00",
+        '{"type":"user","score":NaN}',
+        "[" * 5000 + "]" * 5000,
+    )
+
+
+def send_raw(client: TestClient, url: str, token: str, body: dict[str, Any]) -> Any:
+    """As JavaScript sends it: escapes, never bytes that are no UTF-8."""
+    headers = auth(token) | {"content-type": "application/json"}
+    return client.post(url, content=json.dumps(body), headers=headers)
+
+
+@pytest.mark.parametrize("url", [URL, "/v1/decision-trails"])
+def test_a_transcript_with_half_an_emoji_is_stored_and_read_back(
+    client: TestClient,
+    db: Session,
+    trail_on: Settings,  # noqa: F811
+    url: str,
+) -> None:
+    token = device(client, db, trail_on)
+    body = part(1, transcript=odd_transcript()) if url == URL else upload(transcript=odd_transcript())
+    first = send_raw(client, url, token, body)
+    assert first.status_code == 201, first.text
+    assert send_raw(client, url, token, body).status_code == 200
+    listed = client.get(url, headers=auth(AUDITOR)).json()
+    trail_id = (listed.get("sessions") or listed["trails"])[0]["id"]
+
+    content = client.get(f"{url}/{trail_id}/content", headers=auth(AUDITOR))
+    assert content.status_code == 200, content.text
+    assert content.json()["verification"]["ok"] is True
+    records = (content.json().get("part_list") or content.json()["segment_list"])[0]["records"]
+    assert records[0] == {"type": "user", "text": "cut \ufffd", "cut \ufffd": "caf\u00e9 \U0001f600"}
+    assert json.loads(records[1]["arguments"])["command"] == ["cat", ".env"]
+    assert records[2]["text"].startswith("no json: cut ")
+    assert records[3] == {"text": '{"type":"user","score":NaN}'}
+
+    # The download is what is stored: the half character as the escape the harness wrote.
+    lines = client.get(f"{url}/{trail_id}/content?format=jsonl", headers=auth(AUDITOR)).text.split("\n")
+    assert json.loads(lines[0])["text"] == CUT
+    assert "caf\u00e9 \U0001f600" in lines[0]
+    tool = "get_session_trail" if url == URL else "get_decision_trail"
+    ok, answer = call(client, AUDITOR, tool, trail_id=trail_id)
+    assert ok, answer
+    assert (answer.get("part_list") or answer["segment_list"])[0]["records"] == records
+
+
+def test_redaction_keeps_half_an_emoji_as_json_and_changes_nothing_else() -> None:
+    assert (
+        redact_jsonl('{"type":"user","text":"cut \\ud83d"}\n').text
+        == '{"type":"user","text":"cut \\ud83d"}\n'
+    )
+    whole = '{"text":"caf\u00e9 \U0001f600 \\\\ud83d \\u0000"}\n'
+    assert redact_jsonl(whole).text == whole
+    # A secrets file's call is rewritten, with its arguments as JSON in a string.
+    arguments = json.dumps({"path": ".env", "content": "A=1", "note": CUT})
+    call_ = json.dumps({"call_id": "c1", "name": "write", "arguments": arguments})
+    out = redact_jsonl(call_ + "\n").text
+    out.encode()
+    assert json.loads(json.loads(out)["arguments"]) == {
+        "path": ".env",
+        "content": "[REDACTED:secrets_file]",
+        "note": CUT,
+    }
+    deep = "[" * 5000 + "]" * 5000
+    assert redact_jsonl(deep + "\n").text == deep + "\n"
+
+
+@pytest.mark.parametrize("bad", ["\x00", "\ud83d"])
+@pytest.mark.parametrize("url", [URL, "/v1/decision-trails"])
+def test_other_fields_with_text_postgres_cannot_hold_never_crash(
+    client: TestClient,
+    db: Session,
+    trail_on: Settings,  # noqa: F811
+    url: str,
+    bad: str,
+) -> None:
+    token = device(client, db, trail_on)
+    base = part(1) if url == URL else upload()
+    fields = ["branch", "work_item", "profile_version"] + (["agent_id", "agent_type"] if url == URL else [])
+    odd = send_raw(client, url, token, base | {name: f"a{bad}b" for name in fields})
+    assert odd.status_code == 201, odd.text
+    listed = client.get(url, headers=auth(AUDITOR)).json()
+    trail = (listed.get("sessions") or listed["trails"])[0]
+    assert (trail["branch"], trail["work_item"]) == ("a\ufffdb", "a\ufffdb")
+    checked = client.get(f"{url}/{trail['id']}", headers=auth(AUDITOR)).json()
+    assert checked["verification"]["ok"] is True
+    # What names the trail is refused, not changed: the CLI could not recognise the answer.
+    for name in ["session_id", "repo"] + (["pr_url"] if url != URL else []):
+        refused = send_raw(client, url, token, base | {name: f"https://a{bad}b"})
+        assert refused.status_code == 422, (name, refused.text)
+    for name in ("repo", "work_item") + (("session_id",) if url == URL else ()):
+        answer = client.get(url, params={name: "x\x00y"}, headers=auth(AUDITOR))
+        assert (answer.status_code, answer.json()["total"]) == (200, 0)
+
+
+def test_a_marker_with_odd_text_never_crashes(client: TestClient, db: Session, trail_on: Settings) -> None:  # noqa: F811
+    token = device(client, db, trail_on)
+    send(client, token, part(1))
+    odd = marker(2, "gap", reason="queue_age", branch=CUT, agent_type="a\x00b")
+    assert send_raw(client, URL, token, odd).status_code == 201
+    assert detail(client, only(db))["verification"]["ok"] is True

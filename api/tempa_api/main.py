@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
 from mcp.server.mcpserver import MCPServer
 
 from tempa_api import __version__, access_log, status_report, timing
@@ -271,6 +272,7 @@ def create_app() -> FastAPI:
     app.include_router(decision_trails.router)  # the agent's history per pull request (#678)
     app.include_router(session_trails.router)  # and of every session
     app.add_exception_handler(TrailError, decision_trails.trail_error)
+    app.add_exception_handler(RequestValidationError, decision_trails.invalid_request)
     app.include_router(secrets.router)  # the tenant's encrypted secrets (TEMPA-053)
     app.include_router(config_tokens.router)  # config tokens for CI (TEMPA-083)
     app.include_router(operator.router)

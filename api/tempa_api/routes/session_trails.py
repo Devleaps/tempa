@@ -29,7 +29,7 @@ from tempa_api.routes.decision_trails import SETTING, audit_read, reader
 from tempa_api.services import session_trail as trails
 from tempa_api.services.profiles import NoLiveConfig, NotAPerson, RootOnlyDep, effective_for
 from tempa_api.services.session_trail import Part
-from tempa_api.services.trail_chain import TrailError
+from tempa_api.services.trail_chain import Label, TrailError
 
 router = APIRouter(prefix="/v1/session-trails", tags=["decision trail"])
 
@@ -114,9 +114,9 @@ def list_session_trails(
     principal: PrincipalDep,
     session: SessionDep,
     settings: SettingsDep,
-    repo: Annotated[str | None, Query(max_length=500)] = None,
-    session_id: Annotated[str | None, Query(max_length=200)] = None,
-    work_item: Annotated[str | None, Query(max_length=300)] = None,
+    repo: Annotated[Label, Query(max_length=500)] = None,
+    session_id: Annotated[Label, Query(max_length=200)] = None,
+    work_item: Annotated[Label, Query(max_length=300)] = None,
     before: datetime | None = None,
     limit: Annotated[int, Query(ge=1, le=trails.MAX_LIST)] = 50,
 ) -> dict[str, Any]:
