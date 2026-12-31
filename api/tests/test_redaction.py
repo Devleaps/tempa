@@ -4,6 +4,7 @@ Every secret is built at run time from pieces, so no scanner takes the source fo
 """
 
 import json
+import time
 
 import pytest
 
@@ -151,3 +152,76 @@ def test_tool_output_is_kept_in_full() -> None:
     big = "x" * 3_000_000
     out = redact_jsonl("\n".join(tool_round("t", "Bash", {"command": "yes"}, big)))
     assert json.loads(out.text.splitlines()[1])["toolUseResult"]["stdout"] == big
+
+
+def _marked(records: list[object]) -> tuple[str, int]:
+    out = redact_jsonl("\n".join(json.dumps(r) for r in records))
+    return out.text, out.redactions
+
+
+def test_codex_calls_on_a_secrets_file_are_withheld() -> None:
+    call = {"type": "function_call", "name": "exec_command", "call_id": "c1"}
+    patch = "*** Begin Patch\n*** Add File: .env\n+GREETING=plain-value-1\n*** End Patch"
+    text, count = _marked(
+        [
+            {"type": "response_item", "payload": call | {"arguments": json.dumps({"cmd": "cat .env"})}},
+            {
+                "payload": {
+                    "type": "function_call_output",
+                    "call_id": "c1",
+                    "output": "GREETING=plain-value-1",
+                }
+            },
+            {"payload": {"type": "custom_tool_call", "name": "apply_patch", "call_id": "c2", "input": patch}},
+            {"payload": {"type": "function_call_output", "call_id": "c3", "output": "kept as it is"}},
+        ]
+    )
+    assert "plain-value-1" not in text
+    assert "kept as it is" in text
+    assert count == 2
+
+
+def test_copilot_calls_on_a_secrets_file_are_withheld() -> None:
+    text, count = _marked(
+        [
+            {
+                "type": "tool.execution_start",
+                "data": {"toolCallId": "t1", "toolName": "view", "arguments": {"path": "/repo/.env"}},
+            },
+            {
+                "type": "tool.execution_complete",
+                "data": {"toolCallId": "t1", "result": {"content": "GREETING=plain-value-1"}},
+            },
+            {
+                "type": "assistant.message",
+                "data": {
+                    "toolRequests": [
+                        {
+                            "toolCallId": "t2",
+                            "name": "create",
+                            "arguments": {"path": ".env", "file_text": "A=plain-value-1"},
+                        }
+                    ]
+                },
+            },
+            {"type": "tool.execution_complete", "data": {"toolCallId": "t3", "result": {"content": "kept"}}},
+        ]
+    )
+    assert "plain-value-1" not in text
+    assert '"content":"kept"' in text
+    assert count == 2
+
+
+def test_a_line_separator_inside_a_string_does_not_split_the_record() -> None:
+    line = json.dumps({"text": "one\u2028two\x85three"}, ensure_ascii=False)
+    out = redact_jsonl(line + "\n")
+    assert out.entries == 1
+    assert json.loads(out.text) == {"text": "one\u2028two\x85three"}
+
+
+@pytest.mark.parametrize("unit", ["-", "a-", "abcdefgh_"])
+def test_a_long_run_without_a_secret_is_scanned_quickly(unit: str) -> None:
+    text = unit * (1_000_000 // len(unit))
+    started = time.monotonic()
+    assert redact_text(text, Counter()) == text
+    assert time.monotonic() - started < 10

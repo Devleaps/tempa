@@ -14,7 +14,7 @@ the value itself is never kept or logged.
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
@@ -81,14 +81,14 @@ RULES: tuple[Rule, ...] = (
     Rule("bearer_token", re.compile(r"(?i)(\bbearer\s+)([A-Za-z0-9._~+/=-]{20,})"), group=2),
     Rule(
         "url_credentials",
-        re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s:/@\"']+:)(?!\[REDACTED:)([^\s@/\"']{3,})(@)"),
+        re.compile(r"([a-z0-9+.-]://[^\s:/@\"']+:)(?!\[REDACTED:)([^\s@/\"']{3,})(@)"),
         group=2,
     ),
 )
 """Known token formats, gitleaks-style: each match is replaced by a marker."""
 
 ASSIGNMENT = re.compile(
-    r"(?i)(?<![A-Za-z0-9])([A-Za-z0-9_.-]*" + SECRET_NAME.pattern + r"[A-Za-z0-9_.-]*)"
+    r"(?i)(" + SECRET_NAME.pattern + r"[A-Za-z0-9_.-]{0,200})"
     r"(\\?[\"']?\s*[:=]\s*\\?[\"']?)([^\s\"'`,;\\]{6,})"
 )
 """`NAME=value`, `name: value` and `"name": "value"` in text, where the name says it is a secret."""
@@ -109,8 +109,40 @@ SHELL_READS_SECRET_FILE = re.compile(
 )
 """A shell command that prints a secrets file or the whole environment."""
 
-FILE_CONTENT_KEYS = ("content", "new_string", "old_string", "new_source", "edits")
-"""Tool input keys that carry file contents (Write, Edit, MultiEdit, NotebookEdit)."""
+PATCHES_SECRET_FILE = re.compile(
+    r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
+)
+"""The files an apply_patch text touches."""
+
+SHELL_TOOLS = frozenset(
+    ("bash", "shell", "run_shell_command", "exec_command", "local_shell", "shell_command", "powershell")
+    + ("run_in_terminal",)
+)
+"""The harnesses' shell tools, in lower case."""
+
+PATH_KEYS = ("file_path", "path", "notebook_path", "filePath")
+
+FILE_CONTENT_KEYS = ("content", "new_string", "old_string", "new_source", "edits") + (
+    "file_text",
+    "old_str",
+    "new_str",
+    "newString",
+    "oldString",
+    "patch",
+    "input",
+)
+"""Tool input keys that carry file contents (Write, Edit, MultiEdit, NotebookEdit and the other
+harnesses')."""
+
+CALL_ID_KEYS = ("call_id", "toolCallId", "tool_call_id")
+"""How Codex (`call_id`) and Copilot (`toolCallId`) name the tool call a record is about."""
+
+RESULT_KEYS = ("output", "result", "content", "detailedContent", "aggregated_output", "formatted_output") + (
+    "stdout",
+    "stderr",
+    "toolResult",
+)
+"""Where those records carry a tool call's result."""
 
 
 @dataclass
@@ -191,18 +223,95 @@ def secret_file(path: str) -> bool:
 
 def _touches_secrets(name: str, tool_input: Any) -> bool:
     """Whether a tool call reads or writes a secrets file, or prints the environment."""
+    if isinstance(tool_input, str):
+        return _patches_secrets(tool_input)
     if not isinstance(tool_input, dict):
         return False
-    for key in ("file_path", "path", "notebook_path"):
+    for key in PATH_KEYS:
         path = tool_input.get(key)
         if isinstance(path, str) and secret_file(path):
             return True
-    command = tool_input.get("command")
+    if any(
+        isinstance(tool_input.get(k), str) and _patches_secrets(tool_input[k]) for k in ("input", "patch")
+    ):
+        return True
+    command = tool_input.get("command", tool_input.get("cmd"))
+    if isinstance(command, list):
+        command = " ".join(str(part) for part in command)
     return (
-        name in ("Bash", "shell", "run_shell_command")
+        name.lower() in SHELL_TOOLS
         and isinstance(command, str)
         and (bool(SHELL_READS_SECRET_FILE.search(command)))
     )
+
+
+def _patches_secrets(patch: str) -> bool:
+    return any(secret_file((a or b).strip()) for a, b in PATCHES_SECRET_FILE.findall(patch))
+
+
+def _object(text: Any) -> dict[str, Any] | None:
+    """The JSON object `text` holds (Codex writes a call's arguments as a string), or None."""
+    if not isinstance(text, str) or not text.lstrip().startswith("{"):
+        return None
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _call_records(value: Any) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every object in a record that names a tool call the way Codex or Copilot does, with the call's id."""
+    if isinstance(value, list):
+        for item in value:
+            yield from _call_records(item)
+    elif isinstance(value, dict):
+        for key in CALL_ID_KEYS:
+            if isinstance(value.get(key), str):
+                yield value[key], value
+                break
+        for item in value.values():
+            if isinstance(item, dict | list):
+                yield from _call_records(item)
+
+
+def _call_input(call: dict[str, Any]) -> tuple[str, Any]:
+    """The key and the value of a call's input: `arguments` or `input`, parsed when it is a JSON string, else
+    the object itself (Codex's command events carry `command` next to the id)."""
+    for key in ("arguments", "input", "action"):
+        if key in call:
+            return key, _object(call[key]) or call[key]
+    return "", call
+
+
+def _call_touches_secrets(call: dict[str, Any]) -> bool:
+    key, tool_input = _call_input(call)
+    name = call.get("name") or call.get("toolName")
+    if name is None and (key == "action" or "command" in call):
+        name = "shell"
+    return _touches_secrets(str(name or ""), tool_input)
+
+
+def _withhold_input(tool_input: Any, counter: Counter) -> Any:
+    """A secrets-file call's input with the file contents it carries replaced whole."""
+    if isinstance(tool_input, dict):
+        for key in FILE_CONTENT_KEYS:
+            if key in tool_input:
+                tool_input[key] = counter.withhold(tool_input[key], "secrets_file")
+        return tool_input
+    return counter.withhold(tool_input, "secrets_file") if _touches_secrets("", tool_input) else tool_input
+
+
+def _withhold_call(call: dict[str, Any], counter: Counter) -> None:
+    """The contents a Codex or Copilot record about a secrets-file call carries, replaced whole."""
+    key, tool_input = _call_input(call)
+    if key:
+        clean = _withhold_input(tool_input, counter)
+        parsed = isinstance(call[key], str) and isinstance(clean, dict)
+        call[key] = json.dumps(clean, ensure_ascii=False, separators=(",", ":")) if parsed else clean
+    for result in RESULT_KEYS:
+        if result in call and call[result] is not None:
+            call[result] = counter.withhold(call[result], "secrets_file")
 
 
 def _blocks(record: Any) -> list[Any]:
@@ -223,6 +332,7 @@ def secret_tool_uses(records: list[Any]) -> set[str]:
                 and _touches_secrets(str(block.get("name", "")), block.get("input"))
             ):
                 ids.add(str(block.get("id")))
+        ids.update(call_id for call_id, call in _call_records(record) if _call_touches_secrets(call))
     return ids
 
 
@@ -238,14 +348,15 @@ def _withhold_secret_files(record: Any, ids: set[str], counter: Counter) -> Any:
         if block.get("type") == "tool_use" and str(block.get("id")) in ids:
             tool_input = block.get("input")
             if isinstance(tool_input, dict):
-                for key in FILE_CONTENT_KEYS:
-                    if key in tool_input:
-                        tool_input[key] = counter.withhold(tool_input[key], "secrets_file")
+                _withhold_input(tool_input, counter)
         if block.get("type") == "tool_result" and str(block.get("tool_use_id")) in ids:
             block["content"] = counter.withhold(block.get("content"), "secrets_file")
             hit = True
     if hit and "toolUseResult" in record:
         record["toolUseResult"] = counter.withhold(record["toolUseResult"], "secrets_file")
+    for call_id, call in list(_call_records(record)):
+        if call_id in ids:
+            _withhold_call(call, counter)
     return record
 
 
@@ -261,7 +372,7 @@ def redact_jsonl(transcript: str, secret_ids: set[str] | None = None) -> Redacte
     """Redact a JSONL transcript: per line, the parsed record (a line that is not JSON as text). Blank lines
     are dropped. `secret_ids` adds tool calls known from earlier segments to touch a secrets file."""
     counter = Counter()
-    lines = [line for line in transcript.splitlines() if line.strip()]
+    lines = [line for line in transcript.split("\n") if line.strip()]
     parsed: list[Any] = []
     for line in lines:
         try:
