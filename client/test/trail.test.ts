@@ -98,6 +98,40 @@ describe("redaction before upload", () => {
     expect(out.redactions).toBeGreaterThanOrEqual(5);
   });
 
+  it("withholds a secrets file's contents in Codex's and Copilot's records too, also when read in an earlier part", () => {
+    const value = "blue-" + "green";
+    const codex = [
+      {
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "shell",
+          call_id: "c1",
+          arguments: JSON.stringify({ command: ["cat", ".env"] }),
+        },
+      },
+      {
+        type: "response_item",
+        payload: { type: "function_call_output", call_id: "c1", output: `FEATURE=${value}` },
+      },
+    ].map((record) => JSON.stringify(record));
+    const copilot = [
+      {
+        type: "tool.execution_start",
+        data: { toolCallId: "p1", toolName: "bash", arguments: { command: "cat .env" } },
+      },
+      {
+        type: "tool.execution_complete",
+        data: { toolCallId: "p1", success: true, result: { content: `FEATURE=${value}` } },
+      },
+    ].map((record) => JSON.stringify(record));
+    for (const [call, result] of [codex, copilot] as [string, string][]) {
+      expect(redactJsonl([call, result]).text).not.toContain(value);
+      const { secretIds } = redactJsonl([call]);
+      expect(redactJsonl([result], new Set(secretIds)).text).not.toContain(value);
+    }
+  });
+
   it("keeps stand-ins, and redacting twice changes nothing", () => {
     for (const line of ["PASSWORD=${DB_PASSWORD}", "api_key: <your-key>", "max_tokens = 4096"]) {
       const counter = new Counter();
@@ -151,9 +185,9 @@ function setup() {
   const ctx = testContext();
   const cp = new FakeControlPlane(ctx.clock);
   const uploads: FakeRequest[] = [];
-  let failing = false;
+  let failing = 0;
   cp.extra["POST /v1/decision-trails"] = (req) => {
-    if (failing) return { status: 503, json: { detail: "down" } };
+    if (failing) return { status: failing, json: { detail: "down" } };
     uploads.push(req);
     return { status: 201, json: { created: true } };
   };
@@ -197,8 +231,8 @@ function setup() {
     transcript,
     spawned,
     notice,
-    fail: (value: boolean) => {
-      failing = value;
+    fail: (value: boolean, status = 503) => {
+      failing = value ? status : 0;
     },
     queue: () => {
       try {
@@ -261,21 +295,35 @@ describe("capture", () => {
     expect(t.queue()).toEqual([]);
   });
 
-  it("fails open: a failed upload is dropped, and the next push sends what it missed", async () => {
+  it("a failed upload stays queued, is tried again later, and sends what came since", async () => {
     const t = setup();
     t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
     t.fail(true);
     await uploadQueued(t.ctx, 0);
     expect(t.uploads).toEqual([]);
-    expect(t.queue()).toEqual([]);
+    expect(t.queue()).toHaveLength(1);
     expect(readTrailState(t.ctx, "sess-1").prs[0]?.sent).toBe(0);
     t.fail(false);
-    appendFileSync(t.transcript, `${prompt("later")}\n`);
-    t.notice(bash("git push origin 45-invoice-total"), { stdout: "" });
     await uploadQueued(t.ctx, 0);
-    const body = bodyOf(t.uploads[0] as FakeRequest);
-    expect(body.trigger).toBe("push");
-    expect((body.transcript as string).trimEnd().split("\n")).toHaveLength(3);
+    expect(t.uploads).toEqual([]); // not again at once
+    appendFileSync(t.transcript, `${prompt("later")}\n`);
+    t.ctx.clock.now += 61_000;
+    await uploadQueued(t.ctx, 0);
+    expect((bodyOf(t.uploads[0] as FakeRequest).transcript as string).trimEnd().split("\n")).toHaveLength(3);
+    expect(t.queue()).toEqual([]);
+  });
+
+  it("an upload the server refuses, or that failed for two weeks, is given up", async () => {
+    const t = setup();
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    t.fail(true, 413);
+    await uploadQueued(t.ctx, 0);
+    expect(t.queue()).toEqual([]);
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    t.fail(true);
+    t.ctx.clock.now += 15 * 86_400_000;
+    await uploadQueued(t.ctx, 0);
+    expect(t.queue()).toEqual([]);
   });
 
   it("a transcript that is not JSONL (the Gemini CLI's JSON document) is not captured", () => {

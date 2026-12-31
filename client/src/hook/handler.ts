@@ -43,6 +43,7 @@ import { ambiguityWarning, loginForRepo, repoEndpoint, rootOnlyHeaders, rootRule
 import { VERSION } from "../version.js";
 import { trackWork } from "../work/track.js";
 import { noticeToolCall } from "../trail/capture.js";
+import { noticeSession } from "../trail/notice.js";
 import { hasPerUser, signInNotice, unconnected } from "../mcp/sign-ins.js";
 import type { Evaluator, LocalFallback } from "../policy/local.js";
 import { localShellDecision } from "../policy/local.js";
@@ -625,6 +626,7 @@ async function onSessionStart(ctx: Context, d: HookDialect, payload: HookPayload
       warnings.join(" "),
     );
   }
+  noticeTrail(ctx, d, payload, repo);
   await Promise.all([
     withDeadline(versionCheck, 1600).catch(() => undefined),
     withDeadline(flush(ctx, { timeoutMs: 2000 }), 2500).catch(() => undefined),
@@ -636,9 +638,10 @@ async function onSessionStart(ctx: Context, d: HookDialect, payload: HookPayload
 function onUserPromptSubmit(ctx: Context, d: HookDialect, payload: HookPayload): HookOutput {
   const prompt = payload.prompt ?? "";
   const findings = findSecrets(prompt);
+  const repo = repoContext(payload.cwd);
+  noticeTrail(ctx, d, payload, repo);
   if (findings.length) return d.blockPrompt(blockReason(findings));
   // Only a reference found in the prompt leaves the laptop, never the prompt itself.
-  const repo = repoContext(payload.cwd);
   trackWork(ctx, {
     sessionId: payload.session_id,
     repo,
@@ -913,6 +916,7 @@ async function onStop(ctx: Context, d: HookDialect, payload: HookPayload): Promi
   // Ship spooled Tempa events, and send a heartbeat at most every 10 minutes.
   const repo = repoContext(payload.cwd);
   trackWork(ctx, { sessionId: payload.session_id, repo, ...withProfile(cachedProfile(ctx, repo)) });
+  noticeTrail(ctx, d, payload, repo);
   const flushing = withDeadline(flush(ctx, { timeoutMs: 2000 }), 2500).catch(() => undefined);
   await heartbeat(ctx, d, payload);
   await flushing;
@@ -988,8 +992,15 @@ async function heartbeat(ctx: Context, d: HookDialect, payload: HookPayload): Pr
   }
 }
 
-function onSessionEnd(ctx: Context, payload: HookPayload): HookOutput {
+/** Tell the decision trail what this event says about the session: a local note, never on a tool call's path. */
+function noticeTrail(ctx: Context, d: HookDialect, payload: HookPayload, repo: RepoContext): void {
+  const login = loginForRepo(ctx, repo.key);
+  noticeSession(ctx, { payload, harness: d.harness, repo, profile: cachedProfile(ctx, repo), login });
+}
+
+function onSessionEnd(ctx: Context, d: HookDialect, payload: HookPayload): HookOutput {
   // 1.5 s budget for all SessionEnd hooks: no network here, only local cleanup.
+  noticeTrail(ctx, d, payload, sessionRepo(ctx, payload));
   endSession(ctx, payload.session_id);
   return undefined;
 }
@@ -1017,9 +1028,11 @@ export async function handleHook(
   payload: HookPayload,
   d: HookDialect,
 ): Promise<HookOutput> {
-  if (!isKnownEvent(payload.hook_event_name)) return undefined;
   // Every event this hook spools carries its harness, so telemetry can split per harness (TEMPA-136).
   const ctx: Context = { ...hookCtx, harness: d.harness };
+  // Only the decision trail wants to know: the subagent's work is in a transcript of its own.
+  if (payload.hook_event_name === "SubagentStop") noticeTrail(ctx, d, payload, sessionRepo(ctx, payload));
+  if (!isKnownEvent(payload.hook_event_name)) return undefined;
   switch (payload.hook_event_name) {
     case "SessionStart":
       return onSessionStart(ctx, d, payload);
@@ -1032,7 +1045,7 @@ export async function handleHook(
     case "Stop":
       return onStop(ctx, d, payload);
     case "SessionEnd":
-      return onSessionEnd(ctx, payload);
+      return onSessionEnd(ctx, d, payload);
   }
 }
 

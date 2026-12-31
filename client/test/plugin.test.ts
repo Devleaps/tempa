@@ -96,7 +96,15 @@ describe("plugin files", () => {
       join(plugin, "hooks/hooks.json"),
     );
     expect(Object.keys(hooks).sort()).toEqual(
-      ["PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "UserPromptSubmit"].sort(),
+      [
+        "PostToolUse",
+        "PreToolUse",
+        "SessionEnd",
+        "SessionStart",
+        "Stop",
+        "SubagentStop",
+        "UserPromptSubmit",
+      ].sort(),
     );
     for (const [event, groups] of Object.entries(hooks)) {
       const handler = groups[0]?.hooks[0] as Handler;

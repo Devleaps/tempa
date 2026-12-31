@@ -39,8 +39,8 @@ profile applies.
 
 ## What the plugin does on your machine
 
-- **Hooks.** The plugin hooks `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` and
-  `SessionEnd`. Each runs the `tempa` CLI it carries, with Node.js, on your machine: the session start syncs your
+- **Hooks.** The plugin hooks `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`,
+  `SubagentStop` and `SessionEnd`. Each runs the `tempa` CLI it carries, with Node.js, on your machine: the session start syncs your
   profile from your company's Tempa tenant, every tool call is checked against your company's policies (Tempa
   denies or asks; it never approves a call for you, so Claude Code's own permission prompt still applies), and a
   prompt with a secret in it is stopped. The session start tells you what changed in your permissions, policies,
@@ -61,7 +61,11 @@ profile applies.
   and Tempa's events (profile syncs, and each tool-call decision with the tool's name and the policy that decided)
   go to your company's Tempa tenant. Prompts, responses, tool arguments and tool output are not kept unless your
   company turns content capture on, and identifiers such as your e-mail address are pseudonymised on arrival.
-- **Your home folder.** `~/.tempa` holds your login, the cached profiles and the launcher's path.
+- **Decision trail.** Only where your company turned it on (the session's first message says so): your whole
+  sessions, prompts and tool output included and with secrets removed, go to your company's Tempa tenant as evidence
+  after every turn, whether or not they lead to a pull request.
+- **Your home folder.** `~/.tempa` holds your login, the cached profiles, the launcher's path and what of the
+  decision trail still waits to be sent.
 
 More in the documentation: https://tempa.devleaps.nl/docs
 

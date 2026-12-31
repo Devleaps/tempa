@@ -58,6 +58,8 @@ import { repoContext, syncIntervalMs } from "./sync.js";
 import type { RepoLogin } from "./tenants.js";
 import { loginForRepo } from "./tenants.js";
 import { telemetryToken } from "./telemetry/token.js";
+import { trailEnabled } from "./trail/capture.js";
+import { trailCheck } from "./trail/doctor.js";
 import { VERSION } from "./version.js";
 
 export type CheckStatus = "pass" | "warn" | "fail";
@@ -850,6 +852,9 @@ export async function runChecks(ctx: Context, deps: DoctorDeps): Promise<CheckRe
     if (!signatureError && !isExpired(ctx, cached.profile))
       add(await localEvaluationCheck(ctx, cached.profile));
   }
+  // Parts that wait on this machine, or were given up, whatever this directory's profile says
+  const trail = trailCheck(ctx, trailEnabled(cached?.profile));
+  if (trail) add(trail);
   if (login.state === "logged-in") {
     const probe = await probeDecide(ctx, repo, repoLogin, claudeVersion);
     add(

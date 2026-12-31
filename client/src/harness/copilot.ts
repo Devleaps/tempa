@@ -106,6 +106,7 @@ function fromVsCode(raw: Raw): CopilotPayload {
     ...optional("tool_response", result),
     ...optional("reason", str(raw.reason)),
     ...optional("transcript_path", str(raw.transcript_path)),
+    ...optional("parent_session_id", str(raw.parent_agent_id)),
   };
   return { shape: "vscode", hook };
 }
@@ -126,6 +127,7 @@ function fromCamel(raw: Raw, event: string | undefined): CopilotPayload {
     ...optional("tool_response", raw.toolResult),
     ...optional("reason", mapped === "SessionEnd" ? str(raw.reason) : undefined),
     ...optional("transcript_path", str(raw.transcriptPath)),
+    ...optional("parent_session_id", str(raw.parentAgentId)),
   };
   return { shape: "camel", hook };
 }
