@@ -222,7 +222,9 @@ function setup() {
   const cp = new FakeControlPlane(ctx.clock);
   const uploads: FakeRequest[] = [];
   let failing = 0;
+  let poisoned = "";
   cp.extra["POST /v1/decision-trails"] = (req) => {
+    if (poisoned && bodyOf(req).session_id === poisoned) return { status: 500, json: {} };
     if (failing) return { status: failing, json: { detail: "down" } };
     uploads.push(req);
     return { status: 201, json: { created: true } };
@@ -242,13 +244,13 @@ function setup() {
   );
   const login = { endpoint: cp.endpoint, tenant: "devleaps" };
   const spawned: string[][] = [];
-  const notice = (call: ReturnType<typeof tool>, response: unknown, on = true) =>
+  const notice = (call: ReturnType<typeof tool>, response: unknown, on = true, session = "sess-1") =>
     noticeToolCall(
       ctx,
       {
         payload: {
           hook_event_name: "PostToolUse",
-          session_id: "sess-1",
+          session_id: session,
           cwd: dir,
           transcript_path: transcript,
           tool_response: response,
@@ -269,6 +271,9 @@ function setup() {
     notice,
     fail: (value: boolean, status = 503) => {
       failing = value ? status : 0;
+    },
+    poison: (session: string) => {
+      poisoned = session;
     },
     queue: () => {
       try {
@@ -349,7 +354,23 @@ describe("capture", () => {
     expect(t.queue()).toEqual([]);
   });
 
-  it("an upload the server refuses, or that failed for two weeks, is given up", async () => {
+  it("a session whose upload keeps failing does not hold up another session's", async () => {
+    const t = setup();
+    t.poison("sess-1");
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
+    t.ctx.clock.now += 1000;
+    t.notice(bash("gh pr create --fill"), { stdout: PR_URL }, true, "sess-2");
+    expect(await uploadQueued(t.ctx, 0)).toBe(1);
+    expect(t.uploads.map((req) => bodyOf(req).session_id)).toEqual(["sess-2"]);
+    expect(t.queue()).toHaveLength(1);
+    t.poison("");
+    expect(await uploadQueued(t.ctx, 0)).toBe(0); // its own pause holds
+    t.ctx.clock.now += 61_000;
+    expect(await uploadQueued(t.ctx, 0)).toBe(1);
+    expect(t.queue()).toEqual([]);
+  });
+
+  it("an upload the server refuses, or that failed for 30 days, is given up", async () => {
     const t = setup();
     t.notice(bash("gh pr create --fill"), { stdout: PR_URL });
     t.fail(true, 413);

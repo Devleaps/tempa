@@ -1,6 +1,6 @@
 // Uploading the queued parts of the session trails: per session in order, and a part leaves the queue only when
-// tempa-api confirmed that very part. What fails is tried again by a later worker, with a growing pause per login.
-import { AuthError, authedRequest } from "../auth.js";
+// tempa-api confirmed that very part. What fails is tried again by a later worker (retry.ts).
+import { authedRequest } from "../auth.js";
 import type { Context } from "../context.js";
 import { loadCredentials } from "../credentials.js";
 import { readJsonLenient } from "../fsutil.js";
@@ -8,6 +8,7 @@ import { HttpError } from "../http.js";
 import type { JsonResponse } from "../http.js";
 import type { RepoLogin } from "../tenants.js";
 import { rootOnlyHeaders } from "../tenants.js";
+import { Retries } from "./retry.js";
 import type { PartFile, QueuedPart, SessionFile, Track, WorkerLock } from "./store.js";
 import {
   LockLost,
@@ -15,42 +16,14 @@ import {
   partFiles,
   partsDir,
   removePart,
-  retries,
   sessions,
-  setRetry,
   shiftParts,
+  uploadOf,
   writeSessionFile,
 } from "./store.js";
 
 export const UPLOAD_TIMEOUT_MS = 30_000;
-const FIRST_RETRY_MS = 60_000;
-const LAST_RETRY_MS = 15 * 60_000;
 const MAX_RENUMBERINGS = 3;
-
-/** Whether uploads for this key have to wait after a failure. */
-export function waits(ctx: Context, key: string): boolean {
-  const retry = retries(ctx)[key];
-  // A clock that was set back never blocks uploads for longer than the longest pause.
-  return retry !== undefined && ctx.now() < retry.at && retry.at - ctx.now() <= LAST_RETRY_MS;
-}
-
-/** Remember that uploads for this key failed, and wait longer each time. */
-export function failed(ctx: Context, key: string, err: unknown): void {
-  const failures = (retries(ctx)[key]?.failures ?? 0) + 1;
-  const asked = err instanceof HttpError ? (err.retryAfterSeconds ?? 0) * 1000 : 0;
-  const pause = Math.min(LAST_RETRY_MS, Math.max(asked, FIRST_RETRY_MS * 2 ** Math.min(failures - 1, 10)));
-  setRetry(ctx, key, { failures, at: ctx.now() + pause, error: describe(err) });
-}
-
-/** What went wrong, for `tempa doctor`: never a body or a path. */
-function describe(err: unknown): string {
-  if (err instanceof HttpError) {
-    if (err.status === 404 || err.status === 405)
-      return "the control plane does not support session trails yet";
-    return `HTTP ${err.status}`;
-  }
-  return err instanceof AuthError ? `login: ${err.kind}` : "the control plane cannot be reached";
-}
 
 type Outcome = "confirmed" | "off" | "refused" | { conflict: number };
 
@@ -151,21 +124,26 @@ async function uploadTrack(up: Upload): Promise<void> {
   }
 }
 
-/** Upload what waits, session by session; a login that fails is left for later. */
+/** Upload what waits, session by session; one that fails is left for later. */
 export async function uploadParts(ctx: Context, lock: WorkerLock): Promise<void> {
-  for (const session of sessions(ctx)) {
-    for (const [id, track] of Object.entries(session.tracks)) {
-      const up: Upload = { ctx, lock, session, track, dir: partsDir(ctx, session.session_id, id) };
-      if (waits(ctx, id) || !ready(up).length) continue;
-      // Another person logged in on this machine since: these parts are not theirs to send.
-      if (track.user !== userOf(ctx, track.login)) continue;
-      try {
-        await uploadTrack(up);
-        setRetry(ctx, id, undefined);
-      } catch (err) {
-        if (err instanceof LockLost) throw err;
-        failed(ctx, id, err);
-      }
+  const uploads = sessions(ctx)
+    .flatMap((session) =>
+      Object.entries(session.tracks).map(([login, track]) => ({
+        key: uploadOf(login, session.session_id),
+        up: { ctx, lock, session, track, dir: partsDir(ctx, session.session_id, login) } satisfies Upload,
+      })),
+    )
+    .filter(({ up }) => ready(up).length > 0);
+  const retries = new Retries(ctx);
+  for (const { key, up } of retries.inOrder(uploads, (one) => one.key)) {
+    // Another person logged in on this machine since: these parts are not theirs to send.
+    if (retries.waits(key) || up.track.user !== userOf(ctx, up.track.login)) continue;
+    try {
+      await uploadTrack(up);
+      retries.worked(key);
+    } catch (err) {
+      if (err instanceof LockLost) throw err;
+      retries.failed(key, err);
     }
   }
 }

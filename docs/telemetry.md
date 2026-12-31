@@ -667,9 +667,12 @@ one at a time per laptop:
    3.5 MiB a part), removes the secrets, and only then writes the part to the queue. A line that is still being
    written waits for the next turn. Directories are mode 0700 and files 0600;
 2. sends the queue in order. A part leaves it only when tempa-api confirmed that part. A failed upload is tried
-   again after 1 minute, doubling to 15, by whichever session's worker comes next, also after a restart. Only the
-   person who was logged in when the part was made sends it;
-3. drops the oldest content over 100 MiB, or after 14 days. The part's number stays and is sent as a **gap**, so what
+   again after 1 minute, doubling to 15, by whichever session's worker comes next, also after a restart. A failure
+   holds up its own session; the login's other sessions wait too only when it is about the login (no network, no
+   valid login, 429, a 503 with `Retry-After`) or when three sessions in a row fail, and then what failed least goes
+   first. The uploads per pull request wait the same way. Only the person who was logged in when the part was made
+   sends it;
+3. drops the oldest content over 100 MiB, or after 30 days. The part's number stays and is sent as a **gap**, so what
    was dropped shows. `tempa doctor` lists the parts that wait and those dropped in the last 30 days.
 
 A resumed session goes on with the next number, and compacting the context changes nothing that was captured. A

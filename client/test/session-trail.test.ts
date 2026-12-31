@@ -1,6 +1,7 @@
 // The trail of every session in the CLI (docs/telemetry.md "Decision trail"): the hooks note, the worker reads,
 // redacts, queues and uploads, and a part leaves the queue only when the server confirmed it. Synthetic transcripts;
 // secrets are built from pieces, so no scanner takes the source for a leak.
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -162,6 +163,8 @@ function setup() {
   };
   return t;
 }
+
+const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as unknown;
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -386,6 +389,90 @@ describe("the upload", () => {
     await t.turn("three");
     await t.work();
     expect(t.server.said("sess-1")).toEqual(["one", "two", "three"]);
+  });
+
+  /** Sessions with a finished turn each, in the order the worker takes them. */
+  async function turns(t: ReturnType<typeof setup>, count: number): Promise<string[]> {
+    for (let i = 1; i <= count; i += 1) {
+      const own = {
+        session_id: `many-${i}`,
+        transcript_path: join(dirname(t.transcript), `many-${i}.jsonl`),
+      };
+      await t.start("startup", own);
+      t.write(`turn of many-${i}`, own.transcript_path);
+      await t.hook("Stop", own);
+    }
+    const file = (id: string) => createHash("sha256").update(id).digest("hex");
+    return Array.from({ length: count }, (_, i) => `many-${i + 1}`).sort((a, b) =>
+      file(a) < file(b) ? -1 : 1,
+    );
+  }
+
+  it.each([
+    ["a server error", { status: 500, json: {} }],
+    ["an answer that confirms nothing", { status: 200, json: { ok: true } }],
+    ["numbers that conflict", { status: 409, json: { code: "seq_conflict", last_seq: 0 } }],
+    ["a conflict without a code", { status: 409, json: { detail: "no config" } }],
+  ])("a session that keeps failing with %s does not hold up the ones after it", async (_, answer) => {
+    const t = setup();
+    const [poisoned, healthy] = (await turns(t, 2)) as [string, string];
+    let tries = 0;
+    t.server.answers = [
+      (body) => {
+        if (body.session_id !== poisoned) return undefined;
+        tries += 1;
+        return answer;
+      },
+    ];
+    await t.work();
+    expect(t.server.said(healthy)).toEqual([`turn of ${healthy}`]);
+    expect(tries).toBe(1);
+    await t.work();
+    expect(tries).toBe(1); // its own pause holds
+    t.later(61_000);
+    await t.work();
+    t.later(61_000);
+    await t.work();
+    expect(tries).toBe(2); // and grows
+    t.server.answers = [];
+    t.later(20 * 60_000);
+    await t.work();
+    expect(t.server.said(poisoned)).toEqual([`turn of ${poisoned}`]);
+    expect(readJson(join(t.ctx.tempaHome, "trails", "upload.json"))).toEqual({});
+  });
+
+  it("many sessions that keep failing hold up the others for one pause, and a server that is down gets few requests", async () => {
+    const t = setup();
+    const order = await turns(t, 8);
+    const healthy = order.at(-1) as string;
+    t.server.answers = [(body) => (body.session_id === healthy ? undefined : { status: 500, json: {} })];
+    await t.work();
+    expect(t.server.posts).toBe(3);
+    await t.work();
+    expect(t.server.posts).toBe(3);
+    for (let i = 0; i < 2; i += 1) {
+      t.later(16 * 60_000);
+      await t.work();
+    }
+    expect(t.server.said(healthy)).toEqual([`turn of ${healthy}`]);
+  });
+
+  it.each([
+    ["429", 429, {}],
+    ["401", 401, {}],
+    ["503 that says when to come back", 503, { "retry-after": "120" }],
+    ["404 of a control plane without session trails", 404, {}],
+  ])("a %s is about the login: no other session is tried", async (_, status, headers) => {
+    const t = setup();
+    await turns(t, 3);
+    const tried = new Set<string>();
+    t.cp.extra["POST /v1/session-trails"] = (req) => {
+      tried.add((JSON.parse(req.body) as Body).session_id);
+      return { status, json: { detail: "no" }, headers };
+    };
+    await t.work();
+    await t.work();
+    expect(tried.size).toBe(1);
   });
 
   it("whose confirmation got lost is sent again and stored once", async () => {

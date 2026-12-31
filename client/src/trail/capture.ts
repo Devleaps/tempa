@@ -23,15 +23,14 @@ import { HttpError, NetworkError } from "../http.js";
 import type { RepoContext } from "../sync.js";
 import type { RepoLogin } from "../tenants.js";
 import { redactJsonl, secretToolUses } from "./redact.js";
-import { failed, post, waits } from "./send.js";
-import { loginId, setRetry } from "./store.js";
+import { Retries } from "./retry.js";
+import { post } from "./send.js";
+import { MAX_PART_AGE_MS, loginId, uploadOf } from "./store.js";
 
 /** The most transcript one upload carries; tempa-api takes up to TEMPA_DECISION_TRAIL_MAX_UPLOAD_BYTES (8 MiB). */
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 /** How long `tempa trail upload` waits before reading, so the harness has written the tool's result. */
 export const SETTLE_MS = 3000;
-/** A job that could not be sent for this long is given up; the session's own trail has the same lines. */
-const JOB_MAX_AGE_MS = 14 * 86_400_000;
 const PR_URL = /https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/(\d+)/g;
 
 export interface PullRequestRef {
@@ -363,31 +362,50 @@ function mayWorkLater(err: unknown): boolean {
   return err instanceof NetworkError || err instanceof AuthError;
 }
 
+/** A job's place among the pauses: apart from the session trails, which an older server may not have. */
+const jobUpload = (job: TrailJob) => uploadOf(`${loginId(job.login)}-pull-requests`, job.session_id);
+
+/** The jobs not tried yet: what failed least first, then the oldest. One that cannot be read is removed. */
+function jobsLeft(ctx: Context, retries: Retries, tried: Set<string>): { file: string; job: TrailJob }[] {
+  const jobs = queuedJobs(ctx)
+    .filter((file) => !tried.has(file))
+    .flatMap((file) => {
+      const job = readJsonLenient<TrailJob>(file);
+      if (!job) rmSync(file, { force: true });
+      return job ? [{ file, job }] : [];
+    });
+  return retries.inOrder(jobs, ({ job }) => jobUpload(job));
+}
+
 /**
- * Upload the pull requests' jobs, in order. One that failed and may work later stays in the queue for the next
- * worker; the next push also sends what it missed. The caller holds the worker's lock. Returns how many were done.
+ * Upload the pull requests' jobs, a session's in order. One that failed and may work later stays in the queue for
+ * the next worker, up to MAX_PART_AGE_MS (the session's own trail has the same lines); the next push also sends
+ * what it missed. The caller holds the worker's lock. Returns how many were done.
  */
 export async function uploadQueued(ctx: Context, settleMs = SETTLE_MS): Promise<number> {
   let done = 0;
   pruneStates(ctx);
   if (settleMs > 0) await ctx.sleep(settleMs);
+  const retries = new Retries(ctx);
   const tried = new Set<string>();
-  const next = () => queuedJobs(ctx).find((file) => !tried.has(file));
-  for (let file = next(); file; file = next()) {
+  const next = () => jobsLeft(ctx, retries, tried)[0];
+  for (let one = next(); one; one = next()) {
+    const { file, job } = one;
+    const upload = jobUpload(job);
     tried.add(file);
-    const job = readJsonLenient<TrailJob>(file);
-    const key = job ? `${loginId(job.login)}-pull-requests` : "";
-    if (job && waits(ctx, key)) continue;
-    let keep = false;
+    if (retries.waits(upload)) continue;
     try {
-      if (job) await uploadJob(ctx, job);
-      if (job) setRetry(ctx, key, undefined);
-      done += job ? 1 : 0;
+      await uploadJob(ctx, job);
+      retries.worked(upload);
+      done += 1;
     } catch (err) {
-      keep = mayWorkLater(err) && ctx.now() - Date.parse(job?.queued_at ?? "") < JOB_MAX_AGE_MS;
-      if (keep) failed(ctx, key, err);
+      if (mayWorkLater(err) && ctx.now() - Date.parse(job.queued_at) < MAX_PART_AGE_MS) {
+        retries.failed(upload, err);
+        continue;
+      }
+      retries.gaveUp(upload);
     }
-    if (!keep) rmSync(file, { force: true });
+    rmSync(file, { force: true });
   }
   return done;
 }

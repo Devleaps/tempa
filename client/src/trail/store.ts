@@ -5,7 +5,7 @@
 // - sessions/<session>.json: how far each session was read. Written by the worker (`tempa trail upload`) alone.
 // - parts/<session>/<login>/<seq>-<time>-<c|m>.json: the numbered parts the server has not confirmed yet; `c`
 //   holds content, `m` a marker (a gap or the end).
-// - worker.<n>: the worker's lock. upload.json: when to try a login again. dropped.json: what was given up.
+// - worker.<n>: the worker's lock. upload.json: when to try again. dropped.json: what was given up.
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -181,6 +181,10 @@ export function sessions(ctx: Context): SessionFile[] {
 
 export function forgetSession(ctx: Context, session: SessionFile): void {
   rmSync(join(partsRoot(ctx), digest(session.session_id)), { recursive: true, force: true });
+  for (const id of Object.keys(session.tracks)) {
+    const { login, session: name } = uploadOf(id, session.session_id);
+    setRetry(ctx, `${login}/${name}`, undefined);
+  }
   remove(sessionPath(ctx, session.session_id));
 }
 
@@ -323,10 +327,13 @@ export interface Retry {
 const uploadPath = (ctx: Context) => join(trailsDir(ctx), "upload.json");
 export const retries = (ctx: Context) => readJsonLenient<Record<string, Retry>>(uploadPath(ctx)) ?? {};
 
-export function setRetry(ctx: Context, login: string, retry: Retry | undefined): void {
-  const { [login]: before, ...others } = retries(ctx);
+/** One session's uploads under one login, as the pauses know it. */
+export const uploadOf = (login: string, sessionId: string) => ({ login, session: digest(sessionId) });
+
+export function setRetry(ctx: Context, key: string, retry: Retry | undefined): void {
+  const { [key]: before, ...others } = retries(ctx);
   if (!retry && !before) return;
-  writePrivate(ctx, uploadPath(ctx), retry ? { ...others, [login]: retry } : others);
+  writePrivate(ctx, uploadPath(ctx), retry ? { ...others, [key]: retry } : others);
 }
 
 // --- the worker's lock --------------------------------------------------------------------------------------
