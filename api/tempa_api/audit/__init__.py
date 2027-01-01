@@ -172,11 +172,11 @@ class Action(StrEnum):
     DECISION_TRAIL_READ = "decision_trail.read"
     """An auditor or platform owner read decision trails: the list (its filters and count), one trail's
     metadata, or its transcript (`what`: list, detail, content; session_list, session_detail, session_content
-    for the trails of sessions)."""
+    for the trails of sessions; commit for a commit looked up)."""
     DECISION_TRAIL_PURGE = "decision_trail.purge"
     """The retention purge deleted the tenant's decision trails whose last segment is older than its
     `decision_trail_retention_days`: their ids, repos and pull requests. Or the session trails past theirs
-    (`sessions`: their ids; `unlinked`: how many had no pull request)."""
+    (`sessions`: their ids; `unlinked`: how many had no pull request and no commit)."""
     # The status page's incidents (TEMPA-131): home tenant only.
     INCIDENT_CREATE = "incident.create"
     INCIDENT_UPDATE = "incident.update"

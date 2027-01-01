@@ -20,9 +20,14 @@ from sqlalchemy.orm import Session
 
 from tempa_api import providers
 from tempa_api.config import Settings
-from tempa_api.db.models import DecisionTrail, DecisionTrailSession, DecisionTrailSessionPart
+from tempa_api.db.models import (
+    DecisionTrail,
+    DecisionTrailCommit,
+    DecisionTrailSession,
+    DecisionTrailSessionPart,
+)
 from tempa_api.redaction import redact_jsonl
-from tempa_api.services import decision_trail
+from tempa_api.services import decision_trail, trail_commits
 from tempa_api.services import session_trail as trails
 from tempa_api.services.trail_chain import GENESIS, compress, decompress, digest, sha256
 from tests.auth_helpers import auth, entra_token
@@ -92,6 +97,19 @@ def seed_session_trail(db: Session, tenant: str, user_id: uuid.UUID | None) -> D
     )
     part.hash = digest(part.prev_hash, trails.chained_fields(part))
     db.add(part)
+    link = DecisionTrailCommit(
+        tenant_id=tenant,
+        trail_id=trail.id,
+        position=1,
+        repo="github.com/devleaps/shop",
+        sha="a" * 40,
+        how="tool_call",
+        prev_hash=GENESIS,
+        created_by="seed",
+        created_at=datetime.now(UTC),
+    )
+    link.hash = digest(link.prev_hash, trail_commits.link_fields(link))
+    db.add(link)
     db.flush()
     return trail
 

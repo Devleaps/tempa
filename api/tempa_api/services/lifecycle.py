@@ -50,6 +50,8 @@ from tempa_api.db.models import (
     ConfigVersion,
     DecideTally,
     DecisionTrail,
+    DecisionTrailCommit,
+    DecisionTrailPullCommits,
     DecisionTrailSegment,
     DecisionTrailSession,
     DecisionTrailSessionPart,
@@ -301,6 +303,8 @@ TENANT_TABLES: tuple[TenantTable, ...] = (
     TenantTable(DecisionTrailSegment, lambda t: DecisionTrailSegment.tenant_id == t),
     TenantTable(DecisionTrailSession, lambda t: DecisionTrailSession.tenant_id == t),
     TenantTable(DecisionTrailSessionPart, lambda t: DecisionTrailSessionPart.tenant_id == t),
+    TenantTable(DecisionTrailCommit, lambda t: DecisionTrailCommit.tenant_id == t),
+    TenantTable(DecisionTrailPullCommits, lambda t: DecisionTrailPullCommits.tenant_id == t),
     TenantTable(AuditLog, lambda t: AuditLog.tenant_id == t),
 )
 """Parents before children: the export's order. The delete runs it backwards."""

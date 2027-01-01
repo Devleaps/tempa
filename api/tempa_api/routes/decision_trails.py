@@ -3,8 +3,11 @@
 - `POST /v1/decision-trails`: a device (`tempa login`) stores one segment, for a repo whose node turns
   `decision_trail` on. Redacted again, stored, chained and audited (`decision_trail.capture`); 201, or 200
   when the same content was stored before.
+- `POST /v1/decision-trails/commits`: a device reports the pull request's commits, or what it was merged as.
 - `GET /v1/decision-trails`: the trails' metadata, filtered by repo, pull request or work item.
-- `GET /v1/decision-trails/{id}`: one trail's metadata, its segments' hashes and the chain check.
+- `GET /v1/decision-trails/by-commit/{sha}`: a commit's sessions and pull requests.
+- `GET /v1/decision-trails/{id}`: one trail's metadata, its segments' hashes, its commits with their sessions
+  and the chain checks.
 - `GET /v1/decision-trails/{id}/content`: the transcript, as JSON (every segment with its parsed records:
   the export) or `format=jsonl` (a download).
 
@@ -17,7 +20,7 @@ entitlement every endpoint answers 403 with the plan's message (the home tenant 
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
@@ -30,9 +33,11 @@ from tempa_api.auth.principal import Permission, Principal
 from tempa_api.config import Settings, SettingsDep
 from tempa_api.db import SessionDep
 from tempa_api.services import decision_trail as trails
+from tempa_api.services import trail_commits
 from tempa_api.services.decision_trail import TrailError, Upload
 from tempa_api.services.profiles import NoLiveConfig, NotAPerson, RootOnlyDep, effective_for
 from tempa_api.services.trail_chain import Label, shown, storable
+from tempa_api.services.trail_commits import PullCommits
 
 router = APIRouter(prefix="/v1/decision-trails", tags=["decision trail"])
 
@@ -59,6 +64,33 @@ def _refuse_plan(session: Session, settings: Settings, tenant: str) -> None:
         raise HTTPException(403, access.refusal or "the decision trail is not included")
 
 
+def node_with_trail(
+    session: Session,
+    settings: Settings,
+    principal: Principal,
+    repo: str,
+    harness: str,
+    now: datetime,
+    root_only: bool,
+) -> str | None:
+    """The node the repo belongs to; 409 `trail_off` where it does not turn the decision trail on, 403 without
+    the plan."""
+    off = {"code": "trail_off"}
+    access = providers.active().entitlements.decision_trail(session, settings, principal.tenant_id)
+    if not access.allowed:
+        raise TrailError(403, access.refusal or "the decision trail is not included", off)
+    try:
+        effective = effective_for(session, settings, principal, repo, harness, now, root_only)
+    except NoLiveConfig as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except NotAPerson as exc:
+        raise HTTPException(403, str(exc)) from exc
+    setting = effective.profile.settings.get(SETTING)
+    if setting is None or setting.value is not True:
+        raise TrailError(409, f"the decision trail is off for this repo's node ({effective.node})", off)
+    return effective.node
+
+
 @router.post("", status_code=201)
 def upload_segment(
     body: Upload,
@@ -82,21 +114,13 @@ def upload_segment(
             "split it into several segments",
         )
     now = datetime.now(UTC)
-    try:
-        effective = effective_for(session, settings, principal, body.repo, body.harness, now, root_only)
-    except NoLiveConfig as exc:
-        raise HTTPException(409, str(exc)) from exc
-    except NotAPerson as exc:
-        raise HTTPException(403, str(exc)) from exc
-    setting = effective.profile.settings.get(SETTING)
-    if setting is None or setting.value is not True:
-        raise HTTPException(409, f"the decision trail is off for this repo's node ({effective.node})")
+    node = node_with_trail(session, settings, principal, body.repo, body.harness, now, root_only)
     stored = trails.store(
         session,
         tenant=tenant,
         actor=principal.actor,
         user_id=principal.user_id,
-        node=effective.node,
+        node=node,
         upload=body,
         now=now,
     )
@@ -109,6 +133,31 @@ def upload_segment(
         "segment": trails.segment_json(stored.segment),
         "created": stored.created,
     }
+
+
+@router.post("/commits", status_code=201)
+def upload_pull_commits(
+    body: PullCommits,
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    response: Response,
+    root_only: RootOnlyDep = False,
+) -> dict[str, Any]:
+    """Report the commits of a pull request this person's session is in the trail of (`commits`), or the ones
+    it was merged as (`merged`). 201, or 200 when that was known. 403 for anything but a device token and
+    without the plan; 409 `trail_off`, or `unknown_trail` without a segment of this person."""
+    if principal.via != "device":
+        raise forbidden("commits are reported by the CLI with a device login (tempa login)")
+    now = datetime.now(UTC)
+    node_with_trail(session, settings, principal, body.repo, body.harness, now, root_only)
+    created = trail_commits.store_pull_commits(
+        session, tenant=principal.tenant_id, actor=principal.actor, upload=body, now=now
+    )
+    session.commit()
+    if not created:
+        response.status_code = 200
+    return {"pr_number": body.pr_number, "created": created}
 
 
 def reader(
@@ -182,12 +231,30 @@ def list_trails(
     }
 
 
+@router.get("/by-commit/{sha}")
+def get_by_commit(
+    sha: Annotated[str, Path(pattern=r"^[0-9a-fA-F]{7,64}$")],
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    repo: Annotated[Label, Query(max_length=500)] = None,
+) -> dict[str, Any]:
+    """The commits whose id starts with `sha`, each with the sessions it is linked to (and how that was
+    established) and its pull requests. An empty list: no session and no pull request names it. Audited."""
+    wanted = sha.lower()
+    reader(principal, session, settings, "commit", wanted)
+    found = trail_commits.find(session, principal.tenant_id, wanted, repo, datetime.now(UTC))
+    details = {"what": "commit", "count": len(found)} | ({"repo": repo} if repo else {})
+    audit_read(principal, session, wanted, details)
+    return {"commits": found}
+
+
 @router.get("/{trail_id}")
 def get_trail(
     trail_id: str, principal: PrincipalDep, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
-    """One trail's metadata with its segments (sizes, hashes, `has_content`) and whether its hash chain
-    verifies (`verification`). Never the transcript. Audited."""
+    """One trail's metadata with its segments (sizes, hashes, `has_content`), whether its hash chain verifies
+    (`verification`), and the pull request's commits with their sessions. Never the transcript. Audited."""
     reader(principal, session, settings, "detail", trail_id)
     trail = trails.get(session, principal.tenant_id, trail_id)
     rows = trails.segments(session, trail, content=True)
@@ -195,6 +262,7 @@ def get_trail(
     answer = trails.trail_json(session, trail, days) | {
         "segment_list": [trails.segment_json(row) for row in rows],
         "verification": trails.verify(rows).json(),
+        "commits": trail_commits.pull_request_commits(session, trail, datetime.now(UTC)),
     }
     audit_read(
         principal,

@@ -1937,3 +1937,94 @@ class DecisionTrailSessionPart(Base):
     hash: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
+
+
+DECISION_TRAIL_LINK_WAYS = ("tool_call", "content", "same_change")
+"""How a session was linked to a commit: a tool call of the session made it, it holds a file exactly as the
+session left it, or it is the same change as a commit that is linked (rebased, cherry-picked)."""
+DECISION_TRAIL_MERGE_WAYS = ("merge", "squash", "rebase")
+
+
+class DecisionTrailCommit(Base):
+    """A session's link to a commit (migration 0069), reported by the developer's machine. Chained per session
+    in the order of arrival (`position`). Never updated (a trigger refuses it)."""
+
+    __tablename__ = "decision_trail_commits"
+    __table_args__ = (
+        UniqueConstraint("trail_id", "repo", "sha", "how", name="uq_decision_trail_commits_link"),
+        UniqueConstraint("trail_id", "position", name="uq_decision_trail_commits_position"),
+        CheckConstraint(_in("how", DECISION_TRAIL_LINK_WAYS), name="ck_decision_trail_commits_how"),
+        Index(
+            "ix_decision_trail_commits_sha",
+            "tenant_id",
+            "sha",
+            postgresql_ops={"sha": "varchar_pattern_ops"},
+        ),
+        Index("ix_decision_trail_commits_patch", "tenant_id", "patch_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    trail_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("decision_trail_sessions.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    repo: Mapped[str] = mapped_column(Text)
+    """The commit's repo (`normalize_remote`), which can be another one than the session started in."""
+    sha: Mapped[str] = mapped_column(String(64))
+    branch: Mapped[str | None] = mapped_column(Text)
+    how: Mapped[str] = mapped_column(String(16))
+    source_sha: Mapped[str | None] = mapped_column(String(64))
+    """`same_change`: the linked commit that has the same change."""
+    patch_id: Mapped[str | None] = mapped_column(String(64))
+    """`git patch-id` of the commit's change; null for a merge or an empty commit."""
+    files_matched: Mapped[int | None] = mapped_column(Integer)
+    """`content`: how many of the commit's files are exactly as the session left them."""
+    files_changed: Mapped[int | None] = mapped_column(Integer)
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+
+class DecisionTrailPullCommits(Base):
+    """What is known of a pull request's commits (migration 0069): the commits on its branch at one moment
+    (`commits`; the last such row counts), or the commits it was merged as (`merged`). Chained per pull
+    request. Never updated (a trigger refuses it)."""
+
+    __tablename__ = "decision_trail_pull_commits"
+    __table_args__ = (
+        UniqueConstraint("trail_id", "position", name="uq_decision_trail_pull_commits_position"),
+        CheckConstraint(
+            _in("kind", ("commits", "merged")),
+            name="ck_decision_trail_pull_commits_kind",
+        ),
+        CheckConstraint(
+            "(kind = 'merged') = (how IS NOT NULL)", name="ck_decision_trail_pull_commits_merged"
+        ),
+        CheckConstraint(_in("how", DECISION_TRAIL_MERGE_WAYS), name="ck_decision_trail_pull_commits_how"),
+        Index(
+            "ix_decision_trail_pull_commits_commits",
+            "commits",
+            postgresql_using="gin",
+            postgresql_ops={"commits": "jsonb_path_ops"},
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    trail_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("decision_trails.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))
+    head_sha: Mapped[str] = mapped_column(String(64))
+    """The pull request's last commit."""
+    base: Mapped[str | None] = mapped_column(Text)
+    """The branch the commits were counted from."""
+    how: Mapped[str | None] = mapped_column(String(16))
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    """There are more commits than one report carries."""
+    commits: Mapped[list[Any]] = mapped_column(JSONB)
+    """`{sha, patch_id, merge, committed_at}`, oldest first; of a `merged` row `{sha, source_sha}`."""
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()

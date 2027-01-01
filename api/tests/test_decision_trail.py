@@ -21,8 +21,15 @@ from sqlalchemy.orm import Session
 from tempa_api.auth.principal import DEVICE_WITHHELD, ROLE_PERMISSIONS, TENANT_NODE_ONLY, Permission
 from tempa_api.auth.tokens import issue_access_token
 from tempa_api.config import Settings
-from tempa_api.db.models import AuditLog, DecisionTrail, DecisionTrailSegment, Device
+from tempa_api.db.models import (
+    AuditLog,
+    DecisionTrail,
+    DecisionTrailPullCommits,
+    DecisionTrailSegment,
+    Device,
+)
 from tempa_api.services import decision_trail as trails
+from tempa_api.services import trail_commits
 from tests.auth_helpers import auth, entra_token
 from tests.conftest import CONFIG_FIXTURE, publish_config
 from tests.test_mcp_server import call
@@ -79,6 +86,19 @@ def seed_trail(db: Session, tenant: str, user_id: uuid.UUID | None) -> DecisionT
     )
     segment.hash = trails.digest(segment.prev_hash, trails.chained_fields(segment))
     db.add(segment)
+    commits = DecisionTrailPullCommits(
+        tenant_id=tenant,
+        trail_id=trail.id,
+        position=1,
+        kind="commits",
+        head_sha="a" * 40,
+        commits=[{"sha": "a" * 40, "patch_id": None, "merge": False, "committed_at": None}],
+        prev_hash=trails.GENESIS,
+        created_by="seed",
+        created_at=datetime.now(UTC),
+    )
+    commits.hash = trails.digest(commits.prev_hash, trail_commits.pull_fields(commits))
+    db.add(commits)
     db.flush()
     return trail
 
