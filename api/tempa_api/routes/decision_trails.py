@@ -8,6 +8,8 @@
 - `GET /v1/decision-trails/by-commit/{sha}`: a commit's sessions and pull requests.
 - `GET /v1/decision-trails/{id}`: one trail's metadata, its segments' hashes, its commits with their sessions
   and the chain checks.
+- `GET /v1/decision-trails/{id}/timeline`: what happened, entry by entry in order of time, across every
+  session; `/timeline/export` all of it as a file, `/timeline/{entry}` one entry with its original record.
 - `GET /v1/decision-trails/{id}/content`: the transcript, as JSON (every segment with its parsed records:
   the export) or `format=jsonl` (a download).
 
@@ -24,7 +26,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from tempa_api import audit, providers
@@ -33,15 +35,19 @@ from tempa_api.auth.principal import Permission, Principal
 from tempa_api.config import Settings, SettingsDep
 from tempa_api.db import SessionDep
 from tempa_api.services import decision_trail as trails
-from tempa_api.services import trail_commits
+from tempa_api.services import trail_commits, trail_timeline, trail_timeline_export
 from tempa_api.services.decision_trail import TrailError, Upload
 from tempa_api.services.profiles import NoLiveConfig, NotAPerson, RootOnlyDep, effective_for
 from tempa_api.services.trail_chain import Label, shown, storable
 from tempa_api.services.trail_commits import PullCommits
+from tempa_api.services.trail_entries import Kind
 
 router = APIRouter(prefix="/v1/decision-trails", tags=["decision trail"])
 
 SETTING = providers.DECISION_TRAIL
+SHA = r"^[0-9a-fA-F]{7,64}$"
+ENTRY = r"^[a-z]+(\.[a-z0-9_-]{1,64}){1,4}$"
+"""An entry's id in a timeline (`services.trail_timeline`)."""
 
 
 def trail_error(_: Request, exc: Exception) -> Response:
@@ -233,7 +239,7 @@ def list_trails(
 
 @router.get("/by-commit/{sha}")
 def get_by_commit(
-    sha: Annotated[str, Path(pattern=r"^[0-9a-fA-F]{7,64}$")],
+    sha: Annotated[str, Path(pattern=SHA)],
     principal: PrincipalDep,
     session: SessionDep,
     settings: SettingsDep,
@@ -270,6 +276,91 @@ def get_trail(
         str(trail.id),
         {"what": "detail", "repo": trail.repo, "pr_number": trail.pr_number},
     )
+    return answer
+
+
+@router.get("/{trail_id}/timeline")
+def get_timeline(
+    trail_id: str,
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    kind: Annotated[list[Kind] | None, Query()] = None,
+    session_key: Annotated[Label, Query(alias="session", max_length=100)] = None,
+    commit: Annotated[str | None, Query(pattern=SHA)] = None,
+    after: Annotated[int, Query(ge=0, le=100_000_000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=trail_timeline.MAX_PAGE)] = 100,
+) -> dict[str, Any]:
+    """A page of the pull request's timeline, oldest first: prompts, answers, recorded reasoning, questions,
+    edits, commands with their result, Tempa's decisions, commits, pushes, check results, declarations, the
+    merge, and what is missing. Filter by `kind` (repeatable), `session` (a `key` of `sessions`) and `commit`
+    (the work of its sessions since their commit before it). Long texts are cut (`length` is the full
+    length); `/timeline/{entry}` has them in full. Audited."""
+    reader(principal, session, settings, "timeline", trail_id)
+    trail = trails.get(session, principal.tenant_id, trail_id)
+    now = datetime.now(UTC)
+    filters = trail_timeline.Filters(frozenset(kind or ()), session_key, commit, after, limit)
+    days = trails.retention_days(session, settings, principal.tenant_id)
+    answer = {"trail": trails.trail_json(session, trail, days)} | trail_timeline.page_json(
+        trail_timeline.of_pull_request(session, trail, now), filters
+    )
+    asked = {"commit": commit, "session": session_key, "after": after}
+    details = {"what": "timeline", "repo": trail.repo, "pr_number": trail.pr_number}
+    audit_read(principal, session, str(trail.id), details | {k: v for k, v in asked.items() if v})
+    return answer
+
+
+@router.get("/{trail_id}/timeline/export", response_model=None)
+def export_timeline(
+    trail_id: str,
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    format: Literal["json", "text"] = "json",  # noqa: A002 - the query parameter's name
+) -> Response:
+    """The whole timeline as a download, every text in full, with the hashes to check it against the stored
+    trail: `json` (default) as data, `text` to read. Audited."""
+    reader(principal, session, settings, "timeline_export", trail_id)
+    trail = trails.get(session, principal.tenant_id, trail_id)
+    now = datetime.now(UTC)
+    timeline = trail_timeline.of_pull_request(session, trail, now, None)
+    about = trails.trail_json(session, trail, trails.retention_days(session, settings, principal.tenant_id))
+    hashes = trail_timeline_export.stored_hashes(session, trail, timeline)
+    details = {
+        "what": "timeline_export",
+        "format": format,
+        "repo": trail.repo,
+        "pr_number": trail.pr_number,
+    }
+    name = f"timeline-{trail.repo.rsplit('/', 1)[-1]}-{trail.pr_number}"
+    audit_read(principal, session, str(trail.id), details)
+    if format == "text":
+        return StreamingResponse(
+            trail_timeline_export.as_text(about, timeline, hashes, now),
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}.txt"'},
+        )
+    return JSONResponse(
+        trail_timeline_export.as_data(about, timeline, hashes, now),
+        headers={"Content-Disposition": f'attachment; filename="{name}.json"'},
+    )
+
+
+@router.get("/{trail_id}/timeline/{entry_id}")
+def get_timeline_entry(
+    trail_id: str,
+    entry_id: Annotated[str, Path(pattern=ENTRY)],
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    """One entry of the timeline in full, with the stored records it was read from and their hashes. 404 when
+    the timeline has no such entry. Audited."""
+    reader(principal, session, settings, "timeline_entry", trail_id)
+    trail = trails.get(session, principal.tenant_id, trail_id)
+    answer = trail_timeline.open_entry(session, principal.tenant_id, trail, entry_id, datetime.now(UTC))
+    details = {"what": "timeline_entry", "entry": entry_id, "repo": trail.repo, "pr_number": trail.pr_number}
+    audit_read(principal, session, str(trail.id), details)
     return answer
 
 

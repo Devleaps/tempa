@@ -125,6 +125,8 @@ READ_TOOLS = {
     "get_privacy",  # what the tenant's telemetry keeps per node (TEMPA-292)
     "list_decision_trails",  # the decision trails (#678); audited
     "get_decision_trail",
+    "get_trail_timeline",
+    "export_trail_timeline",
     "list_session_trails",  # and those of every session; audited
     "find_commit_trail",  # from a commit to its sessions; audited
     "list_trail_checks",  # the check on pull requests
@@ -573,6 +575,11 @@ PARITY = {
     "GET /v1/decision-trails": "list_decision_trails",
     "GET /v1/decision-trails/{id}": "get_decision_trail",
     "GET /v1/decision-trails/{id}/content": "get_decision_trail",
+    "GET /v1/decision-trails/{id}/timeline": "get_trail_timeline",
+    "GET /v1/decision-trails/{id}/timeline/{entry}": "get_trail_timeline",
+    "GET /v1/decision-trails/{id}/timeline/export": "export_trail_timeline",
+    "GET /v1/session-trails/{id}/timeline": "get_trail_timeline",
+    "GET /v1/session-trails/{id}/timeline/{entry}": "get_trail_timeline",
     # The trails of whole sessions; the JSONL download streams through /api/evidence/session-trail.
     "GET /v1/decision-trails/by-commit/{sha}": "find_commit_trail",
     "GET /v1/session-trails": "list_session_trails",
