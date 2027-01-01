@@ -5,6 +5,7 @@
 // - sessions/<session>.json: how far each session was read. Written by the worker (`tempa trail upload`) alone.
 // - parts/<session>/<login>/<seq>-<time>-<c|m>.json: the numbered parts the server has not confirmed yet; `c`
 //   holds content, `m` a marker (a gap or the end).
+// - reports/: links to commits and pull requests' commits that still have to be sent (reports.ts).
 // - worker.<n>: the worker's lock. upload.json: when to try again. dropped.json: what was given up.
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import { join } from "node:path";
 import type { Context } from "../context.js";
 import { ensurePrivateDir, readJsonLenient, writeJsonAtomic } from "../fsutil.js";
 import type { RepoLogin } from "../tenants.js";
+import type { SessionWork } from "./commits.js";
 
 /** The queue's limits: beyond either, the oldest content goes first and a gap takes its number. */
 export const MAX_QUEUE_BYTES = 100 * 1024 * 1024;
@@ -90,6 +92,8 @@ export interface Track {
   secret_ids: string[];
   /** The subagents by their transcript, for the parts that hold it. */
   agents: Record<string, { id: string; type?: string }>;
+  /** What it did that commits can be linked to. */
+  work?: SessionWork;
   place: Place;
 }
 

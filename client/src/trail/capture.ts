@@ -1,8 +1,8 @@
 // The decision trail (#678, docs/telemetry.md "Decision trail"): the agent's complete history for every pull
 // request it creates, uploaded to tempa-api as evidence.
 //
-// The hook only notices (PostToolUse of `gh pr create`, a GitHub MCP `create_pull_request`, or a later `git push`
-// to a pull request's branch) and queues a job: no network and no transcript reading on the tool call's path. A
+// The hook only notices (PostToolUse of `gh pr create` or `az repos pr create`, an MCP `create_pull_request`, or a
+// later `git push` to a pull request's branch) and queues a job: no network and no transcript reading on the tool call's path. A
 // detached `tempa trail upload` reads the transcript (the harness's `transcript_path`, JSONL), redacts it, and
 // uploads the lines since the last segment, at most MAX_UPLOAD_BYTES per request. Everything fails open: a failed
 // upload is dropped, and the next push sends what it missed.
@@ -31,7 +31,13 @@ import { MAX_PART_AGE_MS, loginId, uploadOf } from "./store.js";
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 /** How long `tempa trail upload` waits before reading, so the harness has written the tool's result. */
 export const SETTLE_MS = 3000;
-const PR_URL = /https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/(\d+)/g;
+const PR_URL =
+  /https:\/\/(?:github\.com\/[\w.-]+\/[\w.-]+\/pull|(?:dev\.azure\.com\/[\w.%-]+|[\w-]+\.visualstudio\.com)\/(?:[\w.%-]+\/){1,2}_git\/[\w.%-]+\/pullrequest)\/(\d+)/gi;
+/** Azure DevOps answers a new pull request as JSON (also as JSON in a string), and names its page nowhere in it. */
+const AZURE_PR_ID = /\\*"pullRequestId\\*"\s*:\s*(\d+)/;
+const AZURE_REPO = /^dev\.azure\.com\//;
+/** The option that names the branch a pull request goes to: `gh pr create`, `az repos pr create`. */
+const BASE_OPTION = /\s(?:--base|-B|--target-branch|-t)(?:\s+|=)["']?([^\s"';&|]+)/;
 
 export interface PullRequestRef {
   number: number;
@@ -50,15 +56,34 @@ function commandOf(tool: NormalisedTool): string {
   return typeof command === "string" ? command : "";
 }
 
-/** The pull request a tool call created, from its output; undefined when it created none. Pure. */
-export function createdPullRequest(tool: NormalisedTool, response: unknown): PullRequestRef | undefined {
+/**
+ * The pull request a tool call created, from its output; undefined when it created none. `repo` is the normalised
+ * remote, which gives an Azure DevOps pull request its address. Pure.
+ */
+export function createdPullRequest(
+  tool: NormalisedTool,
+  response: unknown,
+  repo: string | null = null,
+): PullRequestRef | undefined {
   const creates =
-    (tool.kind === "shell" && /\bgh\s+pr\s+create\b/.test(commandOf(tool))) ||
+    (tool.kind === "shell" && /\bgh\s+pr\s+create\b|\baz\s+repos\s+pr\s+create\b/.test(commandOf(tool))) ||
     /(?:^|_)create_pull_request$/i.test(tool.name);
   if (!creates || response === undefined || response === null) return undefined;
   const text = typeof response === "string" ? response : JSON.stringify(response);
   const found = [...text.matchAll(PR_URL)].at(-1);
-  return found ? { number: Number(found[1]), url: found[0] } : undefined;
+  if (found) return { number: Number(found[1]), url: found[0] };
+  const id = repo && AZURE_REPO.test(repo) ? AZURE_PR_ID.exec(text)?.[1] : undefined;
+  return id ? { number: Number(id), url: `https://${repo}/pullrequest/${id}` } : undefined;
+}
+
+/** The branch the new pull request goes to, where the call names it. Pure. */
+export function baseBranch(tool: NormalisedTool): string | undefined {
+  const input = (tool.input ?? {}) as Record<string, unknown>;
+  const named =
+    tool.kind === "shell"
+      ? BASE_OPTION.exec(commandOf(tool))?.[1]
+      : [input.base, input.targetRefName].find((value) => typeof value === "string");
+  return typeof named === "string" ? named.replace(/^refs\/heads\//, "") : undefined;
 }
 
 /** Whether a tool call pushes (`git push`). Pure. */
@@ -75,9 +100,19 @@ export interface TrailPullRequest {
   url: string;
   branch: string | null;
   sent: number;
+  /** What its commits are looked up with (pulls.ts); absent for one an older CLI noticed. */
+  about?: { root: string; repo: string; login: RepoLogin; harness: string; base?: string };
+  /** The last commit reported, where its branch started, and the base branch's commit it was looked for up to. */
+  head?: string;
+  start?: string;
+  checked?: string;
+  /** What it was merged as is known: nothing is left to look for. */
+  merged?: boolean;
 }
 
 interface TrailState {
+  /** The session; absent in a state an older CLI wrote. */
+  session_id?: string;
   prs: TrailPullRequest[];
 }
 
@@ -95,6 +130,7 @@ export interface TrailJob {
   profile_version: string;
   work_item?: string;
   pr?: PullRequestRef;
+  base?: string;
   login: RepoLogin;
   queued_at: string;
 }
@@ -116,8 +152,23 @@ export function readTrailState(ctx: Context, sessionId: string): TrailState {
   return readJsonLenient<TrailState>(statePath(ctx, sessionId)) ?? { prs: [] };
 }
 
-function writeTrailState(ctx: Context, sessionId: string, state: TrailState): void {
-  writeJsonAtomic(statePath(ctx, sessionId), state, { dirMode: 0o700 });
+export function writeTrailState(ctx: Context, sessionId: string, state: TrailState): void {
+  writeJsonAtomic(statePath(ctx, sessionId), { ...state, session_id: sessionId }, { dirMode: 0o700 });
+}
+
+/** The sessions on this machine that created a pull request. */
+export function trailStates(ctx: Context): { session: string; state: TrailState }[] {
+  let names: string[];
+  try {
+    names = readdirSync(trailDir(ctx));
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    if (!/^[0-9a-f]{32}\.json$/.test(name)) return [];
+    const state = readJsonLenient<TrailState>(join(trailDir(ctx), name));
+    return state?.session_id && state.prs.length ? [{ session: state.session_id, state }] : [];
+  });
 }
 
 /** Whether this session created a pull request on `branch` of `repoKey` (so a push to it appends). */
@@ -188,12 +239,13 @@ export function noticeToolCall(
     if (!trailEnabled(profile) || !profile || !login || !repo.remote || !transcript) return undefined;
     // Appending per push needs a transcript in lines (Claude Code, Codex): not a JSON document (Gemini CLI).
     if (!/\.jsonl$/i.test(transcript)) return undefined;
-    const pr = createdPullRequest(tool, payload.tool_response);
+    const pr = createdPullRequest(tool, payload.tool_response, repo.repo);
     if (!pr && !pushes(tool)) return undefined;
     const root = repo.git?.root ?? repo.dir;
     const branch = currentBranch(root) ?? null;
     if (!pr && !hasPullRequestOn(ctx, payload.session_id, repo.repo, branch)) return undefined;
     const work = readSession(ctx, payload.session_id).work?.key;
+    const base = pr && baseBranch(tool);
     const job: TrailJob = {
       trigger: pr ? "pull_request" : "push",
       session_id: payload.session_id,
@@ -206,6 +258,7 @@ export function noticeToolCall(
       profile_version: profile.version,
       ...(work ? { work_item: work } : {}),
       ...(pr ? { pr } : {}),
+      ...(base ? { base } : {}),
       login,
       queued_at: new Date(ctx.now()).toISOString(),
     };
@@ -312,6 +365,14 @@ async function send(ctx: Context, job: TrailJob, pr: TrailPullRequest, lines: st
   await post(ctx, { path: "/decision-trails", login: job.login, body });
 }
 
+const aboutOf = (job: TrailJob): NonNullable<TrailPullRequest["about"]> => ({
+  root: job.root,
+  repo: job.repo,
+  login: job.login,
+  harness: job.harness,
+  ...(job.base ? { base: job.base } : {}),
+});
+
 /** The session's pull requests this job uploads for, the pull request it created added to the state. */
 function targets(state: TrailState, job: TrailJob): TrailPullRequest[] {
   if (job.trigger === "pull_request" && job.pr) {
@@ -323,6 +384,7 @@ function targets(state: TrailState, job: TrailJob): TrailPullRequest[] {
       url: job.pr.url,
       branch: job.branch,
       sent: 0,
+      about: aboutOf(job),
     };
     state.prs.push(created);
     return [created];
@@ -334,6 +396,7 @@ function targets(state: TrailState, job: TrailJob): TrailPullRequest[] {
 export async function uploadJob(ctx: Context, job: TrailJob): Promise<void> {
   const state = readTrailState(ctx, job.session_id);
   const prs = targets(state, job);
+  for (const pr of prs) pr.about ??= aboutOf(job);
   writeTrailState(ctx, job.session_id, state);
   if (!prs.length) return;
   const data = readFileSync(job.transcript_path);
