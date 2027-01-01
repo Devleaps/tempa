@@ -10,6 +10,7 @@ import {
   type TrailVerification,
   timeline,
 } from "./decision-trail";
+import type { SessionCommit } from "./trail-commits";
 
 export type SessionStatus = "complete" | "incomplete" | "in_progress";
 
@@ -32,7 +33,7 @@ export interface SessionTrail {
   gaps: number;
   size_bytes: number;
   has_content: boolean;
-  /** Belongs to a pull request, so it is kept as long as that trail. */
+  /** Belongs to a pull request or made a commit, so it is kept as long as a pull request's trail. */
   linked: boolean;
   created_at: string;
   updated_at: string;
@@ -67,6 +68,9 @@ export interface SessionTrailDetail extends SessionTrail {
   missing_parts: [number, number][];
   pull_requests: (Pick<DecisionTrail, "repo" | "pr_number" | "pr_url"> & { trail_id: string })[];
   verification: TrailVerification;
+  /** Absent from an API that does not link sessions to commits yet. */
+  commits?: SessionCommit[];
+  commits_verification?: TrailVerification;
 }
 
 export interface SessionTrailContent extends SessionTrail {

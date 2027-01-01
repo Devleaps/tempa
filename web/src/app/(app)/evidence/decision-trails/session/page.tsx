@@ -7,6 +7,7 @@ import { TrailTimeline } from "@/components/decision-trail";
 import { PlanHint } from "@/components/decision-trail-plan";
 import { NoAccess } from "@/components/no-access";
 import { StatusBadge } from "@/components/session-trail";
+import { SessionCommitTable } from "@/components/trail-commits";
 import {
   Badge,
   Card,
@@ -216,6 +217,22 @@ export default async function SessionTrailPage({
         >
           <Facts trail={trail} />
         </Card>
+        {trail.commits ? (
+          <Card
+            title="Commits"
+            description="Reported by the developer's computer from git's own records"
+            actions={
+              trail.commits_verification && !trail.commits_verification.ok ? (
+                <Badge tone="err">
+                  hash chain broken at record {trail.commits_verification.broken_at}:{" "}
+                  {trail.commits_verification.reason}
+                </Badge>
+              ) : undefined
+            }
+          >
+            <SessionCommitTable commits={trail.commits} />
+          </Card>
+        ) : null}
         <Card title="Parts" description="One or more per turn, numbered by the CLI in the session's order">
           <Parts parts={trail.part_list} />
         </Card>

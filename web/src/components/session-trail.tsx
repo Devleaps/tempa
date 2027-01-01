@@ -34,7 +34,7 @@ export function SessionTable({ sessions }: { sessions: SessionTrail[] }) {
           <th className={th}>Status</th>
           <th className={th}>Last capture</th>
           <th className={`${th} text-right`}>Size</th>
-          <th className={th}>Pull request</th>
+          <th className={th}>Commit or pull request</th>
           <th className={th}>Kept until</th>
         </tr>
       </thead>
