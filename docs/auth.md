@@ -1338,6 +1338,7 @@ columns.
 |------|-------|----------|
 | `git_token` (or `git_token:<label>`) | `{"value": "<token>"}` | reading the tenant's config repo: a `github` source's GitHub client, or a `git` source's HTTPS token (TEMPA-079, [config.md](config.md#git-sources-any-git-url-tempa-079)) |
 | `git_ssh_key` (or `:<label>`) | `{"value": "<OpenSSH or PEM private key>"}`, or generated | a read-only deploy key for a `git` source's SSH URL (TEMPA-079) |
+| `pull_request_token:<organisation>` | `{"value": "<token>"}` | the decision trail check on that Azure DevOps organisation's pull requests ([trail-check.md](trail-check.md)): scopes Code (read) and Code (status) |
 | `webhook_secret` | `{"value": "<at least 16 characters>"}` | verifying the tenant's config webhooks: GitHub's signature, and the generic `POST /v1/config/webhook/git/{tenant}` (TEMPA-079) |
 | `mcp_credential:<endpoint>` | `{"headers": {"Authorization": "Bearer …"}, "origin": "https://mcp.example.com"}` | the headers `POST /v1/mcp/session` hands the local `tempa mcp` proxy for that endpoint, only while its url is on `origin` (TEMPA-220; left out: the origin of the endpoint's url when the secret is set) |
 | `audit_webhook_secret` | `{"value": "<at least 16 characters>"}` | signing the audit log forwarded to a webhook (TEMPA-133, [audit.md](audit.md#forwarding-tempa-133)) |
