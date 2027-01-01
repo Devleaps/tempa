@@ -42,7 +42,8 @@
 # 0.1.13: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.13.
 # 0.1.14: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.14.
 # Session trails: hooks/hooks.json changed on purpose: SubagentStop, so a subagent's own transcript is kept too.
-100644 064072b1470d6e8a1b4ed6809d9931c3d6b2911b .claude-plugin/plugin.json
+# 0.1.15: .claude-plugin/plugin.json changed on purpose: the version, for the CLI release cli-v0.1.15.
+100644 c8a202f781ad85e8b206d0b01c3aeda24ab164ae .claude-plugin/plugin.json
 100644 98536441e46dc35a6c2f217d57e8101d7cc2b1ed .mcp.json
 100755 0bef57d850d2f4354bfcff7da2ccf4229a6a60fb bin/tempa-launch
 100644 56fb5828175d824f7361dc57227a5257b394a723 bin/tempa-launch.cmd
