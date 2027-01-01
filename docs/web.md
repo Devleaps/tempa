@@ -90,7 +90,7 @@ slots ([modules.md](modules.md#slots-in-the-cores-pages)). The
 the whole tenant, `evidence.read` on the tenant node; with *Download DPIA starter*, TEMPA-293,
 the evidence module's documentation), **Audit log** (`/evidence/audit`, `audit.read`),
 **Decision trails** (`/evidence/decision-trails`, for platform owners and auditors of the whole tenant,
-`decision_trail.read` on the tenant node; [telemetry.md](telemetry.md))
+`decision_trail.read` on the tenant node; also finds the sessions of a commit; [telemetry.md](telemetry.md))
 and **Privacy** (`/evidence/privacy`, as the report); a node admin or an auditor of an opco or team sees the
 audit log only. Last,
 everyone signed in gets the **Me** group (TEMPA-277), in the side menu and in the phone-width drawer alike:
