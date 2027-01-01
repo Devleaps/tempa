@@ -58,7 +58,12 @@ describe("the grouped side menu (gap audit 5.4, #620)", () => {
       "/config",
     ]);
     expect(under(html, "Insights")).toEqual(["/insights", "/insights/work"]);
-    expect(under(html, "Evidence")).toEqual(["/evidence/audit", "/evidence/privacy", "/evidence"]);
+    expect(under(html, "Evidence")).toEqual([
+      "/evidence/audit",
+      "/evidence/decision-trails",
+      "/evidence/privacy",
+      "/evidence",
+    ]);
     expect(under(html, "Admin")).toEqual(["/settings"]);
     expect(html).toContain("Teams and repos");
     expect(html).toContain("Standards and skills");
@@ -111,12 +116,17 @@ describe("the grouped side menu (gap audit 5.4, #620)", () => {
     expect(none).not.toContain(" open</span>");
   });
 
-  it("puts the evidence report, the audit log and Privacy under Evidence, before Me (TEMPA-288)", () => {
+  it("puts the evidence report, the audit log, the decision trails and Privacy under Evidence, before Me (TEMPA-288)", () => {
     const auditor: RoleBinding[] = [{ role: "auditor", path: "devleaps", node: "devleaps" }];
     const html = renderToStaticMarkup(
       <NavLinks items={navFor(auditor, false, EVIDENCE_MODULE)} current="/evidence" />,
     );
-    expect(under(html, "Evidence")).toEqual(["/evidence/audit", "/evidence/privacy", "/evidence"]);
+    expect(under(html, "Evidence")).toEqual([
+      "/evidence/audit",
+      "/evidence/decision-trails",
+      "/evidence/privacy",
+      "/evidence",
+    ]);
     expect(html.split(">Evidence</p>")[1]).toMatch(/aria-current="page"[^>]*>.*Evidence report/);
     expect(headings(html).slice(-2)).toEqual(["Evidence", "Me"]);
     expect(renderToStaticMarkup(<NavLinks items={navFor(developer)} current="/" />)).not.toContain(

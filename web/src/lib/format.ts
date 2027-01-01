@@ -68,6 +68,11 @@ export function formatNumber(n: number): string {
   return new Intl.NumberFormat("en-GB").format(n);
 }
 
+/** "1 session", "2 sessions". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`;
+}
+
 /** `YYYY-MM-DD` of a Date in UTC, for date inputs. */
 export function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10);

@@ -13,11 +13,12 @@ import type {
 import { AUDIT_ACTION_GROUPS, auditHref, chainStatus } from "./audit";
 import { dashboardHref, deltaText, rateDelta } from "./dashboard";
 import { type EvidenceSectionName, SECTION_TITLES } from "./evidence";
-import { formatDateTime, formatNumber, formatPercent } from "./format";
+import { formatDateTime, formatNumber, formatPercent, plural } from "./format";
 import {
   AUDIT_HREF,
   CHANGES_HREF,
   CONTEXT_HREF,
+  DECISION_TRAILS_HREF,
   DEVICES_HREF,
   EVIDENCE_HREF,
   EXCEPTIONS_HREF,
@@ -39,6 +40,8 @@ export const BLURBS: Record<string, string> = {
   [WORK_HREF]: "Who works on which issue right now, in which step, and what was delivered.",
   [EVIDENCE_HREF]:
     "The evidence report on AI use and governance for a period, to print: guardrails, decisions, changes.",
+  [DECISION_TRAILS_HREF]:
+    "What coding agents did, per session and pull request: prompts, answers and tool calls, and what is missing.",
   [PRIVACY_HREF]:
     "What your telemetry keeps per node: prompt text and tool details, names on the work board, retention.",
   [AUDIT_HREF]: "Every change and sign-in, append-only and hash-chained.",
@@ -85,8 +88,6 @@ export interface TileGroup {
   title: string;
   tiles: Tile[];
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
 /** A KPI on Insights, for the node of the team hub when there is one. */
 const insightsAt = (node: string | undefined, anchor: string) =>

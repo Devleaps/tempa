@@ -37,10 +37,14 @@ describe("the timeline of a session's trail", () => {
     });
     expect(entries.map((e) => [e.kind, e.text, e.agent])).toEqual([
       ["prompt", "part 1", undefined],
-      ["missing", "Not here: dropped: it waited too long on the developer's computer", undefined],
-      ["missing", "Part 3 to 4 never arrived", undefined],
+      ["missing", "Not here: it waited too long on the developer's computer", undefined],
+      ["missing", "Parts 3 to 4 never arrived", undefined],
       ["prompt", "part 5", "Explore"],
     ]);
+  });
+
+  it("names a single part that never arrived", () => {
+    expect(sessionTimeline({ part_list: [part(2)] })[0]?.text).toBe("Part 1 never arrived");
   });
 
   it("does not call the parts of an earlier page missing", () => {

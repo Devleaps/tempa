@@ -93,8 +93,8 @@ const REASONS: Record<string, string> = {
   before_capture: "written before the trail was on",
   turned_off: "written while the trail was off",
   other_login: "written under another Tempa login",
-  queue_size: "dropped: too much waited on the developer's computer",
-  queue_age: "dropped: it waited too long on the developer's computer",
+  queue_size: "too much waited on the developer's computer",
+  queue_age: "it waited too long on the developer's computer",
   line_too_long: "one line was too long to upload",
   transcript_replaced: "the transcript was cut off or replaced",
   transcript_missing: "the transcript was gone when the session ended",
@@ -117,8 +117,9 @@ export function sessionTimeline(content: Pick<SessionTrailContent, "part_list">,
   const segments: TimelineSegment[] = [];
   for (const part of content.part_list) {
     if (part.seq > expected) {
-      const range = missingLabel([[expected, part.seq - 1]]);
-      segments.push({ seq: expected, records: [], missing: `Part ${range} never arrived` });
+      const last = part.seq - 1;
+      const parts = `${last > expected ? "Parts" : "Part"} ${missingLabel([[expected, last]])}`;
+      segments.push({ seq: expected, records: [], missing: `${parts} never arrived` });
     }
     expected = part.seq + 1;
     segments.push({
