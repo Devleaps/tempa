@@ -9,6 +9,13 @@ import type { AskDraftRequest, AskDraftResult, AsksReport } from "./asks";
 import type { Branding, BrandingChange, BrandingPreview, TenantBranding } from "./branding";
 import type { DecisionTrailContent, DecisionTrailDetail, DecisionTrailList } from "./decision-trail";
 import type { SessionTrailContent, SessionTrailDetail, SessionTrailList } from "./session-trail";
+import type {
+  DeclarationBody,
+  GitConnectionBody,
+  GitConnectionList,
+  TrailCheckDetail,
+  TrailCheckList,
+} from "./trail-checks";
 import type { FoundCommit } from "./trail-commits";
 import type { Guardrails } from "./guardrails";
 import type { TenantPrivacy } from "./privacy";
@@ -493,6 +500,42 @@ export const API_CALLS = {
     method: "GET",
     path: "/v1/decision-trails/by-commit/{sha}",
     purpose: "the sessions and pull requests of a commit",
+  },
+  // The decision trail check on pull requests (docs/trail-check.md); the connections before `{id}`.
+  trailChecks: {
+    method: "GET",
+    path: "/v1/trail-checks",
+    purpose: "the checked pull requests and the repos the check applies to",
+  },
+  gitConnections: {
+    method: "GET",
+    path: "/v1/trail-checks/connections",
+    purpose: "the Git hosts whose pull requests are checked, and how the last look went",
+    browser: true,
+  },
+  setGitConnection: {
+    method: "PUT",
+    path: "/v1/trail-checks/connections",
+    purpose: "connect an organisation, pause or resume it",
+    browser: true,
+  },
+  removeGitConnection: {
+    method: "DELETE",
+    path: "/v1/trail-checks/connections/{id}",
+    purpose: "stop checking an organisation's pull requests",
+    browser: true,
+  },
+  trailCheck: {
+    method: "GET",
+    path: "/v1/trail-checks/{id}",
+    purpose: "one pull request's check: what every commit rests on",
+    browser: true,
+  },
+  declareCommits: {
+    method: "POST",
+    path: "/v1/trail-checks/{id}/declarations",
+    purpose: "declare commits that have no decision trail; a person only, never an agent",
+    browser: true,
   },
   decisionTrailExport: {
     method: "GET",
@@ -1838,6 +1881,14 @@ export function createApiClient({
     decisionTrailContent: (id: string) => request<DecisionTrailContent>("decisionTrailContent", { id }),
     /** Every commit whose id starts with `sha`, with its sessions and pull requests. */
     commitTrail: (sha: string) => request<{ commits: FoundCommit[] }>("commitTrail", { sha }),
+    trailChecks: (q: { limit?: number } = {}) => request<TrailCheckList>("trailChecks", {}, { ...q }),
+    trailCheck: (id: string) => request<TrailCheckDetail>("trailCheck", { id }),
+    declareCommits: (id: string, body: DeclarationBody) =>
+      request<TrailCheckDetail>("declareCommits", { id }, {}, body),
+    gitConnections: () => request<GitConnectionList>("gitConnections"),
+    setGitConnection: (body: GitConnectionBody) =>
+      request<GitConnectionList>("setGitConnection", {}, {}, body),
+    removeGitConnection: (id: string) => request<{ removed: boolean }>("removeGitConnection", { id }),
     /** The transcript as it comes, for the JSON download. */
     decisionTrailExport: (id: string) => raw("decisionTrailExport", { id }),
     sessionTrails: (
@@ -1889,7 +1940,7 @@ export function createApiClient({
      * forwarding secret is the webhook's signing secret or the OTLP endpoint's headers.
      */
     setSecret: (
-      name: "git_token" | `git_token:${string}` | AuditForwardingSecretName,
+      name: "git_token" | `git_token:${string}` | `pull_request_token:${string}` | AuditForwardingSecretName,
       value: string | ForwardingSecretValue,
     ) =>
       request<{ secret: TenantSecretMeta }>(

@@ -138,6 +138,12 @@ export function trailReader(roles: RoleBinding[]): boolean {
 /** The decision trails, the agent's history per session and per pull request. */
 export const DECISION_TRAILS_HREF = "/evidence/decision-trails";
 
+/** The decision trail check on pull requests. */
+export const TRAIL_CHECKS_HREF = "/evidence/trail-checks";
+
+/** Its settings: the Git hosts whose pull requests are checked, for platform owners of the whole tenant. */
+export const TRAIL_CHECK_SETTINGS_HREF = "/settings/trail-check";
+
 /** The evidence report on AI use and governance (TEMPA-134). It was `/audit/evidence` (next.config.ts). */
 export const EVIDENCE_HREF = "/evidence";
 
@@ -268,6 +274,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: DECISION_TRAILS_HREF,
     label: "Decision trails",
     icon: "trails",
+    needs: "decision_trail.read",
+    tenantWide: ["decision_trail.read"],
+    group: "evidence",
+  },
+  // Whether every commit of a pull request has one, for the same readers.
+  {
+    href: TRAIL_CHECKS_HREF,
+    label: "Pull request checks",
+    icon: "guardrails",
     needs: "decision_trail.read",
     tenantWide: ["decision_trail.read"],
     group: "evidence",

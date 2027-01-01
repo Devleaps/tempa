@@ -19,6 +19,7 @@ import {
   CHANGES_HREF,
   CONTEXT_HREF,
   DECISION_TRAILS_HREF,
+  TRAIL_CHECKS_HREF,
   DEVICES_HREF,
   EVIDENCE_HREF,
   EXCEPTIONS_HREF,
@@ -40,6 +41,7 @@ export const BLURBS: Record<string, string> = {
   [WORK_HREF]: "Who works on which issue right now, in which step, and what was delivered.",
   [EVIDENCE_HREF]:
     "The evidence report on AI use and governance for a period, to print: guardrails, decisions, changes.",
+  [TRAIL_CHECKS_HREF]: "Whether every commit of a pull request has a decision trail or a declaration.",
   [DECISION_TRAILS_HREF]:
     "What coding agents did, per session and pull request: prompts, answers and tool calls, and what is missing.",
   [PRIVACY_HREF]:
