@@ -32,6 +32,7 @@ from tempa_api.db.models import (
 )
 from tempa_api.services import decision_trail, session_trail
 from tempa_api.services.trail_chain import GENESIS, Label, Name, TrailError, Verification, digest, repo_key
+from tempa_api.services.trail_declarations import declaration_json, declarations_of
 
 MAX_COMMITS = 250
 """The most commits one report carries."""
@@ -333,13 +334,13 @@ class Change:
 
 
 @dataclass(frozen=True)
-class _Found:
+class Found:
     link: DecisionTrailCommit
     trail: DecisionTrailSession
     email: str | None
 
 
-def _found(session: Session, tenant: str, repo: str, where: ColumnElement[bool]) -> list[_Found]:
+def _found(session: Session, tenant: str, repo: str, where: ColumnElement[bool]) -> list[Found]:
     rows = session.execute(
         select(DecisionTrailCommit, DecisionTrailSession, User.email)
         .join(DecisionTrailSession, DecisionTrailSession.id == DecisionTrailCommit.trail_id)
@@ -347,10 +348,10 @@ def _found(session: Session, tenant: str, repo: str, where: ColumnElement[bool])
         .where(DecisionTrailCommit.tenant_id == tenant, DecisionTrailCommit.repo == repo, where)
         .order_by(DecisionTrailCommit.id)
     )
-    return [_Found(link, trail, email) for link, trail, email in rows]
+    return [Found(link, trail, email) for link, trail, email in rows]
 
 
-def _session_json(found: _Found, sha: str, now: datetime) -> dict[str, Any]:
+def _session_json(found: Found, sha: str, now: datetime) -> dict[str, Any]:
     link, trail = found.link, found.trail
     direct = link.sha == sha
     return {
@@ -367,11 +368,9 @@ def _session_json(found: _Found, sha: str, now: datetime) -> dict[str, Any]:
     }
 
 
-def sessions_of(
-    session: Session, tenant: str, repo: str, changes: Iterable[Change], now: datetime
-) -> dict[str, list[dict[str, Any]]]:
-    """Per commit the sessions it is linked to, each once with its strongest link; a commit that nothing
-    links to has an empty list."""
+def links_to(session: Session, tenant: str, repo: str, changes: Iterable[Change]) -> dict[str, list[Found]]:
+    """Per commit every link to it, or to another commit with the same change; an empty list when there is
+    none."""
     wanted = list(changes)
     if not wanted:
         return {}
@@ -381,30 +380,52 @@ def sessions_of(
         DecisionTrailCommit.patch_id.in_(patches),
     )
     found = _found(session, tenant, repo, where)
+    return {
+        change.sha: [
+            one
+            for one in found
+            if one.link.sha == change.sha
+            or (change.patch_id is not None and one.link.patch_id == change.patch_id)
+        ]
+        for change in wanted
+    }
+
+
+def sessions_of(
+    session: Session, tenant: str, repo: str, changes: Iterable[Change], now: datetime
+) -> dict[str, list[dict[str, Any]]]:
+    """Per commit the sessions it is linked to, each once with its strongest link; a commit that nothing
+    links to has an empty list."""
     out: dict[str, list[dict[str, Any]]] = {}
-    for change in wanted:
+    for sha, found in links_to(session, tenant, repo, changes).items():
         best: dict[uuid.UUID, dict[str, Any]] = {}
         for one in found:
-            same = change.patch_id is not None and one.link.patch_id == change.patch_id
-            if one.link.sha != change.sha and not same:
-                continue
-            entry = _session_json(one, change.sha, now)
+            entry = _session_json(one, sha, now)
             known = best.get(one.trail.id)
             if known is None or _STRENGTH[entry["how"]] < _STRENGTH[known["how"]]:
                 best[one.trail.id] = entry
-        out[change.sha] = list(best.values())
+        out[sha] = list(best.values())
     return out
 
 
 def pull_request_commits(session: Session, trail: DecisionTrail, now: datetime) -> dict[str, Any]:
-    """The pull request's commits as last reported, each with its sessions, how many have none, and what it
-    was merged as. `reported` is false when no machine told which commits there are: then nothing is known."""
+    """The pull request's commits as last reported, each with its sessions and a person's declaration, how
+    many have no session, and what it was merged as. `reported` is false when no machine told
+    which commits there are: then nothing is known."""
     rows = reports_of(session, trail.id)
     last = next((row for row in reversed(rows) if row.kind == "commits"), None)
     commits = last.commits if last else []
     changes = [Change(commit["sha"], commit["patch_id"]) for commit in commits]
     linked = sessions_of(session, trail.tenant_id, trail.repo, changes, now)
-    listed = [commit | {"sessions": linked.get(commit["sha"], [])} for commit in commits]
+    declared = declarations_of(session, trail.tenant_id, trail.repo, [change.sha for change in changes])
+    listed = [
+        commit
+        | {
+            "sessions": linked.get(commit["sha"], []),
+            "declaration": declaration_json(declared[commit["sha"]]) if commit["sha"] in declared else None,
+        }
+        for commit in commits
+    ]
     return {
         "reported": last is not None,
         "head_sha": last.head_sha if last else None,

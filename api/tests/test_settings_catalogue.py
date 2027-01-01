@@ -39,6 +39,7 @@ EXAMPLES: dict[str, tuple[list[Any], list[Any]]] = {
     "log_tool_details": ([True], [None]),
     "local_evaluation": ([True, False], ["off", 0]),
     "decision_trail": ([True, False], ["on", 1]),
+    "decision_trail_check": (["block", "warn", "off"], ["Block", True, None]),
     "work_references": (
         [[], [{"tracker": "github", "pattern": "TEMPA-(\\d+)", "url": "https://x.test/{key}"}]],
         [

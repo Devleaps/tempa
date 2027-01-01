@@ -59,6 +59,7 @@ from tempa_api.db.models import (
     DeviceAuthorization,
     DirectoryRequest,
     ExceptionRequest,
+    GitConnection,
     Identity,
     Invitation,
     JoinRequest,
@@ -86,6 +87,10 @@ from tempa_api.db.models import (
     TenantBranding,
     TenantDomain,
     TenantSecret,
+    TrailCheckPull,
+    TrailCheckRepo,
+    TrailCheckResult,
+    TrailDeclaration,
     UsageDaily,
     User,
 )
@@ -305,6 +310,11 @@ TENANT_TABLES: tuple[TenantTable, ...] = (
     TenantTable(DecisionTrailSessionPart, lambda t: DecisionTrailSessionPart.tenant_id == t),
     TenantTable(DecisionTrailCommit, lambda t: DecisionTrailCommit.tenant_id == t),
     TenantTable(DecisionTrailPullCommits, lambda t: DecisionTrailPullCommits.tenant_id == t),
+    TenantTable(GitConnection, lambda t: GitConnection.tenant_id == t),
+    TenantTable(TrailCheckRepo, lambda t: TrailCheckRepo.tenant_id == t),
+    TenantTable(TrailCheckPull, lambda t: TrailCheckPull.tenant_id == t),
+    TenantTable(TrailCheckResult, lambda t: TrailCheckResult.tenant_id == t),
+    TenantTable(TrailDeclaration, lambda t: TrailDeclaration.tenant_id == t),
     TenantTable(AuditLog, lambda t: AuditLog.tenant_id == t),
 )
 """Parents before children: the export's order. The delete runs it backwards."""

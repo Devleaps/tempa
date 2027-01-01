@@ -57,6 +57,7 @@ from tempa_api.db.models import (
     DeviceAuthorization,
     DirectoryRequest,
     ExceptionRequest,
+    GitConnection,
     Identity,
     Invitation,
     JoinRequest,
@@ -82,6 +83,10 @@ from tempa_api.db.models import (
     TenantBranding,
     TenantDomain,
     TenantSecret,
+    TrailCheckPull,
+    TrailCheckRepo,
+    TrailCheckResult,
+    TrailDeclaration,
     UsageDaily,
     User,
 )
@@ -104,6 +109,7 @@ from tests.test_mcp_user_sign_in import seed_sign_in
 from tests.test_policy_engine import event
 from tests.test_session_trail import seed_session_trail
 from tests.test_tenant_isolation import acme_config
+from tests.test_trail_check import seed_trail_check
 
 SECRET = "test-token-secret-0123456789abcdef-xyz"
 OPERATOR_EMAIL = "ops@example.com"
@@ -749,6 +755,11 @@ def counts(db: Session, tenant: str) -> dict[str, int]:
         DecisionTrailSessionPart: DecisionTrailSessionPart.tenant_id == tenant,
         DecisionTrailCommit: DecisionTrailCommit.tenant_id == tenant,
         DecisionTrailPullCommits: DecisionTrailPullCommits.tenant_id == tenant,
+        GitConnection: GitConnection.tenant_id == tenant,
+        TrailCheckRepo: TrailCheckRepo.tenant_id == tenant,
+        TrailCheckPull: TrailCheckPull.tenant_id == tenant,
+        TrailCheckResult: TrailCheckResult.tenant_id == tenant,
+        TrailDeclaration: TrailDeclaration.tenant_id == tenant,
         AuditLog: AuditLog.tenant_id == tenant,
     }
     assert {m.__tablename__ for m in filters} == {t.name for t in TENANT_TABLES}
@@ -815,6 +826,7 @@ def full(world: dict[str, Any], db: Session, client: TestClient) -> dict[str, An
         db.add(NotificationSetting(user_id=user.id, tenant_id=tenant, digest_day=2))
         seed_trail(db, tenant, user.id)
         seed_session_trail(db, tenant, user.id)
+        seed_trail_check(db, tenant, user.id)
         db.add(
             TenantBranding(
                 tenant_id=tenant,

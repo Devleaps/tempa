@@ -749,6 +749,27 @@ def _remove_forwarding(env: Env) -> Call:
     return ACME, {}
 
 
+AZURE = {"organization": "example"}
+
+
+def pull_request_token(env: Env) -> None:
+    env.secrets_on()
+    env.rest("PUT", "/v1/tenant/secrets/pull_request_token:example", ACME, json={"value": "t" * 52})
+
+
+@scenario("set_git_connection", "git_connection.change")
+def _set_connection(env: Env) -> Call:
+    pull_request_token(env)
+    return ACME, AZURE
+
+
+@scenario("remove_git_connection", "git_connection.change")
+def _remove_connection(env: Env) -> Call:
+    pull_request_token(env)
+    made = env.rest("PUT", "/v1/trail-checks/connections", ACME, json=AZURE)
+    return ACME, {"connection": made["connections"][0]["id"]}
+
+
 # --- the checks ---------------------------------------------------------------------------------------------
 
 

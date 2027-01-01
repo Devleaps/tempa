@@ -127,6 +127,9 @@ READ_TOOLS = {
     "get_decision_trail",
     "list_session_trails",  # and those of every session; audited
     "find_commit_trail",  # from a commit to its sessions; audited
+    "list_trail_checks",  # the check on pull requests
+    "get_trail_check",
+    "list_git_connections",
     "get_session_trail",
     # The audit log for auditors (TEMPA-275): actors in scope, a range's chain check, an audited export.
     "list_audit_actors",
@@ -232,6 +235,8 @@ ACTION_TOOLS = {
     # Audit forwarding (TEMPA-133): where the tenant's audit log goes.
     "set_audit_forwarding",
     "remove_audit_forwarding",
+    "set_git_connection",
+    "remove_git_connection",
 }
 OPERATOR_TOOLS = {
     "list_all_tenants",
@@ -573,6 +578,12 @@ PARITY = {
     "GET /v1/session-trails": "list_session_trails",
     "GET /v1/session-trails/{id}": "get_session_trail",
     "GET /v1/session-trails/{id}/content": "get_session_trail",
+    # The decision trail check. Declaring commits has no tool: an agent must not declare its own work.
+    "GET /v1/trail-checks": "list_trail_checks",
+    "GET /v1/trail-checks/{id}": "get_trail_check",
+    "GET /v1/trail-checks/connections": "list_git_connections",
+    "PUT /v1/trail-checks/connections": "set_git_connection",
+    "DELETE /v1/trail-checks/connections/{id}": "remove_git_connection",
     # Settings, Audit forwarding (TEMPA-133); the secret goes through PUT /v1/tenant/secrets/{name}.
     "GET /v1/tenant/audit/forwarding": "get_audit_forwarding",
     "PUT /v1/tenant/audit/forwarding": "set_audit_forwarding",
@@ -813,6 +824,8 @@ NOT_CAPABILITIES = {
     "POST /v1/auth/logout",
     # Whether self-serve signup is open (TEMPA-105): the public signup page, before anyone is signed in.
     "GET /v1/signup",
+    # Declaring commits without a decision trail: a person's own statement, which an agent must not make.
+    "POST /v1/trail-checks/{id}/declarations",
     # tempa-web's server counting a public page view (TEMPA-108): not something a person does.
     "POST /v1/funnel/visits",
     # A visitor's contact or demo request on the public site (TEMPA-109): before anyone is signed in.

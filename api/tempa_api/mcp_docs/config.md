@@ -126,6 +126,7 @@ Single values use `value`, with `locked` or `open`:
 | `work_board` | `{visibility: team \| named, approved_ref}`: whether the work board shows people by name (default `team`, see below) |
 | `account_policy` | `{allowed_kinds, on_violation, require_training_attestation}`: which kinds of Claude account a session may use (default all, `inform`, no attestation; see below) |
 | `decision_trail` | `true` / `false`; whether the CLI keeps the agent's complete history of every session, with or without a pull request (default `false`; on Tempa Cloud its Enterprise and Partner plans; see below) |
+| `decision_trail_check` | `block` / `warn` / `off`; what the check on a pull request says when a commit has neither a decision trail nor a declaration (default `warn`; see below) |
 
 Every setting, with its shape, modes, value schema and default, is also described for forms and tools in the
 [settings catalogue](#the-settings-catalogue).
@@ -182,6 +183,25 @@ CLI captures nothing. Developers see it in `tempa profile` and the session summa
 the tenant setting `decision_trail_retention_days`, and for a session without a pull request or commit the shorter
 `decision_trail_unlinked_retention_days` ([below](#tenant-settings)). What is captured and how it is
 redacted is in [telemetry.md](telemetry.md#decision-trail-678).
+
+### decision_trail_check: every commit of a pull request accounted for
+
+Where `decision_trail` is on and the repo's Git host is connected, Tempa posts a status on every pull request: does
+each commit have a decision trail, or a person's declaration?
+
+- `warn` (default): the status passes and names the commits that have neither;
+- `block`: the status fails, and waits while a trail is still being uploaded;
+- `off`: no status.
+
+Lower levels may set another value unless a level above locks it:
+
+```yaml
+settings:
+  decision_trail_check: { mode: locked, value: block }
+```
+
+`block` holds a merge up only when the Git host requires the status. How to connect a host and require the status is
+in [trail-check.md](trail-check.md).
 
 ### work_board: names on the work board
 

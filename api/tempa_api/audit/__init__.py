@@ -177,6 +177,14 @@ class Action(StrEnum):
     """The retention purge deleted the tenant's decision trails whose last segment is older than its
     `decision_trail_retention_days`: their ids, repos and pull requests. Or the session trails past theirs
     (`sessions`: their ids; `unlinked`: how many had no pull request and no commit)."""
+    DECISION_TRAIL_DECLARE = "decision_trail.declare"
+    """A person declared commits of a pull request: made without an agent, or why their trail is missing. The
+    commits, the kind and the reason."""
+    DECISION_TRAIL_MERGE = "decision_trail.merge"
+    """A checked pull request was merged: what its commits rested on (a trail, a declaration, nothing), the
+    setting that applied, and whether the branch policies were bypassed."""
+    GIT_CONNECTION_CHANGE = "git_connection.change"
+    """A Git host's organisation was connected, changed or removed for the decision trail check."""
     # The status page's incidents (TEMPA-131): home tenant only.
     INCIDENT_CREATE = "incident.create"
     INCIDENT_UPDATE = "incident.update"
