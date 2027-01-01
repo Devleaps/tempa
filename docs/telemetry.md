@@ -743,6 +743,51 @@ name or diff. Both have row-level security and are in the tenant's export. On th
 `~/.tempa/trails/reports/`, with the same retries and 30 days as the parts; an older tempa-api answers 404 and gets
 them after its upgrade.
 
+### The timeline
+
+Somebody who asks why a change was made, and who or what decided it, should not have to read raw transcripts. A pull
+request therefore has one timeline, from the first prompt to the merge, in order of time across all its sessions,
+harnesses and people; a session has one too. tempa-api reads it from the stored trails on every request and stores
+nothing, so it cannot say anything else than the trail does. The page, the export and the MCP tools share it.
+
+| Kind | What |
+|------|------|
+| `prompt`, `answer`, `reasoning` | what the person asked, what the agent said, and what the harness recorded of its reasoning |
+| `question`, `reply` | a question to the developer and the answer; also a call the developer turned down |
+| `edit`, `command`, `tool` | a tool call with its input, and its `result` |
+| `decision` | Tempa refused a call, asked the developer, or gave a reason or guidance with it. A call Tempa let through without a word has no entry |
+| `commit`, `push`, `merge` | the pull request's commits with the sessions they are linked to, or none; its creation and pushes; what it was merged as, and the merge on a [connected Git host](trail-check.md) |
+| `check`, `declaration` | what the [decision trail check](trail-check.md) said, and what a person declared |
+| `missing` | a gap, a part that never arrived, a line that was too long, or where a hash chain breaks |
+| `note` | what the harness itself put in the conversation (a summary after compacting, a reminder), and a session's end |
+
+**Who or what.** `actor` is `person`, `agent`, `subagent`, `harness`, `tempa`, `host` (the Git host) or `unknown`: a
+commit that no session is linked to. Every entry has an `id` that leads to the stored record it was read from, with the
+line, the part and its hashes.
+
+**Only recorded facts.** Nothing is summarised or generated. **Reasoning is what the harness kept of it, and no
+proof of why a model did something:** `recorded` (Claude Code's text, which can be a summary), `summary` (Copilot, Codex)
+or `withheld` (the harness recorded that there was some, not what it said). Each session says how often each occurred
+(`reasoning`; empty: none recorded), and how many of its records are the harness's own bookkeeping and have no entry
+(`not_shown`); they are in the transcript's export.
+
+**Time and place.** Times come from different clocks (`clock`): the developer's `computer` for transcripts and commits,
+`tempa` for what tempa-api received or did, the Git `host` for its merge. An entry without a time stands after the one
+before it in its session. Git keeps whole seconds, so a commit stands at the end of its second.
+
+**Sessions.** A session that is linked to a commit of the pull request, or was captured with it, is there in full,
+also what it did for something else. `commit` narrows the timeline to the work that led to a commit: what its sessions
+did since their commit before it. The pull request's own segments fill in what a session's trail lacks, and are all
+there is of a session from an older CLI (`pull_request_only`).
+
+**Which harnesses.** Claude Code and the Copilot CLI are read from recorded sessions. Codex is read in the form its
+rollout files have, not tried on a recorded session; another harness's records count as `not_shown` when they have none
+of these forms. Copilot in VS Code is expected to write the CLI's events, which is not confirmed.
+
+**Text only.** A transcript can hold markup, scripts and addresses of images. The pages show every text as text, and the
+export is JSON or plain text, always as a download. In the plain text their lines start with a bar, so none can pass for an
+entry, and control characters are replaced.
+
 **Older versions.** An older CLI keeps sending trails per pull request, and existing trails and their hash chains
 are unchanged. A newer CLI on a tempa-api without session trails keeps its parts and tries again, within the
 limits above; its trails per pull request go through.
@@ -781,15 +826,20 @@ requests. Every read, and every refused one, is in the audit log (`decision_trai
 | `GET /v1/decision-trails/by-commit/{sha}` | the commits whose id starts with `sha` (7 characters or more, at most 20 commits; `repo` narrows it), each with its `sessions` and how they are linked, and its `pull_requests` with their `role` (`commit`, `merge`, `squash`, `rebase`) |
 | `GET /v1/decision-trails/{id}` | one trail's metadata, its segments (`has_content`, size, hashes), `verification`, and `commits`: the pull request's commits with their sessions, how many are `unlinked`, and `merged_as`; never the bytes |
 | `GET /v1/decision-trails/{id}/content` | the export: `format=json` (default) every segment with its parsed `records`, or `format=jsonl` the transcript as a download |
+| `GET /v1/decision-trails/{id}/timeline` | [the timeline](#the-timeline), a page of `entries` (at most 500, texts cut after 2000 characters, `length` says how long they are) from `after` (`next_after` for the next), filtered by `kind` (repeatable), `session` (a `key`) and `commit`; with its `sessions`, `kinds` (how many of each) and `verification` (every hash chain) |
+| `GET /v1/decision-trails/{id}/timeline/{entry}` | one entry in full, with the stored records it was read from (`originals`) and their hashes |
+| `GET /v1/decision-trails/{id}/timeline/export` | the whole timeline as a download, every text in full, with the hashes of every part, segment and report: `format=json` (default) or `format=text` to read |
+| `GET /v1/session-trails/{id}/timeline`, `…/timeline/{entry}` | the same for one session |
 | `POST /v1/session-trails` | a device stores one part of a session: `session_id`, `seq`, `kind` (`content`, `gap`, `end`), `harness`, `repo`, `branch`, `head_sha`, `work_item`, `profile_version`, `agent_id`, `agent_type`, `captured_at`, `transcript`, `redactions`, `reason`, `lost_entries`, `lost_bytes`, `replaces`. 201, 200 for a part stored before; 403 without the plan or for anything but a device; 409 `trail_off` or `seq_conflict` (`code`); 413 over the cap |
 | `POST /v1/session-trails/commits` | a device links commits of one repo to a session: `session_id`, `harness`, `repo`, `commits` (at most 250: `sha`, `how`, `branch`, `source_sha`, `patch_id`, `files_matched`, `files_changed`, `part_seq`, `committed_at`). 201, 200 when every link was there; 409 `trail_off`, or `unknown_trail` before the session's first part |
 | `GET /v1/session-trails` | the sessions' metadata and `status`, newest activity first, filtered by `repo`, `session_id`, `work_item`, paged with `before` and `limit` |
 | `GET /v1/session-trails/{id}` | one session's metadata, its parts and gaps, `missing_parts`, its pull requests, its `commits` and `verification` (`commits_verification` for the links); never the bytes |
 | `GET /v1/session-trails/{id}/content` | `format=json` (default) a page of parts with their `records`, from the part after `after` (`next_after` for the next); `format=jsonl` the whole transcript as a download, with a `tempa_gap` line for each gap |
 
-MCP: `list_decision_trails`, `get_decision_trail`, `list_session_trails`, `get_session_trail` and
-`find_commit_trail`. tempa-web lists both under Evidence, Decision trails, finds a commit there, shows a pull request's trail on the work item's log page and links it from
-the evidence report. Its timeline reads Claude Code's records; other harnesses' are in the export.
+MCP: `list_decision_trails`, `get_decision_trail`, `get_trail_timeline`, `export_trail_timeline`,
+`list_session_trails`, `get_session_trail` and `find_commit_trail`. tempa-web lists both under Evidence, Decision
+trails, finds a commit there, and shows a pull request's trail on the work item's log page and links it from the
+evidence report; each opens the timeline, from a commit narrowed to the work that led to it.
 
 **Retention.** `decision_trail_retention_days` is a tenant setting ([config.md](config.md#tenant-settings)):
 default 365 days (one ISO/IEC 27001 or SOC 2 audit period plus the evidence for the next), at least 183 (six
@@ -812,7 +862,8 @@ node setting, the readers and their refusals, full tool output, the purge, the r
 `api/tests/test_redaction.py` (the rules), `api/tests/test_migration_0064.py`, and the CLI's
 `client/test/trail.test.ts`. The trail per session: `api/tests/test_session_trail.py`,
 `api/tests/test_migration_0068.py` and `client/test/session-trail.test.ts`. From a commit to its sessions:
-`api/tests/test_trail_commits.py`, `api/tests/test_migration_0069.py` and `client/test/trail-commits.test.ts`.
+`api/tests/test_trail_commits.py`, `api/tests/test_migration_0069.py` and `client/test/trail-commits.test.ts`. The
+timeline: `api/tests/test_trail_entries.py` (each harness's records) and `api/tests/test_trail_timeline.py`.
 
 ## Tenant isolation in ClickHouse
 
