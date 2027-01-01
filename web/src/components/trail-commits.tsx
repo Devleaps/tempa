@@ -72,7 +72,13 @@ export function commitsSummary(commits: PullRequestCommits): string {
 }
 
 /** A pull request's commits with their sessions, and what it was merged as. */
-export function PullRequestCommitTable({ commits }: { commits: PullRequestCommits }) {
+export function PullRequestCommitTable({
+  commits,
+  trailId,
+}: {
+  commits: PullRequestCommits;
+  trailId: string;
+}) {
   if (!commits.reported) {
     return (
       <EmptyState title="Commits not known">
@@ -88,7 +94,13 @@ export function PullRequestCommitTable({ commits }: { commits: PullRequestCommit
         {commits.commits.map((c) => (
           <tr key={c.sha}>
             <td className={td}>
-              <Sha sha={c.sha} /> {c.merge ? <Badge tone="neutral">merge</Badge> : null}
+              <Link
+                href={`${trailHref({ id: trailId }, null, c.sha)}#timeline`}
+                className="text-fg underline underline-offset-2"
+              >
+                <Sha sha={c.sha} />
+              </Link>{" "}
+              {c.merge ? <Badge tone="neutral">merge</Badge> : null}
             </td>
             <td className={`${td} whitespace-nowrap`}>
               {c.committed_at ? formatDateTime(c.committed_at) : "—"}
@@ -215,7 +227,7 @@ export function FoundCommits({ commits }: { commits: FoundCommit[] }) {
               ? c.pull_requests.map((pr) => (
                   <div key={pr.trail_id}>
                     <Link
-                      href={trailHref({ id: pr.trail_id })}
+                      href={trailHref({ id: pr.trail_id }, null, c.sha)}
                       className="break-all text-fg underline underline-offset-2"
                     >
                       {pr.repo}#{pr.pr_number}

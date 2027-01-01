@@ -4,9 +4,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ApiErrorState } from "@/components/api-error";
 import { PlanHint } from "@/components/decision-trail-plan";
-import { PullRequestLink, TrailTimeline } from "@/components/decision-trail";
+import { PullRequestLink } from "@/components/decision-trail";
 import { NoAccess } from "@/components/no-access";
 import { PullRequestCommitTable, commitsSummary } from "@/components/trail-commits";
+import { TimelineCard } from "@/components/trail-timeline";
 import {
   Badge,
   Card,
@@ -18,18 +19,19 @@ import {
   td,
   th,
 } from "@/components/ui";
-import { type DecisionTrailContent, formatBytes, needsPlan, timeline } from "@/lib/decision-trail";
+import { type DecisionTrailDetail, formatBytes, needsPlan } from "@/lib/decision-trail";
 import { formatDateTime } from "@/lib/format";
 import { DECISION_TRAILS_HREF, tenantOwner, trailReader } from "@/lib/nav";
 import { rolesWith } from "@/lib/permissions";
 import { getViewer, load } from "@/lib/server-api";
+import { type TimelineParams, timelineQuery } from "@/lib/trail-timeline";
 
 export const metadata: Metadata = { title: "Decision trail" };
 export const dynamic = "force-dynamic";
 
 const TRAIL_READERS = `${rolesWith("decision_trail.read")} of the whole tenant`;
 
-function Facts({ trail }: { trail: DecisionTrailContent }) {
+function Facts({ trail }: { trail: DecisionTrailDetail }) {
   const v = trail.verification;
   const facts: [string, ReactNode][] = [
     ["Pull request", <PullRequestLink key="pr" trail={trail} />],
@@ -64,7 +66,7 @@ function Facts({ trail }: { trail: DecisionTrailContent }) {
   );
 }
 
-function Segments({ trail }: { trail: DecisionTrailContent }) {
+function Segments({ trail }: { trail: DecisionTrailDetail }) {
   return (
     <TableFrame label="Segments of the transcript">
       <thead>
@@ -100,7 +102,7 @@ function Segments({ trail }: { trail: DecisionTrailContent }) {
 export default async function DecisionTrailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; key?: string }>;
+  searchParams: Promise<TimelineParams & { key?: string }>;
 }) {
   const me = await getViewer();
   if (!me) return null;
@@ -134,9 +136,9 @@ export default async function DecisionTrailPage({
     );
   }
   const id = sp.id;
-  const [result, detail] = await Promise.all([
-    load((api) => api.decisionTrailContent(id)),
+  const [result, timeline] = await Promise.all([
     load((api) => api.decisionTrail(id)),
+    load((api) => api.trailTimeline(id, timelineQuery(sp))),
   ]);
   if ("error" in result) {
     return (
@@ -155,15 +157,16 @@ export default async function DecisionTrailPage({
     );
   }
   const trail = result.data;
-  const entries = timeline(trail);
-  const commits = "data" in detail ? detail.data.commits : undefined;
+  const commits = trail.commits;
+  const download = (format: string) =>
+    `/api/evidence/timeline?${new URLSearchParams({ id: trail.id, format })}`;
   return (
     <>
       <div className="mb-3">{back}</div>
       <PageHeader
         eyebrow="Decision trail"
         title={`${trail.repo}#${trail.pr_number}`}
-        description="The agent's complete history for this pull request, from the first prompt to the output. Secrets are redacted; the transcript is what the developer and the agent wrote. Your reading it is in the audit log."
+        description="How this pull request came about, from the first prompt to the merge. Secrets are redacted; the texts are what the developer and the agent wrote. Your reading it is in the audit log."
       />
       <div className="flex flex-col gap-4">
         <Card
@@ -173,7 +176,7 @@ export default async function DecisionTrailPage({
               href={`/api/evidence/decision-trail?${new URLSearchParams({ id: trail.id })}`}
               className={`${secondaryButtonClass} inline-flex items-center gap-1.5`}
             >
-              <Download className="size-4" aria-hidden strokeWidth={1.75} /> Export JSON
+              <Download className="size-4" aria-hidden strokeWidth={1.75} /> Export transcript
             </a>
           }
         >
@@ -181,17 +184,31 @@ export default async function DecisionTrailPage({
         </Card>
         {commits ? (
           <Card title="Commits" description={commitsSummary(commits)}>
-            <PullRequestCommitTable commits={commits} />
+            <PullRequestCommitTable commits={commits} trailId={trail.id} />
           </Card>
-        ) : "error" in detail ? (
-          <ApiErrorState error={detail.error} what="the pull request's commits" />
         ) : null}
         <Card title="Segments" description="One per capture: the pull request, then every push to it">
           <Segments trail={trail} />
         </Card>
-        <Card title="Timeline" description={`${entries.length} entries, oldest first`}>
-          <TrailTimeline entries={entries} />
-        </Card>
+        {"error" in timeline ? (
+          <ApiErrorState error={timeline.error} what="the timeline" />
+        ) : (
+          <TimelineCard
+            of={{ pullRequest: trail.id }}
+            timeline={timeline.data}
+            params={sp}
+            actions={(["text", "json"] as const).map((format) => (
+              <a
+                key={format}
+                href={download(format)}
+                className={`${secondaryButtonClass} inline-flex items-center gap-1.5`}
+              >
+                <Download className="size-4" aria-hidden strokeWidth={1.75} />
+                {format === "text" ? "Export to read" : "Export as data"}
+              </a>
+            ))}
+          />
+        )}
       </div>
     </>
   );

@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ApiErrorState } from "@/components/api-error";
-import { TrailTimeline } from "@/components/decision-trail";
 import { PlanHint } from "@/components/decision-trail-plan";
 import { NoAccess } from "@/components/no-access";
 import { StatusBadge } from "@/components/session-trail";
 import { SessionCommitTable } from "@/components/trail-commits";
+import { TimelineCard } from "@/components/trail-timeline";
 import {
   Badge,
   Card,
@@ -30,9 +30,8 @@ import {
   type SessionTrailDetail,
   gapReason,
   missingLabel,
-  sessionHref,
-  sessionTimeline,
 } from "@/lib/session-trail";
+import { type TimelineParams, timelineQuery } from "@/lib/trail-timeline";
 
 export const metadata: Metadata = { title: "Session trail" };
 export const dynamic = "force-dynamic";
@@ -140,11 +139,7 @@ function Parts({ parts }: { parts: SessionPart[] }) {
   );
 }
 
-export default async function SessionTrailPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ id?: string; after?: string }>;
-}) {
+export default async function SessionTrailPage({ searchParams }: { searchParams: Promise<TimelineParams> }) {
   const me = await getViewer();
   if (!me) return null;
   if (!trailReader(me.roles)) {
@@ -170,13 +165,12 @@ export default async function SessionTrailPage({
     );
   }
   const id = sp.id;
-  const after = /^\d{1,9}$/.test(sp.after ?? "") ? Number(sp.after) : 0;
-  const [detail, content] = await Promise.all([
+  const [detail, timeline] = await Promise.all([
     load((api) => api.sessionTrail(id)),
-    load((api) => api.sessionTrailContent(id, after)),
+    load((api) => api.sessionTimeline(id, timelineQuery(sp))),
   ]);
-  const error = "error" in detail ? detail.error : "error" in content ? content.error : undefined;
-  if (error || "error" in detail || "error" in content) {
+  const error = "error" in detail ? detail.error : "error" in timeline ? timeline.error : undefined;
+  if (error || "error" in detail || "error" in timeline) {
     return (
       <>
         {back}
@@ -193,8 +187,6 @@ export default async function SessionTrailPage({
     );
   }
   const trail = detail.data;
-  const entries = sessionTimeline(content.data, after);
-  const next = content.data.next_after;
   return (
     <>
       {back}
@@ -236,19 +228,7 @@ export default async function SessionTrailPage({
         <Card title="Parts" description="One or more per turn, numbered by the CLI in the session's order">
           <Parts parts={trail.part_list} />
         </Card>
-        <Card
-          title="Timeline"
-          description={`${entries.length} entries${after || next ? " on this page" : ""}, oldest first`}
-          actions={
-            next ? (
-              <Link href={sessionHref(trail.id, next)} className={secondaryButtonClass}>
-                Next parts
-              </Link>
-            ) : undefined
-          }
-        >
-          <TrailTimeline entries={entries} />
-        </Card>
+        <TimelineCard of={{ session: trail.id }} timeline={timeline.data} params={sp} />
       </div>
     </>
   );

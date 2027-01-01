@@ -42,21 +42,26 @@ const commits = (more: Partial<PullRequestCommits> = {}): PullRequestCommits => 
 
 describe("a pull request's commits", () => {
   it("name their sessions and say which commit has none", () => {
-    const html = renderToStaticMarkup(<PullRequestCommitTable commits={commits()} />);
+    const html = renderToStaticMarkup(<PullRequestCommitTable trailId="p1" commits={commits()} />);
     expect(html).toContain("/evidence/decision-trails/session?id=t1");
     expect(html.match(/no session/g)).toHaveLength(1);
+    expect(html).toContain(`/evidence/decision-trails/trail?id=p1&amp;commit=${B}#timeline`);
     expect(commitsSummary(commits())).toBe("2 commits on top of main · 1 without a session");
   });
 
   it("are not called complete when nobody reported them", () => {
     const none = commits({ reported: false, commits: [], unlinked: 0 });
     expect(commitsSummary(none)).toBe("Not reported");
-    expect(renderToStaticMarkup(<PullRequestCommitTable commits={none} />)).toContain("Commits not known");
+    expect(renderToStaticMarkup(<PullRequestCommitTable trailId="p1" commits={none} />)).toContain(
+      "Commits not known",
+    );
   });
 
   it("show a broken hash chain", () => {
     const verification = { ok: false, checked: 1, broken_at: 2, reason: "changed" };
-    const html = renderToStaticMarkup(<PullRequestCommitTable commits={commits({ verification })} />);
+    const html = renderToStaticMarkup(
+      <PullRequestCommitTable trailId="p1" commits={commits({ verification })} />,
+    );
     expect(html).toContain("broken at record 2");
   });
 });
