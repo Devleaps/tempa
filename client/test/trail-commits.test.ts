@@ -13,7 +13,8 @@ import { CLAUDE_CODE_HOOK, handleHook } from "../src/hook/handler.js";
 import { normalizeRemote } from "../src/repo.js";
 import { readCalls } from "../src/trail/calls.js";
 import { baseBranch, createdPullRequest } from "../src/trail/capture.js";
-import { queuedReports } from "../src/trail/reports.js";
+import type { Report } from "../src/trail/store.js";
+import { loginId, queuedReports, shiftReports } from "../src/trail/store.js";
 import { work } from "../src/trail/worker.js";
 import type { FakeRequest } from "./helpers.js";
 import { FakeControlPlane, seedLogin, tempDir, testContext } from "./helpers.js";
@@ -30,6 +31,7 @@ interface Link {
   files_changed?: number;
   branch?: string;
   patch_id?: string;
+  part_seq?: number;
 }
 
 function setup(origin = GITHUB) {
@@ -517,6 +519,17 @@ describe("reports", () => {
     await t.work();
     expect(t.posted.links).toHaveLength(1);
     expect(queuedReports(t.ctx)).toEqual([]);
+  });
+
+  it("say up to which part of the session the trail covers the commit, also when the parts are renumbered", async () => {
+    const t = await one({ status: 503, json: {} });
+    const [file] = queuedReports(t.ctx) as [string];
+    const read = () => JSON.parse(readFileSync(file, "utf8")) as Report & { body: { commits: Link[] } };
+    const { session, login, user, body } = read();
+    expect(body.commits[0]?.part_seq).toBe(1);
+    shiftReports(t.ctx, session, loginId(login, user), 4);
+    shiftReports(t.ctx, "another session", loginId(login, user), 4);
+    expect(read().body.commits[0]?.part_seq).toBe(5);
   });
 
   it("are dropped when the trail is off for the repo", async () => {

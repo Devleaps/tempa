@@ -8,7 +8,8 @@ docs/telemetry.md, "From a commit to its sessions".
 
 - `decision_trail_commits` links a session to a commit: the repo, the commit, how the link was established
   (`tool_call`, `content`, `same_change`) and the commit's patch id, which stays the same when the commit is
-  rebased. One row per (session, repo, commit, way).
+  rebased. `part_seq` is the session's last part when the link was made. One row per (session, repo, commit,
+  way).
 - `decision_trail_pull_commits` is what is known of a pull request's commits, in the order it was reported: the
   commits on its branch (`commits`, a row per state of the branch) and the commits it was merged as (`merged`).
   The commits are a JSON list, with an index to find a row by a commit in it.
@@ -69,6 +70,7 @@ def _create_commits() -> None:
         sa.Column("patch_id", sa.String(length=64), nullable=True),
         sa.Column("files_matched", sa.Integer(), nullable=True),
         sa.Column("files_changed", sa.Integer(), nullable=True),
+        sa.Column("part_seq", sa.Integer(), nullable=True),
         sa.Column("committed_at", sa.DateTime(timezone=True), nullable=True),
         *_chain(),
         sa.CheckConstraint(

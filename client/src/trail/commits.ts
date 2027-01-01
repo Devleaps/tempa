@@ -14,9 +14,8 @@ import type { EndedCall, OpenCall } from "./calls.js";
 import { readCalls } from "./calls.js";
 import type { Commit, Step } from "./history.js";
 import { blobOf, commits, inHead, madeCommit, steps } from "./history.js";
-import { queueReport } from "./reports.js";
 import type { SessionFile, Track, WorkerLock } from "./store.js";
-import { LockLost, MAX_PART_AGE_MS, sessions, writeSessionFile } from "./store.js";
+import { LockLost, MAX_PART_AGE_MS, sessions, writeSessionFile, queueReport } from "./store.js";
 
 /** The most commits one request carries, as tempa-api takes them. */
 export const MAX_COMMITS = 250;
@@ -163,6 +162,8 @@ class Linker {
       ...(branch ? { branch } : {}),
       ...(patch_id ? { patch_id } : {}),
       committed_at: new Date(commit.at * 1000).toISOString(),
+      // what the session did up to here is there once this part and the ones before it arrived
+      ...(this.track.next_seq > 1 ? { part_seq: this.track.next_seq - 1 } : {}),
       ...more,
     };
     this.work.links.push(link);

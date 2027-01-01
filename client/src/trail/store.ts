@@ -307,6 +307,40 @@ export function enforceLimits(ctx: Context, maxBytes = MAX_QUEUE_BYTES, maxAgeMs
   }
 }
 
+// --- reports ------------------------------------------------------------------------------------------------
+
+export interface Report {
+  path: string;
+  session: string;
+  login: RepoLogin;
+  /** The person whose work it is, so nobody else's login ever sends it. */
+  user?: string;
+  body: Record<string, unknown>;
+}
+
+const reportsDir = (ctx: Context) => join(trailsDir(ctx), "reports");
+
+export function queueReport(ctx: Context, report: Report): void {
+  const name = `${String(ctx.now()).padStart(15, "0")}-${randomUUID()}.json`;
+  writePrivate(ctx, join(reportsDir(ctx), name), report);
+}
+
+export const queuedReports = (ctx: Context): string[] =>
+  names(reportsDir(ctx))
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => join(reportsDir(ctx), name));
+
+/** The waiting parts of a session got numbers that are `delta` higher: its links that wait follow them. */
+export function shiftReports(ctx: Context, session: string, login: string, delta: number): void {
+  for (const file of queuedReports(ctx)) {
+    const report = readJsonLenient<Report>(file);
+    if (report?.session !== session || loginId(report.login, report.user) !== login) continue;
+    const commits = report.body.commits as { part_seq?: number }[] | undefined;
+    for (const commit of commits ?? []) if (commit.part_seq) commit.part_seq += delta;
+    writePrivate(ctx, file, report);
+  }
+}
+
 // --- what was dropped, and when to try again ----------------------------------------------------------------
 
 export interface Dropped {

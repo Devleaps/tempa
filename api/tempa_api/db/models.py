@@ -1976,6 +1976,8 @@ class DecisionTrailCommit(Base):
     """`same_change`: the linked commit that has the same change."""
     patch_id: Mapped[str | None] = mapped_column(String(64))
     """`git patch-id` of the commit's change; null for a merge or an empty commit."""
+    part_seq: Mapped[int | None] = mapped_column(Integer)
+    """The session's last part when the link was made: the parts up to it cover the commit."""
     files_matched: Mapped[int | None] = mapped_column(Integer)
     """`content`: how many of the commit's files are exactly as the session left them."""
     files_changed: Mapped[int | None] = mapped_column(Integer)

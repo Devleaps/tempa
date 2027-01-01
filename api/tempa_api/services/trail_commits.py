@@ -59,6 +59,13 @@ class Link(BaseModel):
     files_matched: int | None = Field(default=None, ge=1, le=1_000_000)
     files_changed: int | None = Field(default=None, ge=1, le=1_000_000)
     committed_at: AwareDatetime | None = None
+    part_seq: int | None = Field(
+        default=None,
+        ge=1,
+        le=1_000_000_000,
+        description="the session's last part when the link was made: the trail covers the commit once every "
+        "part up to it is there",
+    )
 
     @model_validator(mode="after")
     def _fits_its_way(self) -> "Link":
@@ -141,6 +148,7 @@ def link_fields(link: DecisionTrailCommit) -> dict[str, Any]:
         "patch_id": link.patch_id,
         "files_matched": link.files_matched,
         "files_changed": link.files_changed,
+        "part_seq": link.part_seq,
         "committed_at": _at(link.committed_at),
         "created_by": link.created_by,
         "created_at": _at(link.created_at),

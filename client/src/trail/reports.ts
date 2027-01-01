@@ -1,46 +1,13 @@
 // The queue of what is reported next to the transcripts: a session's links to commits, and a pull request's commits.
 // A file per report under ~/.tempa/trails/reports, 0600. Reports hold commit ids and names of repos and branches,
 // never transcript text. The server stores the same report once, so sending one twice does no harm.
-import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
-
 import type { Context } from "../context.js";
-import { ensurePrivateDir, readJsonLenient, writeJsonAtomic } from "../fsutil.js";
+import { readJsonLenient } from "../fsutil.js";
 import { HttpError } from "../http.js";
-import type { RepoLogin } from "../tenants.js";
 import { Retries } from "./retry.js";
 import { post, userOf } from "./send.js";
-import type { WorkerLock } from "./store.js";
-import { LockLost, MAX_PART_AGE_MS, loginId, remove, trailsDir, uploadOf } from "./store.js";
-
-export interface Report {
-  path: string;
-  session: string;
-  login: RepoLogin;
-  /** The person whose work it is, so nobody else's login ever sends it. */
-  user?: string;
-  body: Record<string, unknown>;
-}
-
-const reportsDir = (ctx: Context) => join(trailsDir(ctx), "reports");
-
-export function queueReport(ctx: Context, report: Report): void {
-  ensurePrivateDir(trailsDir(ctx));
-  const name = `${String(ctx.now()).padStart(15, "0")}-${randomUUID()}.json`;
-  writeJsonAtomic(join(reportsDir(ctx), name), report, { mode: 0o600, dirMode: 0o700 });
-}
-
-export function queuedReports(ctx: Context): string[] {
-  try {
-    return readdirSync(reportsDir(ctx))
-      .filter((name) => name.endsWith(".json"))
-      .sort()
-      .map((name) => join(reportsDir(ctx), name));
-  } catch {
-    return [];
-  }
-}
+import type { Report, WorkerLock } from "./store.js";
+import { LockLost, MAX_PART_AGE_MS, loginId, queuedReports, remove, uploadOf } from "./store.js";
 
 /** Whether the server will never take this report: it is not valid, or the trail is off for the repo. */
 function refused(err: unknown): boolean {

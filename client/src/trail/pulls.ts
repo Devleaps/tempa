@@ -8,8 +8,8 @@ import { trailStates, writeTrailState } from "./capture.js";
 import { MAX_COMMITS } from "./commits.js";
 import type { Commit } from "./history.js";
 import { between, defaultBranch, mergeBase, patchIdOf, tips } from "./history.js";
-import { queueReport } from "./reports.js";
 import { userOf } from "./send.js";
+import { queueReport } from "./store.js";
 
 const MAX_NEW_COMMITS = 500;
 

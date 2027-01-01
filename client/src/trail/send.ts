@@ -13,11 +13,13 @@ import type { PartFile, QueuedPart, SessionFile, Track, WorkerLock } from "./sto
 import {
   LockLost,
   dropPart,
+  loginId,
   partFiles,
   partsDir,
   removePart,
   sessions,
   shiftParts,
+  shiftReports,
   uploadOf,
   writeSessionFile,
 } from "./store.js";
@@ -97,6 +99,7 @@ function renumber(up: Upload, first: number, lastSeq: number): void {
   up.track.next_seq += delta;
   writeSessionFile(up.ctx, up.session);
   shiftParts(up.dir, delta);
+  shiftReports(up.ctx, up.session.session_id, loginId(up.track.login, up.track.user), delta);
 }
 
 async function uploadTrack(up: Upload): Promise<void> {

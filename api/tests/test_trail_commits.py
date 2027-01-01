@@ -132,7 +132,9 @@ def test_a_link_is_stored_once_and_never_changed(client: TestClient, db: Session
 def test_the_sessions_page_lists_its_commits_with_a_chain_that_shows_tampering(
     client: TestClient, db: Session, token: str
 ) -> None:
-    add_links(client, token, link(sha("a"), committed_at="2026-12-01T10:00:00+01:00"), link(sha("b")))
+    add_links(
+        client, token, link(sha("a"), committed_at="2026-12-01T10:00:00+01:00", part_seq=1), link(sha("b"))
+    )
     trail = db.scalars(select(DecisionTrailSession).where(DecisionTrailSession.session_id == "sess-1")).one()
     body = client.get(f"/v1/session-trails/{trail.id}", headers=auth(AUDITOR)).json()
     assert [(c["sha"], c["how"]) for c in body["commits"]] == [
