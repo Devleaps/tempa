@@ -32,7 +32,7 @@ export interface DecisionTrailState {
   needs_plan: string | null;
   /** How long the trail of a pull request, and of its sessions, is kept. */
   retention_days: number;
-  /** How long a session without a pull request is kept. */
+  /** How long a session without a pull request or a commit is kept. */
   unlinked_retention_days: number;
   trails: number;
   sessions: number;

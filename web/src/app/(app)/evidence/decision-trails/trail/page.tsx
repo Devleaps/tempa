@@ -6,6 +6,7 @@ import { ApiErrorState } from "@/components/api-error";
 import { PlanHint } from "@/components/decision-trail-plan";
 import { PullRequestLink, TrailTimeline } from "@/components/decision-trail";
 import { NoAccess } from "@/components/no-access";
+import { PullRequestCommitTable, commitsSummary } from "@/components/trail-commits";
 import {
   Badge,
   Card,
@@ -133,7 +134,10 @@ export default async function DecisionTrailPage({
     );
   }
   const id = sp.id;
-  const result = await load((api) => api.decisionTrailContent(id));
+  const [result, detail] = await Promise.all([
+    load((api) => api.decisionTrailContent(id)),
+    load((api) => api.decisionTrail(id)),
+  ]);
   if ("error" in result) {
     return (
       <>
@@ -152,6 +156,7 @@ export default async function DecisionTrailPage({
   }
   const trail = result.data;
   const entries = timeline(trail);
+  const commits = "data" in detail ? detail.data.commits : undefined;
   return (
     <>
       <div className="mb-3">{back}</div>
@@ -174,6 +179,13 @@ export default async function DecisionTrailPage({
         >
           <Facts trail={trail} />
         </Card>
+        {commits ? (
+          <Card title="Commits" description={commitsSummary(commits)}>
+            <PullRequestCommitTable commits={commits} />
+          </Card>
+        ) : "error" in detail ? (
+          <ApiErrorState error={detail.error} what="the pull request's commits" />
+        ) : null}
         <Card title="Segments" description="One per capture: the pull request, then every push to it">
           <Segments trail={trail} />
         </Card>

@@ -138,10 +138,11 @@ function Privacy({ data }: { data: TenantPrivacy }) {
               <p className="mt-3 text-sm text-fg-muted">
                 Every session with a coding agent, from the first prompt to the last answer, with its tool
                 calls, their output and its subagents: also a session that never creates a pull request.
-                Secrets are redacted on the computer and again on arrival. A session that belongs to a pull
-                request is kept {data.decision_trail.retention_days} days after the last capture, any other
-                session {data.decision_trail.unlinked_retention_days} days. Only auditors and platform owners
-                read it, every read logged. Kept now: {plural(data.decision_trail.sessions, "session")} and{" "}
+                Secrets are redacted on the computer and again on arrival. The commits a session made are
+                linked to it, by their ids. A session with a commit or a pull request is kept{" "}
+                {data.decision_trail.retention_days} days after the last capture, any other session{" "}
+                {data.decision_trail.unlinked_retention_days} days. Only auditors and platform owners read it,
+                every read logged. Kept now: {plural(data.decision_trail.sessions, "session")} and{" "}
                 {plural(data.decision_trail.trails, "pull request")}.
               </p>
             </>

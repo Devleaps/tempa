@@ -129,7 +129,7 @@ export function profileSummary({
 
   if (p.settings?.decision_trail?.value === true) {
     lines.push(
-      "Decision trail: on. This whole session (prompts, answers, tool calls with their output, subagents) is kept as evidence, with or without a pull request; secrets are removed first, and only auditors and platform owners read it.",
+      "Decision trail: on. This whole session (prompts, answers, tool calls with their output, subagents) is kept as evidence, with or without a pull request, and linked to the commits it makes; secrets are removed first, and only auditors and platform owners read it.",
     );
   }
 

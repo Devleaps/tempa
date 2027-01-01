@@ -13,9 +13,9 @@ by `seq`.
 **Completeness is derived** (`completeness`), never stored and never assumed: `complete` only when the last
 part is the session's end and every part before it is there without a gap.
 
-**Retention.** A session that belongs to a pull request is kept as long as the pull request trails
-(`decision_trail_retention_days`), any other for the shorter `decision_trail_unlinked_retention_days`, both
-counted from the last part's arrival.
+**Retention.** A session that belongs to a pull request, or is linked to a commit, is kept as long as the
+pull request trails (`decision_trail_retention_days`), any other for the shorter
+`decision_trail_unlinked_retention_days`, both counted from the last part's arrival.
 """
 
 import json
@@ -176,7 +176,8 @@ class Stored:
     """False when this part was stored before (a retried upload)."""
 
 
-def _lock(session: Session, tenant: str, session_id: str) -> None:
+def lock(session: Session, tenant: str, session_id: str) -> None:
+    """One writer at a time per session, until the transaction ends."""
     session.execute(
         text("SELECT pg_advisory_xact_lock(:k, hashtext(:t))"), {"k": _LOCK, "t": f"{tenant}\n{session_id}"}
     )
@@ -214,7 +215,7 @@ def link(session: Session, tenant: str, user_id: uuid.UUID | None, session_id: s
     long as pull request trails are. Without a trail yet, `store` finds the segment later. Not committed."""
     if user_id is None:
         return
-    _lock(session, tenant, session_id)
+    lock(session, tenant, session_id)
     session.execute(
         update(DecisionTrailSession)
         .where(
@@ -288,7 +289,7 @@ def store(
         raise TrailError(422, "the transcript has no lines")
     data = redacted.text.encode() if redacted else b""
     content_sha = sha256(data)
-    _lock(session, tenant, part.session_id)
+    lock(session, tenant, part.session_id)
     trail = _trail(session, tenant, user_id, node, part, now)
     existing = session.scalar(
         select(DecisionTrailSessionPart).where(
@@ -422,7 +423,7 @@ class Retention:
 
 
 def retention(session: Session, settings: Settings, tenant: str) -> Retention:
-    """The two periods; a session without a pull request is never kept longer than one with."""
+    """The two periods; a session without a pull request or commit is never kept longer than one with."""
     effective = tenant_settings.load(session, settings, tenant)
     linked = effective.decision_trail_retention_days
     return Retention(linked, min(effective.decision_trail_unlinked_retention_days, linked))

@@ -9,6 +9,7 @@ import type { AskDraftRequest, AskDraftResult, AsksReport } from "./asks";
 import type { Branding, BrandingChange, BrandingPreview, TenantBranding } from "./branding";
 import type { DecisionTrailContent, DecisionTrailDetail, DecisionTrailList } from "./decision-trail";
 import type { SessionTrailContent, SessionTrailDetail, SessionTrailList } from "./session-trail";
+import type { FoundCommit } from "./trail-commits";
 import type { Guardrails } from "./guardrails";
 import type { TenantPrivacy } from "./privacy";
 import type {
@@ -487,6 +488,11 @@ export const API_CALLS = {
     method: "GET",
     path: "/v1/decision-trails/{id}/content",
     purpose: "one decision trail's redacted transcript, for its page",
+  },
+  commitTrail: {
+    method: "GET",
+    path: "/v1/decision-trails/by-commit/{sha}",
+    purpose: "the sessions and pull requests of a commit",
   },
   decisionTrailExport: {
     method: "GET",
@@ -1830,6 +1836,8 @@ export function createApiClient({
     ) => request<DecisionTrailList>("decisionTrails", {}, { ...q }),
     decisionTrail: (id: string) => request<DecisionTrailDetail>("decisionTrail", { id }),
     decisionTrailContent: (id: string) => request<DecisionTrailContent>("decisionTrailContent", { id }),
+    /** Every commit whose id starts with `sha`, with its sessions and pull requests. */
+    commitTrail: (sha: string) => request<{ commits: FoundCommit[] }>("commitTrail", { sha }),
     /** The transcript as it comes, for the JSON download. */
     decisionTrailExport: (id: string) => raw("decisionTrailExport", { id }),
     sessionTrails: (

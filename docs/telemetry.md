@@ -653,8 +653,7 @@ pushed. Neither file format is a documented, stable interface.
 Not checked yet: Copilot in VS Code, and policy hooks deployed by an administrator.
 
 A pull request opened outside an agent session (by hand, or on GitHub) has no trail of its own, but the session
-that did the work has one. Linking the two is a follow-up; a session is linked today when it created the pull
-request or pushed to it with the trail on.
+that did the work has one, and its commits lead to it ([below](#from-a-commit-to-its-sessions)).
 
 ### A trail per session
 
@@ -702,6 +701,48 @@ or work item.
 Gap reasons: `before_capture`, `turned_off`, `other_login`, `queue_size`, `queue_age`, `line_too_long` (a line over
 3.5 MiB), `transcript_replaced`, `transcript_missing` and `refused`.
 
+### From a commit to its sessions
+
+Somebody who asks how a change came about has a commit, not a session. The same background worker that reads the
+transcripts therefore also reports which commits a session made, from the transcript and from git's own records
+(the reflog, the objects, the remote-tracking branches). Nothing is written to the repo: no note, no hook, no line
+in a commit message. Nothing is fetched, and no tool call waits for it.
+
+| `how` | A session is linked to a commit when |
+|-------|--------------------------------------|
+| `tool_call` | a shell command of the session made it: git recorded the new commit while the command ran, and the command's output names it, or the command makes commits, worked and named none (`git commit --quiet`) |
+| `content` | the commit has a file with exactly the content it had when a turn of the session that edited it ended. `files_matched` of `files_changed` say how much of the commit that is. This is how a commit a person makes by hand of the agent's work is linked |
+| `same_change` | it is the same change as a linked commit (`source_sha`), by `git patch-id`: rebased, cherry-picked, or amended in its message only |
+
+Everything else is **unlinked**, and shown as such; nothing is guessed. A person's commit that an agent rebases or
+cherry-picks stays the person's. A commit that was amended with other changes, or a file that was edited again before
+it was committed, is not linked. One commit can have several sessions, and one session commits in several repos
+and branches.
+
+**Pull requests.** When a session creates a pull request, and whenever this clone sees its branch move, the worker
+reports the commits on it, so the ones without a session show. `gh pr create`, `az repos pr create` and the
+`create_pull_request` tools of the GitHub and Azure DevOps MCP servers are recognised. A pull request is known by its repo
+(host included) and number. When the base branch has it, the worker reports what it was merged as: a merge commit, a
+squash commit (the same change as the whole branch) or rebased commits. Such a commit leads to the sessions of the
+commits it stands for. All forms of a repo's remote, such as Azure DevOps' SSH and HTTPS addresses, are one repo.
+
+**What a link proves.** That the developer's computer reported it, with that person's login, and that it was not
+changed since: links are append-only and hash-chained per session and per pull request. It is not a signature on the
+commit, and somebody with control over their own computer can report something false or nothing at all. "No session"
+means that nothing is known, not that a person wrote it.
+
+**What it cannot see.** The links are made by the next worker, so after the person's next turn with an agent; a push
+or merge by someone else shows after their next `git fetch`. Commits older than git's reflog, from a clone or worktree the
+session never worked in, or made by a background command after it returned, are only linked by `content` or
+`same_change`, or not. A file changed by a shell command (`sed -i`, a generator) is not tracked by content, nor is a
+deletion. `git patch-id` ignores white space.
+
+**Stored.** `decision_trail_commits` (a session's links) and `decision_trail_pull_commits` (a pull request's commits and what
+it was merged as): commit ids, patch ids, repo, branch, times and who reported them. No commit message, author, file
+name or diff. Both have row-level security and are in the tenant's export. On the laptop reports wait in
+`~/.tempa/trails/reports/`, with the same retries and 30 days as the parts; an older tempa-api answers 404 and gets
+them after its upgrade.
+
 **Older versions.** An older CLI keeps sending trails per pull request, and existing trails and their hash chains
 are unchanged. A newer CLI on a tempa-api without session trails keeps its parts and tries again, within the
 limits above; its trails per pull request go through.
@@ -736,15 +777,18 @@ requests. Every read, and every refused one, is in the audit log (`decision_trai
 |----------|------|
 | `POST /v1/decision-trails` | a device stores one segment: `repo`, `pr_number`, `pr_url`, `branch`, `head_sha`, `work_item`, `session_id`, `harness`, `profile_version`, `trigger` (`pull_request`, `push`), `transcript` (JSONL), `redactions`. 201, 200 for content stored before; 403 without the plan or for anything but a device; 409 when the repo's node has it off; 413 over the cap |
 | `GET /v1/decision-trails` | the trails' metadata, newest activity first, filtered by `repo`, `pr_number`, `work_item`, paged with `before` and `limit`; `total` counted on the server |
-| `GET /v1/decision-trails/{id}` | one trail's metadata, its segments (`has_content`, size, hashes) and `verification`; never the bytes |
+| `POST /v1/decision-trails/commits` | a device reports a pull request's commits: `repo`, `pr_number`, `harness`, `kind` (`commits`, or `merged` with `how`), `head_sha`, `base`, `truncated`, `commits` (at most 250). 201, 200 when that was known; 409 `trail_off`, or `unknown_trail` without a segment of this person |
+| `GET /v1/decision-trails/by-commit/{sha}` | the commits whose id starts with `sha` (7 characters or more, at most 20 commits; `repo` narrows it), each with its `sessions` and how they are linked, and its `pull_requests` with their `role` (`commit`, `merge`, `squash`, `rebase`) |
+| `GET /v1/decision-trails/{id}` | one trail's metadata, its segments (`has_content`, size, hashes), `verification`, and `commits`: the pull request's commits with their sessions, how many are `unlinked`, and `merged_as`; never the bytes |
 | `GET /v1/decision-trails/{id}/content` | the export: `format=json` (default) every segment with its parsed `records`, or `format=jsonl` the transcript as a download |
 | `POST /v1/session-trails` | a device stores one part of a session: `session_id`, `seq`, `kind` (`content`, `gap`, `end`), `harness`, `repo`, `branch`, `head_sha`, `work_item`, `profile_version`, `agent_id`, `agent_type`, `captured_at`, `transcript`, `redactions`, `reason`, `lost_entries`, `lost_bytes`, `replaces`. 201, 200 for a part stored before; 403 without the plan or for anything but a device; 409 `trail_off` or `seq_conflict` (`code`); 413 over the cap |
+| `POST /v1/session-trails/commits` | a device links commits of one repo to a session: `session_id`, `harness`, `repo`, `commits` (at most 250: `sha`, `how`, `branch`, `source_sha`, `patch_id`, `files_matched`, `files_changed`, `part_seq`, `committed_at`). 201, 200 when every link was there; 409 `trail_off`, or `unknown_trail` before the session's first part |
 | `GET /v1/session-trails` | the sessions' metadata and `status`, newest activity first, filtered by `repo`, `session_id`, `work_item`, paged with `before` and `limit` |
-| `GET /v1/session-trails/{id}` | one session's metadata, its parts and gaps, `missing_parts`, its pull requests and `verification`; never the bytes |
+| `GET /v1/session-trails/{id}` | one session's metadata, its parts and gaps, `missing_parts`, its pull requests, its `commits` and `verification` (`commits_verification` for the links); never the bytes |
 | `GET /v1/session-trails/{id}/content` | `format=json` (default) a page of parts with their `records`, from the part after `after` (`next_after` for the next); `format=jsonl` the whole transcript as a download, with a `tempa_gap` line for each gap |
 
-MCP: `list_decision_trails`, `get_decision_trail`, `list_session_trails` and `get_session_trail`. tempa-web lists
-both under Evidence, Decision trails, shows a pull request's trail on the work item's log page and links it from
+MCP: `list_decision_trails`, `get_decision_trail`, `list_session_trails`, `get_session_trail` and
+`find_commit_trail`. tempa-web lists both under Evidence, Decision trails, finds a commit there, shows a pull request's trail on the work item's log page and links it from
 the evidence report. Its timeline reads Claude Code's records; other harnesses' are in the export.
 
 **Retention.** `decision_trail_retention_days` is a tenant setting ([config.md](config.md#tenant-settings)):
@@ -757,8 +801,9 @@ older than that with their segments, and records `decision_trail.purge` (the tra
 requests) in the tenant's audit log. This is evidence support, not legal advice: the tenant's DPO confirms the
 value, and the DPIA starter (the evidence module's documentation) lists the processing.
 
-A session's trail counts from its last part. One that belongs to a pull request's trail is kept as long as
-that: `decision_trail_retention_days`. **A session that never got a pull request is deleted sooner**, after
+A session's trail counts from its last part. One that belongs to a pull request's trail, or is linked to a commit,
+is kept as long as a pull request's: `decision_trail_retention_days`. Its links and the pull request's commits are
+deleted with it. **A session without either is deleted sooner**, after
 `decision_trail_unlinked_retention_days`: default 30 days, 7 to 365, and never longer than the other period. The
 trails per pull request do not fall under it. The same purge deletes them, with an audit entry of its own.
 
@@ -766,7 +811,8 @@ Tests: `api/tests/test_decision_trail.py` (capture, redaction on the server, app
 node setting, the readers and their refusals, full tool output, the purge, the retention's range, the plan),
 `api/tests/test_redaction.py` (the rules), `api/tests/test_migration_0064.py`, and the CLI's
 `client/test/trail.test.ts`. The trail per session: `api/tests/test_session_trail.py`,
-`api/tests/test_migration_0068.py` and `client/test/session-trail.test.ts`.
+`api/tests/test_migration_0068.py` and `client/test/session-trail.test.ts`. From a commit to its sessions:
+`api/tests/test_trail_commits.py`, `api/tests/test_migration_0069.py` and `client/test/trail-commits.test.ts`.
 
 ## Tenant isolation in ClickHouse
 

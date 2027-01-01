@@ -39,6 +39,8 @@ from tempa_api.db.models import (
     ConfigVersion,
     DecideTally,
     DecisionTrail,
+    DecisionTrailCommit,
+    DecisionTrailPullCommits,
     DecisionTrailSegment,
     DecisionTrailSession,
     DecisionTrailSessionPart,
@@ -144,6 +146,8 @@ MODELS: list[type[Base]] = [
     DecisionTrailSegment,
     DecisionTrailSession,
     DecisionTrailSessionPart,
+    DecisionTrailCommit,
+    DecisionTrailPullCommits,
 ]
 GLOBAL_MODELS: list[type[Base]] = [
     BillingEvent,
@@ -1085,6 +1089,7 @@ def test_only_the_rls_module_sets_the_settings() -> None:
         "migrations/versions/0055_mcp_user_connections.py",  # the policies of the MCP sign-in tables
         "migrations/versions/0064_decision_trails.py",  # the policies of the decision trail tables
         "migrations/versions/0068_decision_trail_sessions.py",  # and of the session trails'
+        "migrations/versions/0069_decision_trail_commits.py",  # and of their commits
         "migrations/versions/0065_telemetry_store_postgres.py",  # the telemetry store's policies
         "migrations/versions/0066_installation_identity.py",  # the policy of installation
         # the policies of the cloud module's fleet tables

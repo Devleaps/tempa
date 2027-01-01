@@ -2,6 +2,9 @@
 // the background after a turn, and at a session's start when something still waits.
 import type { Context } from "../context.js";
 import { SETTLE_MS, queuedJobs, uploadQueued } from "./capture.js";
+import { linkCommits } from "./commits.js";
+import { reportPulls } from "./pulls.js";
+import { sendReports } from "./reports.js";
 import { uploadParts } from "./send.js";
 import { applyNotice, sweepSessions } from "./session.js";
 import type { Notice, WorkerLock } from "./store.js";
@@ -78,9 +81,12 @@ async function run(ctx: Context, lock: WorkerLock, settleMs: number, failed: Set
   for (;;) {
     await workNotices(ctx, lock, settleMs, failed);
     sweepSessions(ctx, lock);
+    linkCommits(ctx, lock);
     enforceLimits(ctx);
     if (queuedJobs(ctx).length) await uploadQueued(ctx, settleMs);
+    reportPulls(ctx);
     await uploadParts(ctx, lock);
+    await sendReports(ctx, lock); // after the trails they are about
     if (notices(ctx).every(({ path }) => failed.has(path))) return;
   }
 }

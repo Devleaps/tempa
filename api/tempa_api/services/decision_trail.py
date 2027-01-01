@@ -134,7 +134,8 @@ class Stored:
     """False when the same content was stored for this trail before (a retried upload)."""
 
 
-def _lock(session: Session, tenant: str, repo: str, pr_number: int) -> None:
+def lock(session: Session, tenant: str, repo: str, pr_number: int) -> None:
+    """One writer at a time per pull request, until the transaction ends."""
     session.execute(
         text("SELECT pg_advisory_xact_lock(:k, hashtext(:t))"),
         {"k": _CHAIN_LOCK, "t": f"{tenant}\n{repo}\n{pr_number}"},
@@ -191,7 +192,7 @@ def store(
     if redacted.entries == 0:
         raise TrailError(422, "the transcript has no lines")
     repo = repo_key(upload.repo)
-    _lock(session, tenant, repo, upload.pr_number)
+    lock(session, tenant, repo, upload.pr_number)
     trail = _trail(session, tenant, repo, upload, user_id, node)
     data = redacted.text.encode()
     content_sha = sha256(data)

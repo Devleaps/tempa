@@ -5,6 +5,7 @@
 // - sessions/<session>.json: how far each session was read. Written by the worker (`tempa trail upload`) alone.
 // - parts/<session>/<login>/<seq>-<time>-<c|m>.json: the numbered parts the server has not confirmed yet; `c`
 //   holds content, `m` a marker (a gap or the end).
+// - reports/: links to commits and pull requests' commits that still have to be sent (reports.ts).
 // - worker.<n>: the worker's lock. upload.json: when to try again. dropped.json: what was given up.
 import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import { join } from "node:path";
 import type { Context } from "../context.js";
 import { ensurePrivateDir, readJsonLenient, writeJsonAtomic } from "../fsutil.js";
 import type { RepoLogin } from "../tenants.js";
+import type { SessionWork } from "./commits.js";
 
 /** The queue's limits: beyond either, the oldest content goes first and a gap takes its number. */
 export const MAX_QUEUE_BYTES = 100 * 1024 * 1024;
@@ -90,6 +92,8 @@ export interface Track {
   secret_ids: string[];
   /** The subagents by their transcript, for the parts that hold it. */
   agents: Record<string, { id: string; type?: string }>;
+  /** What it did that commits can be linked to. */
+  work?: SessionWork;
   place: Place;
 }
 
@@ -300,6 +304,40 @@ export function enforceLimits(ctx: Context, maxBytes = MAX_QUEUE_BYTES, maxAgeMs
     if (part.at >= cutoff && total <= maxBytes) return;
     dropPart(ctx, dir, part, part.at < cutoff ? "queue_age" : "queue_size");
     total -= part.size;
+  }
+}
+
+// --- reports ------------------------------------------------------------------------------------------------
+
+export interface Report {
+  path: string;
+  session: string;
+  login: RepoLogin;
+  /** The person whose work it is, so nobody else's login ever sends it. */
+  user?: string;
+  body: Record<string, unknown>;
+}
+
+const reportsDir = (ctx: Context) => join(trailsDir(ctx), "reports");
+
+export function queueReport(ctx: Context, report: Report): void {
+  const name = `${String(ctx.now()).padStart(15, "0")}-${randomUUID()}.json`;
+  writePrivate(ctx, join(reportsDir(ctx), name), report);
+}
+
+export const queuedReports = (ctx: Context): string[] =>
+  names(reportsDir(ctx))
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => join(reportsDir(ctx), name));
+
+/** The waiting parts of a session got numbers that are `delta` higher: its links that wait follow them. */
+export function shiftReports(ctx: Context, session: string, login: string, delta: number): void {
+  for (const file of queuedReports(ctx)) {
+    const report = readJsonLenient<Report>(file);
+    if (report?.session !== session || loginId(report.login, report.user) !== login) continue;
+    const commits = report.body.commits as { part_seq?: number }[] | undefined;
+    for (const commit of commits ?? []) if (commit.part_seq) commit.part_seq += delta;
+    writePrivate(ctx, file, report);
   }
 }
 

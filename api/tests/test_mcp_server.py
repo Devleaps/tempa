@@ -126,6 +126,7 @@ READ_TOOLS = {
     "list_decision_trails",  # the decision trails (#678); audited
     "get_decision_trail",
     "list_session_trails",  # and those of every session; audited
+    "find_commit_trail",  # from a commit to its sessions; audited
     "get_session_trail",
     # The audit log for auditors (TEMPA-275): actors in scope, a range's chain check, an audited export.
     "list_audit_actors",
@@ -568,6 +569,7 @@ PARITY = {
     "GET /v1/decision-trails/{id}": "get_decision_trail",
     "GET /v1/decision-trails/{id}/content": "get_decision_trail",
     # The trails of whole sessions; the JSONL download streams through /api/evidence/session-trail.
+    "GET /v1/decision-trails/by-commit/{sha}": "find_commit_trail",
     "GET /v1/session-trails": "list_session_trails",
     "GET /v1/session-trails/{id}": "get_session_trail",
     "GET /v1/session-trails/{id}/content": "get_session_trail",

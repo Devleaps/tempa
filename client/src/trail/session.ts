@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { Context } from "../context.js";
 import { loadVerifiedCache } from "../sync.js";
 import { headSha, trailEnabled } from "./capture.js";
+import { noteLines } from "./commits.js";
 import { nextPiece, readable, replaced, streamAfter, streamSince, unread } from "./read.js";
 import { redactJsonl } from "./redact.js";
 import type { Notice, PartBody, SessionFile, Stream, Track, WorkerLock } from "./store.js";
@@ -223,7 +224,8 @@ function readStream(work: Work, id: string, track: Track, path: string, limit: n
       work.gap(id, track, "line_too_long", { bytes: piece.tooLong, entries: 1 }, moveOn);
       continue;
     }
-    const clean = redactJsonl(piece.lines, new Set(track.secret_ids));
+    const { lines } = piece;
+    const clean = redactJsonl(lines, new Set(track.secret_ids));
     if (!clean.entries) {
       moveOn();
       work.save();
@@ -234,6 +236,7 @@ function readStream(work: Work, id: string, track: Track, path: string, limit: n
     work.add(id, track, part, piece.bytes, () => {
       moveOn();
       track.secret_ids = [...new Set([...track.secret_ids, ...clean.secretIds])].slice(-SECRET_IDS_KEPT);
+      track.work = noteLines(track.work, lines, track.place.root, work.session.at);
     });
   }
 }

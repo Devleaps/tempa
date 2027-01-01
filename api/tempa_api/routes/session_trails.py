@@ -4,8 +4,10 @@ turn.
 - `POST /v1/session-trails`: a device (`tempa login`) stores one part of one of its person's sessions, for a
   repo whose node turns `decision_trail` on. 201, or 200 when that part was stored before; the answer names
   the `seq` it confirms, and only then the CLI forgets the part.
+- `POST /v1/session-trails/commits`: a device links commits to one of its person's sessions.
 - `GET /v1/session-trails`: the sessions' metadata and status, filtered by repo, session or work item.
-- `GET /v1/session-trails/{id}`: one session's metadata, its parts, the missing numbers and the chain check.
+- `GET /v1/session-trails/{id}`: one session's metadata, its parts, the missing numbers, its commits and the
+  chain checks.
 - `GET /v1/session-trails/{id}/content`: the transcript, a page of parts as JSON, or `format=jsonl` (all of
   it, a download).
 
@@ -25,11 +27,13 @@ from tempa_api.auth.deps import PrincipalDep, forbidden
 from tempa_api.auth.principal import Principal
 from tempa_api.config import Settings, SettingsDep
 from tempa_api.db import SessionDep
-from tempa_api.routes.decision_trails import SETTING, audit_read, reader
+from tempa_api.routes.decision_trails import SETTING, audit_read, node_with_trail, reader
 from tempa_api.services import session_trail as trails
+from tempa_api.services import trail_commits
 from tempa_api.services.profiles import NoLiveConfig, NotAPerson, RootOnlyDep, effective_for
 from tempa_api.services.session_trail import Part
 from tempa_api.services.trail_chain import Label, TrailError
+from tempa_api.services.trail_commits import Links
 
 router = APIRouter(prefix="/v1/session-trails", tags=["decision trail"])
 
@@ -109,6 +113,36 @@ def upload_part(
     }
 
 
+@router.post("/commits", status_code=201)
+def upload_links(
+    body: Links,
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    response: Response,
+    root_only: RootOnlyDep = False,
+) -> dict[str, Any]:
+    """Link commits of one repo to one of this person's sessions. 201, or 200 when every link was there. 403
+    for anything but a device token and without the plan; 409 `trail_off` when the commits' repo does not turn
+    `decision_trail` on, 409 `unknown_trail` when nothing of the session has arrived yet."""
+    if principal.via != "device" or principal.user_id is None:
+        raise forbidden("commits are linked by the CLI with a device login (tempa login)")
+    now = datetime.now(UTC)
+    node_with_trail(session, settings, principal, body.repo, body.harness, now, root_only)
+    created = trail_commits.store_links(
+        session,
+        tenant=principal.tenant_id,
+        actor=principal.actor,
+        user_id=principal.user_id,
+        upload=body,
+        now=now,
+    )
+    session.commit()
+    if not created:
+        response.status_code = 200
+    return {"session_id": body.session_id, "created": created}
+
+
 @router.get("")
 def list_session_trails(
     principal: PrincipalDep,
@@ -145,16 +179,20 @@ def get_session_trail(
     trail_id: str, principal: PrincipalDep, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
     """One session's metadata with its parts (sizes, hashes, gaps), the part numbers that never arrived, its
-    pull requests and whether its hash chain verifies. Never the transcript. Audited."""
+    pull requests, the commits it is linked to and whether the hash chains verify. Never the transcript.
+    Audited."""
     reader(principal, session, settings, "session_detail", trail_id)
     trail = trails.get(session, principal.tenant_id, trail_id)
     rows = trails.parts(session, trail, content=True)
+    links = trail_commits.links_of(session, trail.id)
     periods = trails.retention(session, settings, principal.tenant_id)
     answer = trails.trail_json(session, trail, periods, datetime.now(UTC)) | {
         "part_list": [trails.part_json(row) for row in rows],
         "missing_parts": trails.missing(rows),
         "pull_requests": trails.pull_requests(session, trail),
         "verification": trails.verify(trail, rows).json(),
+        "commits": [trail_commits.link_json(link) for link in links],
+        "commits_verification": trail_commits.verify(links).json(),
     }
     details = {"what": "session_detail", "session_id": trail.session_id, "repo": trail.repo}
     audit_read(principal, session, str(trail.id), details)

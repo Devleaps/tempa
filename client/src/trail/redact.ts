@@ -78,7 +78,7 @@ const SHELL_READS_SECRET_FILE =
   /\b(?:cat|less|more|head|tail|bat|type|strings|xxd|base64|source|\.)\s+[^|;&]*?(?:\.env(?:\.[A-Za-z0-9_-]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|id_(?:rsa|ed25519)|\.pem|\.key)\b|^\s*(?:printenv|env)\s*(?:$|\|)/i;
 
 /** The harnesses' shell tools, in lower case. */
-const SHELL_TOOLS = new Set([
+export const SHELL_TOOLS = new Set([
   "bash",
   "shell",
   "run_shell_command",
@@ -88,18 +88,18 @@ const SHELL_TOOLS = new Set([
   "powershell",
   "run_in_terminal",
 ]);
-const PATH_KEYS = ["file_path", "path", "notebook_path", "filePath"];
+export const PATH_KEYS = ["file_path", "path", "notebook_path", "filePath"];
 /** Tool input keys that carry file contents. */
 const FILE_CONTENT_KEYS = [
   ...["content", "new_string", "old_string", "new_source", "edits"],
   ...["file_text", "old_str", "new_str", "newString", "oldString", "patch", "input"],
 ];
 /** Tool input keys that can hold a patch, as such or in a shell command. */
-const PATCH_KEYS = ["input", "patch", "command", "cmd"];
+export const PATCH_KEYS = ["input", "patch", "command", "cmd"];
 /** How Codex (`call_id`) and Copilot (`toolCallId`) name the tool call a record is about. */
 const CALL_ID_KEYS = ["call_id", "toolCallId", "tool_call_id"];
 /** Where those records carry a tool call's result. */
-const RESULT_KEYS = [
+export const RESULT_KEYS = [
   ...["output", "result", "content", "detailedContent", "aggregated_output", "formatted_output"],
   ...["stdout", "stderr", "toolResult"],
 ];
@@ -191,7 +191,7 @@ function withholdPatches(fields: Fields, counter: Counter): void {
     if (patchesSecrets(fields[key])) fields[key] = counter.withhold(fields[key], "secrets_file");
 }
 
-type Fields = Record<string, unknown>;
+export type Fields = Record<string, unknown>;
 
 /** The JSON object `text` holds (Codex writes a call's arguments as a string). */
 function parsedObject(text: unknown): Fields | undefined {
@@ -205,7 +205,7 @@ function parsedObject(text: unknown): Fields | undefined {
 }
 
 /** Every object in a record that names a tool call the way Codex or Copilot does, with the call's id. */
-function callRecords(value: unknown, found: [string, Fields][] = []): [string, Fields][] {
+export function callRecords(value: unknown, found: [string, Fields][] = []): [string, Fields][] {
   if (Array.isArray(value)) for (const item of value) callRecords(item, found);
   else if (value && typeof value === "object") {
     const fields = value as Fields;
@@ -220,7 +220,7 @@ function callRecords(value: unknown, found: [string, Fields][] = []): [string, F
  * The key and the value of a call's input: `arguments` or `input`, parsed when it is a JSON string, else the
  * object itself (Codex's command events carry `command` next to the id).
  */
-function callInput(call: Fields): [string, unknown] {
+export function callInput(call: Fields): [string, unknown] {
   for (const key of ["arguments", "input", "action"])
     if (key in call) return [key, parsedObject(call[key]) ?? call[key]];
   return ["", call];
@@ -257,7 +257,7 @@ function withholdCall(call: Fields, counter: Counter): void {
     if (call[result] != null) call[result] = counter.withhold(call[result], "secrets_file");
 }
 
-function blocks(record: unknown): Record<string, unknown>[] {
+export function blocks(record: unknown): Record<string, unknown>[] {
   const message =
     record && typeof record === "object" ? (record as Record<string, unknown>).message : undefined;
   const content =

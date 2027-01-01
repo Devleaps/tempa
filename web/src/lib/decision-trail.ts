@@ -6,6 +6,8 @@
  * markup: the pages render every value as text.
  */
 
+import type { PullRequestCommits } from "./trail-commits";
+
 export interface DecisionTrail {
   id: string;
   repo: string;
@@ -59,6 +61,8 @@ export interface DecisionTrailList {
 export interface DecisionTrailDetail extends DecisionTrail {
   verification: TrailVerification;
   segment_list: DecisionTrailSegment[];
+  /** Absent from an API that does not link sessions to commits yet. */
+  commits?: PullRequestCommits;
 }
 
 export interface DecisionTrailContent extends DecisionTrail {

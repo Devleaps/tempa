@@ -179,7 +179,7 @@ settings:
 On Tempa Cloud it needs the plan's `decision_trail` entitlement (Enterprise and Partner; the home tenant always has it); elsewhere every tenant has it. On
 another plan the profile carries it as `false` with `needs_plan: Enterprise`, whatever the config says, so the
 CLI captures nothing. Developers see it in `tempa profile` and the session summary. How long a trail is kept is
-the tenant setting `decision_trail_retention_days`, and for a session without a pull request the shorter
+the tenant setting `decision_trail_retention_days`, and for a session without a pull request or commit the shorter
 `decision_trail_unlinked_retention_days` ([below](#tenant-settings)). What is captured and how it is
 redacted is in [telemetry.md](telemetry.md#decision-trail-678).
 
@@ -1158,7 +1158,7 @@ key:
 | `min_cli_version` | `major.minor.patch`: the oldest `tempa` CLI the tenant supports (TEMPA-114, [cli-versions.md](cli-versions.md)). Older CLIs keep working and are told to update. Unset, or lower than the installation's `TEMPA_MIN_CLI_VERSION`: the installation's minimum applies (source `environment`, for every tenant) |
 | `strict_repos` | `true` or `false`: strict mode for repos no tenant registered (TEMPA-290, [cli.md](cli.md#several-tenants)). On a laptop with several Tempa logins, a repo none of them registered, or several registered and the developer did not choose, gets the root rule: the root node's profile of the developer's default tenant (its top-level standards, guardrails and settings, no team's), without MCP endpoints and with telemetry off. Unset: on for a partner tenant and its clients, else off. `GET /v1/tenant/settings` has the value that applies as `strict_repos`, and `GET /v1/repos/resolve` tells the CLI |
 | `decision_trail_retention_days` | 183 to 2555: how many days a decision trail is kept after its last segment (#678, [telemetry.md](telemetry.md#decision-trail-678)). Unset: 365. A value below 183 (six months, the AI Act's floor for the logs of high-risk systems) or above 2555 (seven years) is refused with 422. Let your DPO confirm the value |
-| `decision_trail_unlinked_retention_days` | 7 to 365: how many days the trail of a session that never got a pull request is kept after its last part. Unset: 30. Never longer than `decision_trail_retention_days` |
+| `decision_trail_unlinked_retention_days` | 7 to 365: how many days the trail of a session without a pull request or a commit is kept after its last part. Unset: 30. Never longer than `decision_trail_retention_days` |
 | `entra_tenant_ids` | Entra directory ids whose sign-ins belong to the tenant |
 | `limits` | rate limit overrides, `{<limit>_per_minute: <n>}` for `decide`, `decide_device`, `profile`, `profile_device`, `heartbeat`, `mcp`, `mcp_session`, `ingest`, `config_upload` and `config_webhook` (0: no limit); unset limits keep the installation's `TEMPA_LIMIT_*` defaults ([operations.md](operations.md#rate-limits-tempa-056)) |
 

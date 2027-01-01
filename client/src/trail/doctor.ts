@@ -2,14 +2,14 @@
 import type { Context } from "../context.js";
 import type { CheckResult } from "../doctor.js";
 import { queuedJobs } from "./capture.js";
-import { dropped, retries, waiting } from "./store.js";
+import { dropped, retries, waiting, queuedReports } from "./store.js";
 
 const DAY_MS = 86_400_000;
 
 /** Undefined when nothing was ever captured on this machine, or when all of it was delivered. */
 export function trailCheck(ctx: Context, on: boolean): CheckResult | undefined {
   const queue = waiting(ctx);
-  const parts = queue.parts + queuedJobs(ctx).length;
+  const parts = queue.parts + queuedJobs(ctx).length + queuedReports(ctx).length;
   const lost = dropped(ctx);
   if (!parts && !lost.length) {
     return on

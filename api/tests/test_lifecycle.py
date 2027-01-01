@@ -48,6 +48,8 @@ from tempa_api.db.models import (
     ConfigVersion,
     DecideTally,
     DecisionTrail,
+    DecisionTrailCommit,
+    DecisionTrailPullCommits,
     DecisionTrailSegment,
     DecisionTrailSession,
     DecisionTrailSessionPart,
@@ -745,6 +747,8 @@ def counts(db: Session, tenant: str) -> dict[str, int]:
         DecisionTrailSegment: DecisionTrailSegment.tenant_id == tenant,
         DecisionTrailSession: DecisionTrailSession.tenant_id == tenant,
         DecisionTrailSessionPart: DecisionTrailSessionPart.tenant_id == tenant,
+        DecisionTrailCommit: DecisionTrailCommit.tenant_id == tenant,
+        DecisionTrailPullCommits: DecisionTrailPullCommits.tenant_id == tenant,
         AuditLog: AuditLog.tenant_id == tenant,
     }
     assert {m.__tablename__ for m in filters} == {t.name for t in TENANT_TABLES}
