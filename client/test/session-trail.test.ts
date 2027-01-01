@@ -15,7 +15,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { setImmediate } from "node:timers/promises";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { saveCredentials, loadCredentials } from "../src/credentials.js";
 import type { Profile } from "../src/generated/index.js";
@@ -173,6 +174,12 @@ function walk(dir: string): string[] {
     entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
   );
 }
+
+// These tests spawn git and write files synchronously, so without a pause the worker never reads what vitest answers
+// it. Once the whole file takes over 60 s (a slow Windows runner) vitest then fails the run, with every test green.
+afterEach(async () => {
+  await setImmediate();
+});
 
 describe("every session", () => {
   it("has a trail after each turn, without a pull request, and is complete at its end", async () => {
