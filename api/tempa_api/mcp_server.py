@@ -1856,6 +1856,46 @@ def build_mcp(
         """Stop forwarding your tenant's audit log and forget the destination (platform owners only)."""
         return await call(ctx, "DELETE", "/v1/tenant/audit/forwarding")
 
+    @server.tool(annotations=READ)
+    async def list_trail_checks(
+        ctx: Context, repo: str | None = None, status: str | None = None, limit: int = 50
+    ) -> Any:
+        """The decision trail check on pull requests (auditors and platform owners of the whole tenant): per
+        pull request what the check said last (`passed`, `pending`, `failed`), newest first, and per repo the
+        `decision_trail_check` value with the node that set it, whether the Git host requires the status, and
+        `not_enforced`: `block` is set, but the host merges a pull request without it. status: open, merged,
+        abandoned or off."""
+        query = params(repo=repo, status=status, limit=limit)
+        return await call(ctx, "GET", "/v1/trail-checks", params=query)
+
+    @server.tool(annotations=READ)
+    async def get_trail_check(check: str, ctx: Context) -> Any:
+        """One pull request's check, by the id in the status's link: per commit `trail`, `declared`,
+        `arriving`, `incomplete` or `missing`, and the declarations. For everyone who works on its node.
+        There is no tool to declare a commit: a person does that, signed in to the web console."""
+        return await call(ctx, "GET", f"/v1/trail-checks/{seg(check)}")
+
+    @server.tool(annotations=READ)
+    async def list_git_connections(ctx: Context) -> Any:
+        """The Git hosts whose pull requests get the decision trail check, how the last look went, and the
+        path for a service hook (platform owners only)."""
+        return await call(ctx, "GET", "/v1/trail-checks/connections")
+
+    @server.tool(annotations=ACTION)
+    async def set_git_connection(organization: str, ctx: Context, enabled: bool = True) -> Any:
+        """Connect an Azure DevOps organisation (its name only), or pause it with enabled false (platform
+        owners only). Store its token first as the tenant secret pull_request_token:<organization>, in
+        tempa-web or with the API (not through this conversation). From then on Tempa posts a status on the
+        open pull requests of the repos where the decision trail is on: ask the person first."""
+        body = {"kind": "azure_devops", "organization": organization, "enabled": enabled}
+        return await call(ctx, "PUT", "/v1/trail-checks/connections", json=body)
+
+    @server.tool(annotations=DESTROY)
+    async def remove_git_connection(connection: str, ctx: Context) -> Any:
+        """Stop checking an organisation's pull requests (platform owners only; the id from
+        list_git_connections). A branch policy that requires the status then blocks: remove it there first."""
+        return await call(ctx, "DELETE", f"/v1/trail-checks/connections/{seg(connection)}")
+
     # --- the starter library (TEMPA-117) -------------------------------------------------------------------
 
     @server.tool(annotations=READ)

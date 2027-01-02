@@ -266,6 +266,9 @@ class Settings(BaseSettings):
     """Hours between runs of the decision trail purge (#678, `services.decision_trail`): it deletes a tenant's
     decision trails whose last segment is older than its `decision_trail_retention_days`, and the trails of
     sessions without a pull request after `decision_trail_unlinked_retention_days`; 0 turns it off."""
+    trail_check_seconds: int = Field(60, ge=0, le=3600)
+    """How often the pull requests of every connected Git host are looked at for the decision trail check
+    (`services.trail_check_sync`, docs/trail-check.md); 0 turns it off for the installation."""
     decision_trail_max_upload_bytes: int = Field(8 * 1024 * 1024, ge=4 * 1024 * 1024, le=64 * 1024 * 1024)
     """The most transcript one upload of a decision trail segment, or of a session's part, may carry,
     uncompressed (#678); the CLI splits a longer transcript into segments of at most 4 MiB, so it is

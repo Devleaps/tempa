@@ -50,6 +50,7 @@ from tempa_api.db.models import (
     EmailLogin,
     ExceptionRequest,
     FunnelDaily,
+    GitConnection,
     Identity,
     Incident,
     InstallationIdentity,
@@ -82,6 +83,10 @@ from tempa_api.db.models import (
     TenantBranding,
     TenantDomain,
     TenantSecret,
+    TrailCheckPull,
+    TrailCheckRepo,
+    TrailCheckResult,
+    TrailDeclaration,
     UsageDaily,
     User,
     UserSession,
@@ -92,6 +97,7 @@ from tests.test_decision_trail import seed_trail
 from tests.test_mcp_user_sign_in import seed_sign_in
 from tests.test_session_trail import seed_session_trail
 from tests.test_tenant_isolation import acme_config
+from tests.test_trail_check import seed_trail_check
 
 API_DIR = Path(__file__).parents[1]
 TENANTS = ("devleaps", "acme")
@@ -148,6 +154,11 @@ MODELS: list[type[Base]] = [
     DecisionTrailSessionPart,
     DecisionTrailCommit,
     DecisionTrailPullCommits,
+    GitConnection,
+    TrailCheckRepo,
+    TrailCheckPull,
+    TrailCheckResult,
+    TrailDeclaration,
 ]
 GLOBAL_MODELS: list[type[Base]] = [
     BillingEvent,
@@ -261,6 +272,7 @@ def seed_tenant(db: Session, tenant: str) -> None:
     db.add(TenantBranding(tenant_id=tenant, display_name=tenant, accent="#1a6dff", updated_by="seed"))
     seed_trail(db, tenant, user.id)
     seed_session_trail(db, tenant, user.id)
+    seed_trail_check(db, tenant, user.id)
     seed_sign_in(db, tenant, user.id)
     db.add(
         ExceptionRequest(
@@ -903,6 +915,13 @@ SYSTEM_CONTEXT_CALL_SITES = {
         "tenants_to_forward",
         "audit forwarding: tenants with a destination",
     ),
+    # The decision trail check: the job lists the connections that are due (ids only), then works on each in a
+    # session bound to its tenant.
+    (
+        "tempa_api/services/trail_check_sync.py",
+        "due",
+        "decision trail check: connections that are due",
+    ),
     # Notifications (TEMPA-279): the job lists the active tenants (ids only), then handles each in a session
     # bound to it.
     ("tempa_api/services/notification_jobs.py", "active_tenants", "notifications: the tenants to notify for"),
@@ -1090,6 +1109,7 @@ def test_only_the_rls_module_sets_the_settings() -> None:
         "migrations/versions/0064_decision_trails.py",  # the policies of the decision trail tables
         "migrations/versions/0068_decision_trail_sessions.py",  # and of the session trails'
         "migrations/versions/0069_decision_trail_commits.py",  # and of their commits
+        "migrations/versions/0070_trail_checks.py",  # and of the check on pull requests
         "migrations/versions/0065_telemetry_store_postgres.py",  # the telemetry store's policies
         "migrations/versions/0066_installation_identity.py",  # the policy of installation
         # the policies of the cloud module's fleet tables

@@ -643,6 +643,26 @@ def _branches(source: AnySourceSettings) -> set[str]:
     return {source.branch}
 
 
+async def verified_delivery(
+    tenant: str, request: Request, settings: Settings
+) -> tuple[bytes, AnySourceSettings | None]:
+    """A tenant's webhook delivery once it is verified (any other is a bare 401 or a 429): its body, and the
+    tenant's config source. In the order `git_webhook` describes."""
+    _ip_first(request, settings)
+    body = await request.body()
+    if not _TENANT_ID.match(tenant):
+        _refuse()
+    secret, source = await asyncio.to_thread(_tenant_webhook, settings, tenant)
+    if not secret or not generic_webhook_ok(secret, body, request.headers):
+        _refuse()
+    limits = await asyncio.to_thread(_webhook_limits, settings, tenant, request.app.state.tenant_overrides)
+    refusal = ratelimit.get_rate_limiter(request).admit(limits)
+    if refusal is not None:
+        raise ratelimit.too_many(refusal)
+    await asyncio.to_thread(_webhook_used, settings, tenant)
+    return body, source
+
+
 @router.post("/source/webhook/{tenant}", status_code=202)
 @router.post("/webhook/git/{tenant}", status_code=202, include_in_schema=False)
 async def git_webhook(
@@ -658,18 +678,7 @@ async def git_webhook(
     - Only a push to the source's branch syncs; other events and other branches are answered `ignored`.
     - Idempotent per delivery id: a redelivery answers `duplicate` and syncs nothing.
     - The payload is not trusted for what to publish: the sync reads the branch head itself."""
-    _ip_first(request, settings)
-    body = await request.body()
-    if not _TENANT_ID.match(tenant):
-        _refuse()
-    secret, source = await asyncio.to_thread(_tenant_webhook, settings, tenant)
-    if not secret or not generic_webhook_ok(secret, body, request.headers):
-        _refuse()
-    limits = await asyncio.to_thread(_webhook_limits, settings, tenant, request.app.state.tenant_overrides)
-    refusal = ratelimit.get_rate_limiter(request).admit(limits)
-    if refusal is not None:
-        raise ratelimit.too_many(refusal)
-    await asyncio.to_thread(_webhook_used, settings, tenant)
+    body, source = await verified_delivery(tenant, request, settings)
     event = push_events.parse(request.headers, _payload(body))
     if event.kind == "ping":
         return {"status": "pong"}

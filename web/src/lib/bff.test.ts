@@ -80,6 +80,12 @@ describe("the BFF proxy", () => {
     expect(browserCalls.map(([n]) => n).sort()).toEqual(
       [
         "grantRole",
+        // The decision trail check: its settings, one pull request's check, and a person's declaration.
+        "gitConnections",
+        "setGitConnection",
+        "removeGitConnection",
+        "trailCheck",
+        "declareCommits",
         "invite",
         "members",
         // The live node page's Explain panel (TEMPA-273).

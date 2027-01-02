@@ -4,6 +4,7 @@
  */
 import type { TrailVerification } from "./decision-trail";
 import type { SessionStatus } from "./session-trail";
+import type { Declaration } from "./trail-checks";
 
 export type LinkWay = "tool_call" | "content" | "same_change";
 export type MergeWay = "merge" | "squash" | "rebase";
@@ -42,6 +43,8 @@ export interface PullRequestCommit {
   merge: boolean;
   committed_at: string | null;
   sessions: CommitSession[];
+  /** Who accounted for it without a trail, and why. */
+  declaration?: Declaration | null;
 }
 
 export interface PullRequestCommits {

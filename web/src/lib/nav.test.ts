@@ -3,6 +3,7 @@ import type { ModuleMenuItem, Role, RoleBinding, TreeNode } from "./api-types";
 import { firstSettingsHref, settingsTabs } from "./config-pages";
 import {
   DECISION_TRAILS_HREF,
+  TRAIL_CHECKS_HREF,
   EVIDENCE_HREF,
   EXCEPTIONS_HREF,
   GUARDRAILS_HREF,
@@ -83,7 +84,12 @@ const group = (roles: RoleBinding[], id: NavGroup | undefined) =>
     .map((i) => i.href);
 
 /** The core's Evidence group: the audit log and, for readers of the whole tenant's, the trails and Privacy. */
-const CORE_EVIDENCE = ["/evidence/audit", "/evidence/decision-trails", "/evidence/privacy"];
+const CORE_EVIDENCE = [
+  "/evidence/audit",
+  "/evidence/decision-trails",
+  "/evidence/trail-checks",
+  "/evidence/privacy",
+];
 
 /** The Evidence group (TEMPA-288) of a reader of the whole tenant's report: the module's report comes last. */
 const EVIDENCE = [...CORE_EVIDENCE, "/evidence"];
@@ -144,6 +150,7 @@ describe("the grouped navigation (gap audit 5.4, #620)", () => {
       ["/insights/work", "Work", "insights"],
       ["/evidence/audit", "Audit log", "evidence"],
       ["/evidence/decision-trails", "Decision trails", "evidence"],
+      ["/evidence/trail-checks", "Pull request checks", "evidence"],
       ["/evidence/privacy", "Privacy", "evidence"],
       ["/evidence", "Evidence report", "evidence"],
       ["/settings", "Settings", "admin"],
@@ -287,6 +294,7 @@ describe("the grouped navigation (gap audit 5.4, #620)", () => {
     expect(allowedPath("/settings/connections", [])).toBe(true);
     expect(allowedPath("/settings/audit-forwarding", owner)).toBe(true);
     expect(allowedPath("/settings/audit-forwarding", subtreeOwner)).toBe(false);
+    expect(allowedPath("/settings/trail-check", subtreeOwner)).toBe(false);
   });
 
   it("gives domain management to the same people as the tenant settings", () => {
@@ -439,7 +447,7 @@ describe("nobody sees more than before the move (gap audit 5.4)", () => {
     // New since: the Context page (gap audit step 8), for config.read, and the decision trails, for their
     // readers of the whole tenant. Everything else is as before.
     if (hasPermission(roles, "config.read")) moved.add("/context");
-    if (trailReader(roles)) moved.add(DECISION_TRAILS_HREF);
+    if (trailReader(roles)) moved.add(DECISION_TRAILS_HREF).add(TRAIL_CHECKS_HREF);
     expect(new Set(hrefs(roles, operator))).toEqual(moved);
   });
 });
@@ -490,6 +498,7 @@ describe("the Evidence group (TEMPA-288)", () => {
     ).toEqual([
       ["/evidence/audit", "Audit log"],
       ["/evidence/decision-trails", "Decision trails"],
+      ["/evidence/trail-checks", "Pull request checks"],
       ["/evidence/privacy", "Privacy"],
       ["/evidence", "Evidence report"],
     ]);
@@ -519,12 +528,18 @@ describe("the Evidence group (TEMPA-288)", () => {
     for (const roles of [nodeAdmin, nlAuditor, lead, standards, dev]) {
       expect(hrefs(roles)).not.toContain(DECISION_TRAILS_HREF);
       expect(allowedPath(DECISION_TRAILS_HREF, roles)).toBe(false);
+      expect(hrefs(roles)).not.toContain(TRAIL_CHECKS_HREF);
+      expect(allowedPath(TRAIL_CHECKS_HREF, roles)).toBe(false);
+      // The page a status links to: tempa-api decides per pull request.
+      expect(allowedPath("/checks/abc", roles)).toBe(true);
     }
   });
 
   it("has no report without the evidence module, and lands its auditor on the Overview (TEMPA-324)", () => {
     expect(navFor(auditor, false, { menu: [] }).map((i) => i.href)).not.toContain(EVIDENCE_HREF);
-    expect(navFor(auditor, false, { menu: [] }).filter((i) => i.group === "evidence").length).toBe(3);
+    expect(navFor(auditor, false, { menu: [] }).filter((i) => i.group === "evidence").length).toBe(
+      CORE_EVIDENCE.length,
+    );
     expect(landingFor({ roles: auditor, features: [] })).toBe("/");
     expect(landingFor({ roles: auditor, features: ["evidence_report"] })).toBe(EVIDENCE_HREF);
   });
@@ -802,6 +817,7 @@ describe("absent features hide the core's pages (TEMPA-320)", () => {
       "/settings/sign-in",
       "/settings/connections",
       "/settings/audit-forwarding",
+      "/settings/trail-check",
     ]);
   });
 });

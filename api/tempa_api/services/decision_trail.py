@@ -40,7 +40,7 @@ from tempa_api.db import get_engine
 from tempa_api.db.models import DecisionTrail, DecisionTrailSegment, User
 from tempa_api.db.rls import bind_tenant
 from tempa_api.redaction import redact_jsonl
-from tempa_api.services import session_trail, tenant_settings, trail_chain
+from tempa_api.services import session_trail, tenant_settings, trail_chain, trail_check_purge
 from tempa_api.services.telemetry_retention import tenants_to_purge
 from tempa_api.services.trail_chain import GENESIS as GENESIS
 from tempa_api.services.trail_chain import Label, Name, Transcript, records
@@ -431,8 +431,8 @@ def purge_tenant(session: Session, settings: Settings, tenant: str, now: datetim
 
 def purge_everywhere(settings: Settings, now: datetime | None = None) -> dict[str, int]:
     """One run over every tenant that is not being deleted, each in a session bound to it: the pull request
-    trails and the session trails (`session_trail.purge_tenant`). One tenant's failure is logged and the run
-    goes on. Returns the trails deleted per tenant, of both kinds (only where any were)."""
+    trails, the session trails, and the pull request checks with their declarations. One tenant's failure is
+    logged and the run goes on. Returns how many were deleted per tenant (only where any were)."""
     at = now or datetime.now(UTC)
     factory = sessionmaker(get_engine(settings), expire_on_commit=False)
     with factory() as session:
@@ -445,6 +445,7 @@ def purge_everywhere(settings: Settings, now: datetime | None = None) -> dict[st
             try:
                 gone = len(purge_tenant(session, settings, tenant, at))
                 gone += session_trail.purge_tenant(session, settings, tenant, at)
+                gone += trail_check_purge.purge_tenant(session, settings, tenant, at)
             except SQLAlchemyError:
                 session.rollback()
                 log.warning("decision trail purge of tenant %s failed", tenant, exc_info=True)

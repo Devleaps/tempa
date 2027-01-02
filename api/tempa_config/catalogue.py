@@ -22,6 +22,7 @@ from tempa_config.model import (
     PERMISSIONS_KEY,
     POLICY_EXCEPTIONS_KEY,
     SCALAR_KEYS,
+    TRAIL_CHECK_MODES,
     WAIVABLE_POLICY,
     WORK_TRACKER,
     Mode,
@@ -301,6 +302,17 @@ _SPECS: list[SettingSpec] = [
         False,
         "toggle",
         "docs/config.md#decision_trail-the-agents-history-per-pull-request",
+    ),
+    _value(
+        "decision_trail_check",
+        "Decision trail check",
+        "What the check on a pull request says when a commit has neither a decision trail nor a declaration: "
+        "block fails it, warn passes and names the commit, off means no check. Applies where the decision "
+        "trail is on and the repo's Git host is connected.",
+        {"enum": list(TRAIL_CHECK_MODES)},
+        "warn",
+        "select",
+        "docs/config.md#decision_trail_check-every-commit-of-a-pull-request-accounted-for",
     ),
     _value(
         "work_references",

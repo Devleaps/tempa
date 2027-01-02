@@ -1353,6 +1353,7 @@ SECRET_KINDS = (
     "mcp_credential",
     "audit_webhook_secret",
     "audit_otlp_credential",
+    "pull_request_token",
 )
 
 
@@ -2028,5 +2029,154 @@ class DecisionTrailPullCommits(Base):
     """`{sha, patch_id, merge, committed_at}`, oldest first; of a `merged` row `{sha, source_sha}`."""
     prev_hash: Mapped[str] = mapped_column(String(64))
     hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+
+class GitConnection(Base):
+    """An organisation on a Git host whose pull requests get the decision trail check (migration 0070,
+    `services.trail_check_sync`). Its token is the tenant secret `pull_request_token:<organization>`."""
+
+    __tablename__ = "git_connections"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "kind", "organization", name="uq_git_connections_organization"),
+        CheckConstraint(_in("kind", ("azure_devops",)), name="ck_git_connections_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    kind: Mapped[str] = mapped_column(String(32))
+    organization: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """Looks that failed in a row; the next one waits longer."""
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    running_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """A replica works on it, until this moment at the latest."""
+    updated_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _created()
+
+
+class TrailCheckRepo(Base):
+    """A repo of a connection where the check applies, as last seen (migration 0070)."""
+
+    __tablename__ = "trail_check_repos"
+    __table_args__ = (UniqueConstraint("connection_id", "host_id", name="uq_trail_check_repos_host_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid()
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    connection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("git_connections.id", ondelete="CASCADE"))
+    host_id: Mapped[str] = mapped_column(Text)
+    """The host's id of the repo."""
+    repo: Mapped[str] = mapped_column(Text)
+    default_branch: Mapped[str | None] = mapped_column(Text)
+    node: Mapped[str] = mapped_column(Text)
+    value: Mapped[str] = mapped_column(String(8))
+    set_by: Mapped[str | None] = mapped_column(Text)
+    """The node whose `decision_trail_check` applies."""
+    required: Mapped[bool | None] = mapped_column(Boolean)
+    """Whether the host requires the status on the default branch; null: not known."""
+    required_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    seen_at: Mapped[datetime] = _created()
+
+
+TRAIL_CHECK_STATUSES = ("open", "merged", "abandoned", "off")
+TRAIL_CHECK_STATES = ("pending", "passed", "failed", "off")
+TRAIL_CHECK_VALUES = ("block", "warn", "off")
+
+
+class TrailCheckPull(Base):
+    """A pull request the check knows (migration 0070), with its commits as the host lists them."""
+
+    __tablename__ = "trail_check_pulls"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "repo", "number", name="uq_trail_check_pulls_number"),
+        CheckConstraint(_in("status", TRAIL_CHECK_STATUSES), name="ck_trail_check_pulls_status"),
+        Index("ix_trail_check_pulls_open", "connection_id", postgresql_where=text("status = 'open'")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("git_connections.id", ondelete="SET NULL")
+    )
+    host_repo: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """The repo on the host (`git_hosts.HostRepo`), also once the check no longer applies there."""
+    repo: Mapped[str] = mapped_column(Text)
+    number: Mapped[int] = mapped_column(Integer)
+    url: Mapped[str] = mapped_column(Text)
+    base: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    """`off`: still open, but the check no longer applies."""
+    node: Mapped[str] = mapped_column(Text)
+    head_sha: Mapped[str | None] = mapped_column(String(64))
+    iteration: Mapped[int | None] = mapped_column(Integer)
+    commits: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    head_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the last commit was first seen: reports of the developer's machine may still come then."""
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    posted: Mapped[str | None] = mapped_column(Text)
+    """The status the host shows now."""
+    bypassed: Mapped[bool | None] = mapped_column(Boolean)
+    """Completed by somebody who bypassed the branch policies."""
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime] = _created()
+    created_at: Mapped[datetime] = _created()
+
+
+class TrailCheckResult(Base):
+    """What the check said about a pull request, a row per change (migration 0070). Never updated (a trigger
+    refuses it)."""
+
+    __tablename__ = "trail_check_results"
+    __table_args__ = (
+        CheckConstraint(_in("state", TRAIL_CHECK_STATES), name="ck_trail_check_results_state"),
+        CheckConstraint(_in("value", TRAIL_CHECK_VALUES), name="ck_trail_check_results_value"),
+        Index("ix_trail_check_results_pull", "pull_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    pull_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trail_check_pulls.id", ondelete="CASCADE"))
+    head_sha: Mapped[str] = mapped_column(String(64))
+    iteration: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(16))
+    description: Mapped[str] = mapped_column(Text)
+    value: Mapped[str] = mapped_column(String(8))
+    """The setting that applied, and below the node that set it."""
+    set_by: Mapped[str | None] = mapped_column(Text)
+    commits: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """Per commit what was known of it (`services.trail_check.Outcome`)."""
+    created_at: Mapped[datetime] = _created()
+
+
+class TrailDeclaration(Base):
+    """A person's statement about named commits: made without an agent, or why their trail is missing
+    (migration 0070). Never updated (a trigger refuses it)."""
+
+    __tablename__ = "trail_declarations"
+    __table_args__ = (
+        CheckConstraint(_in("kind", ("no_agent", "trail_missing")), name="ck_trail_declarations_kind"),
+        Index(
+            "ix_trail_declarations_commits",
+            "commits",
+            postgresql_using="gin",
+            postgresql_ops={"commits": "jsonb_path_ops"},
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid()
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"))
+    repo: Mapped[str] = mapped_column(Text)
+    number: Mapped[int] = mapped_column(Integer)
+    """The pull request it was made in."""
+    kind: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(Text)
+    commits: Mapped[list[Any]] = mapped_column(JSONB)
+    user_id: Mapped[uuid.UUID | None]
     created_by: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()

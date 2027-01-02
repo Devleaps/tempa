@@ -8,7 +8,7 @@ client, the webhook check, the MCP proxy session). Nothing here logs a value or 
 Names: `git_token`, `git_ssh_key` and `webhook_secret`, the first two optionally with a label
 (`git_token:overlay`), `mcp_credential:<endpoint>` for an MCP endpoint's upstream headers, and for audit
 forwarding (TEMPA-133) `audit_webhook_secret` (the HMAC key) or `audit_otlp_credential` (an OTLP endpoint's
-headers).
+headers). `pull_request_token:<organization>` is what the decision trail check uses on a Git host.
 
 Without a KEK (`TEMPA_SECRETS_KEK`) the store is off: `StoreDisabled` for every write, and `reveal` finds no
 secret. Precedence where a secret is used: the tenant's secret, else (home tenant only) the installation's
@@ -39,7 +39,7 @@ log = logging.getLogger(__name__)
 
 _LABEL = r"[a-z0-9][a-z0-9-]{0,63}"
 NAME = re.compile(
-    rf"^(?:(?:git_token|git_ssh_key)(?::{_LABEL})?|webhook_secret|mcp_credential:{_LABEL}"
+    rf"^(?:(?:git_token|git_ssh_key)(?::{_LABEL})?|webhook_secret|(?:mcp_credential|pull_request_token):{_LABEL}"
     r"|audit_webhook_secret|audit_otlp_credential)$"
 )
 HEADER_KINDS = ("mcp_credential", "audit_otlp_credential")
@@ -76,8 +76,9 @@ def check_name(name: str) -> str:
     if not NAME.match(name):
         raise SecretError(
             "a secret name is git_token, git_ssh_key or webhook_secret (the first two optionally with "
-            "':<label>'), mcp_credential:<endpoint>, or audit_webhook_secret or audit_otlp_credential (audit "
-            "forwarding); labels are lower-case letters, digits and hyphens"
+            "':<label>'), mcp_credential:<endpoint>, pull_request_token:<organization>, or "
+            "audit_webhook_secret or audit_otlp_credential (audit forwarding); labels are "
+            "lower-case letters, digits and hyphens"
         )
     return name
 
@@ -142,7 +143,7 @@ def prepare(
         raise SecretError(f"a secret value is at most {MAX_VALUE_BYTES} bytes")
     if kind == "git_ssh_key":
         return _ssh_private_key(data, name)
-    if kind in ("git_token", "webhook_secret", "audit_webhook_secret"):
+    if kind in ("git_token", "webhook_secret", "audit_webhook_secret", "pull_request_token"):
         _printable(value or "", f"a {kind}")
     if kind in ("webhook_secret", "audit_webhook_secret") and len(data) < 16:
         raise SecretError(f"a {kind} is at least 16 characters (openssl rand -base64 32)")

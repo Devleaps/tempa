@@ -50,6 +50,7 @@ SCALAR_KEYS = (
     "account_policy",
     "local_evaluation",
     "decision_trail",
+    "decision_trail_check",
 )
 PERMISSIONS_KEY = "permissions"
 POLICY_EXCEPTIONS_KEY = "policy_exceptions"
@@ -67,6 +68,8 @@ account policy, own-files rule or the offline and no-profile rules."""
 ACCOUNT_KINDS = ("api_key", "cloud", "team_or_enterprise", "personal", "unknown")
 """The kinds of Claude account the CLI tells apart (TEMPA-132, docs/accounts.md)."""
 ON_VIOLATION = ("inform", "ask", "block")
+TRAIL_CHECK_MODES = ("block", "warn", "off")
+"""`decision_trail_check`: what a pull request with a commit without a trail or a declaration gets."""
 FAIL_MODES = ("ask", "closed")
 """`fail_mode` (TEMPA-294): what the CLI does with a tool call it cannot get a decision for."""
 
@@ -179,6 +182,8 @@ def parse_settings(raw: Any) -> dict[str, Setting]:
             out[key] = PolicyExceptionsSetting.model_validate(value)
         elif key in SCALAR_KEYS:
             scalar = ScalarSetting.model_validate(value)
+            if key == "decision_trail_check" and scalar.value is False:
+                scalar.value = "off"  # YAML reads an unquoted `off` as false
             _check_scalar(key, scalar.value)
             out[key] = scalar
         else:
@@ -196,6 +201,8 @@ def _check_scalar(key: str, value: Any) -> None:
         raise ValueError("default_decision must be allow, deny or ask")
     elif key == "fail_mode" and value not in FAIL_MODES:
         raise ValueError("fail_mode must be ask or closed")
+    elif key == "decision_trail_check" and value not in TRAIL_CHECK_MODES:
+        raise ValueError("decision_trail_check must be block, warn or off")
     elif key in (
         "allow_external_mcp",
         "telemetry",

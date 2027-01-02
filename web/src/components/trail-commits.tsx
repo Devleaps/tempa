@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/format";
 import { harnessLabel } from "@/lib/harness";
 import { DECISION_TRAILS_HREF } from "@/lib/nav";
 import { sessionHref } from "@/lib/session-trail";
+import { KINDS } from "@/lib/trail-checks";
 import {
   type CommitSession,
   type FoundCommit,
@@ -94,6 +95,12 @@ export function PullRequestCommitTable({ commits }: { commits: PullRequestCommit
             </td>
             <td className={td}>
               <Sessions sessions={c.sessions} />
+              {c.declaration ? (
+                <span className="mt-1 block text-xs break-words text-fg-muted">
+                  {KINDS[c.declaration.kind].label}, declared by {c.declaration.created_by}:{" "}
+                  {c.declaration.reason}
+                </span>
+              ) : null}
             </td>
           </tr>
         ))}

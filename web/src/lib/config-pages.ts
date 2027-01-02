@@ -26,13 +26,14 @@ export const CONFIG_TABS: readonly SubNavLink[] = [
 
 /**
  * The organisation's settings: limits and retention, sign-in, every member's connected apps (your own are under
- * Me) and where the audit log is forwarded.
+ * Me) where the audit log is forwarded, and the Git hosts whose pull requests are checked.
  */
 export const SETTINGS_TABS: readonly SubNavLink[] = [
   { href: LIMITS_HREF, label: "Limits and retention" },
   { href: "/settings/sign-in", label: "Sign-in and domains" },
   { href: "/settings/connections", label: "Connected apps" },
   { href: "/settings/audit-forwarding", label: "Audit forwarding" },
+  { href: "/settings/trail-check", label: "Pull request checks" },
 ];
 
 /**

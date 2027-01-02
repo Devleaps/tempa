@@ -61,6 +61,7 @@ describe("the grouped side menu (gap audit 5.4, #620)", () => {
     expect(under(html, "Evidence")).toEqual([
       "/evidence/audit",
       "/evidence/decision-trails",
+      "/evidence/trail-checks",
       "/evidence/privacy",
       "/evidence",
     ]);
@@ -124,6 +125,7 @@ describe("the grouped side menu (gap audit 5.4, #620)", () => {
     expect(under(html, "Evidence")).toEqual([
       "/evidence/audit",
       "/evidence/decision-trails",
+      "/evidence/trail-checks",
       "/evidence/privacy",
       "/evidence",
     ]);

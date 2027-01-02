@@ -61,6 +61,7 @@ from tempa_api.routes import (
     source_switch,
     status,
     tenant,
+    trail_checks,
     tree,
     uploads,
     usage,
@@ -81,6 +82,7 @@ from tempa_api.services.source_switch import SwitchError
 from tempa_api.services.subscriptions import proposal_loop
 from tempa_api.services.telemetry_retention import retention_loop
 from tempa_api.services.tenant_status import StatusCache
+from tempa_api.services.trail_check_sync import check_loop
 from tempa_api.services.usage import metering_loop
 from tempa_api.telemetry import issue as telemetry_tokens
 from tempa_api.telemetry import routes as telemetry
@@ -151,6 +153,8 @@ def create_app() -> FastAPI:
             if settings.decision_trail_purge_hours > 0
             else None
         )
+        # The decision trail check: only tenants that connected a Git host are looked at; 0 turns it off.
+        checks = asyncio.create_task(check_loop(settings)) if settings.trail_check_seconds > 0 else None
         # Opt-in status reporting to Devleaps (TEMPA-346): only with a URL and a token; nothing is sent else.
         report = (
             asyncio.create_task(status_report.report_loop(settings, active), name="status_report")
@@ -210,6 +214,7 @@ def create_app() -> FastAPI:
                 notify,
                 purge,
                 trails,
+                checks,
                 report,
             )
             for task in tasks:
@@ -271,6 +276,7 @@ def create_app() -> FastAPI:
     app.include_router(privacy.router)  # what the tenant's telemetry keeps (TEMPA-292)
     app.include_router(decision_trails.router)  # the agent's history per pull request (#678)
     app.include_router(session_trails.router)  # and of every session
+    app.include_router(trail_checks.router)  # and whether a pull request's commits have one
     app.add_exception_handler(TrailError, decision_trails.trail_error)
     app.add_exception_handler(RequestValidationError, decision_trails.invalid_request)
     app.include_router(secrets.router)  # the tenant's encrypted secrets (TEMPA-053)
