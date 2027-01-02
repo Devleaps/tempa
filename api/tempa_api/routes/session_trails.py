@@ -8,6 +8,8 @@ turn.
 - `GET /v1/session-trails`: the sessions' metadata and status, filtered by repo, session or work item.
 - `GET /v1/session-trails/{id}`: one session's metadata, its parts, the missing numbers, its commits and the
   chain checks.
+- `GET /v1/session-trails/{id}/timeline`: what happened in the session, entry by entry; `/timeline/{entry}`
+  one entry with its original record.
 - `GET /v1/session-trails/{id}/content`: the transcript, a page of parts as JSON, or `format=jsonl` (all of
   it, a download).
 
@@ -18,7 +20,7 @@ The reads are for the same people as the pull request trails', audited the same 
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -27,13 +29,14 @@ from tempa_api.auth.deps import PrincipalDep, forbidden
 from tempa_api.auth.principal import Principal
 from tempa_api.config import Settings, SettingsDep
 from tempa_api.db import SessionDep
-from tempa_api.routes.decision_trails import SETTING, audit_read, node_with_trail, reader
+from tempa_api.routes.decision_trails import ENTRY, SETTING, SHA, audit_read, node_with_trail, reader
 from tempa_api.services import session_trail as trails
-from tempa_api.services import trail_commits
+from tempa_api.services import trail_commits, trail_timeline
 from tempa_api.services.profiles import NoLiveConfig, NotAPerson, RootOnlyDep, effective_for
 from tempa_api.services.session_trail import Part
 from tempa_api.services.trail_chain import Label, TrailError
 from tempa_api.services.trail_commits import Links
+from tempa_api.services.trail_entries import Kind
 
 router = APIRouter(prefix="/v1/session-trails", tags=["decision trail"])
 
@@ -237,6 +240,51 @@ def get_session_trail_content(
         "verification": trails.verify(trail, rows).json(),
         "part_list": page,
         "next_after": next_after,
+    }
+    audit_read(principal, session, str(trail.id), details)
+    return answer
+
+
+@router.get("/{trail_id}/timeline")
+def get_session_timeline(
+    trail_id: str,
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    kind: Annotated[list[Kind] | None, Query()] = None,
+    commit: Annotated[str | None, Query(pattern=SHA)] = None,
+    after: Annotated[int, Query(ge=0, le=100_000_000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=trail_timeline.MAX_PAGE)] = 100,
+) -> dict[str, Any]:
+    """A page of the session's timeline, oldest first, as a pull request's (`GET
+    /v1/decision-trails/{id}/timeline`): its own entries and the commits it is linked to. Audited."""
+    reader(principal, session, settings, "session_timeline", trail_id)
+    trail = trails.get(session, principal.tenant_id, trail_id)
+    filters = trail_timeline.Filters(frozenset(kind or ()), None, commit, after, limit)
+    timeline = trail_timeline.of_session(session, trail, datetime.now(UTC))
+    answer = trail_timeline.page_json(timeline, filters)
+    details = {"what": "session_timeline", "session_id": trail.session_id, "repo": trail.repo}
+    audit_read(principal, session, str(trail.id), details)
+    return answer
+
+
+@router.get("/{trail_id}/timeline/{entry_id}")
+def get_session_timeline_entry(
+    trail_id: str,
+    entry_id: Annotated[str, Path(pattern=ENTRY)],
+    principal: PrincipalDep,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    """One entry of the session's timeline in full, with the stored records it was read from. Audited."""
+    reader(principal, session, settings, "session_timeline_entry", trail_id)
+    trail = trails.get(session, principal.tenant_id, trail_id)
+    answer = trail_timeline.open_entry(session, principal.tenant_id, trail, entry_id, datetime.now(UTC))
+    details = {
+        "what": "session_timeline_entry",
+        "entry": entry_id,
+        "session_id": trail.session_id,
+        "repo": trail.repo,
     }
     audit_read(principal, session, str(trail.id), details)
     return answer

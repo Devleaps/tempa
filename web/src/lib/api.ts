@@ -7,8 +7,9 @@
  */
 import type { AskDraftRequest, AskDraftResult, AsksReport } from "./asks";
 import type { Branding, BrandingChange, BrandingPreview, TenantBranding } from "./branding";
-import type { DecisionTrailContent, DecisionTrailDetail, DecisionTrailList } from "./decision-trail";
-import type { SessionTrailContent, SessionTrailDetail, SessionTrailList } from "./session-trail";
+import type { DecisionTrailDetail, DecisionTrailList } from "./decision-trail";
+import type { SessionTrailDetail, SessionTrailList } from "./session-trail";
+import type { OpenedEntry, Timeline, TimelineQuery } from "./trail-timeline";
 import type {
   DeclarationBody,
   GitConnectionBody,
@@ -491,10 +492,20 @@ export const API_CALLS = {
     path: "/v1/decision-trails/{id}",
     purpose: "one decision trail's metadata, segments and chain check",
   },
-  decisionTrailContent: {
+  trailTimeline: {
     method: "GET",
-    path: "/v1/decision-trails/{id}/content",
-    purpose: "one decision trail's redacted transcript, for its page",
+    path: "/v1/decision-trails/{id}/timeline",
+    purpose: "a page of a pull request's timeline across its sessions",
+  },
+  trailTimelineEntry: {
+    method: "GET",
+    path: "/v1/decision-trails/{id}/timeline/{entry}",
+    purpose: "one entry of it in full, with its original records",
+  },
+  trailTimelineExport: {
+    method: "GET",
+    path: "/v1/decision-trails/{id}/timeline/export",
+    purpose: "the whole timeline as a download, streamed through /api/evidence/timeline",
   },
   commitTrail: {
     method: "GET",
@@ -553,10 +564,15 @@ export const API_CALLS = {
     path: "/v1/session-trails/{id}",
     purpose: "one session's metadata, parts, gaps, pull requests and chain check",
   },
-  sessionTrailContent: {
+  sessionTimeline: {
     method: "GET",
-    path: "/v1/session-trails/{id}/content",
-    purpose: "one session's redacted transcript, a page of parts",
+    path: "/v1/session-trails/{id}/timeline",
+    purpose: "a page of one session's timeline",
+  },
+  sessionTimelineEntry: {
+    method: "GET",
+    path: "/v1/session-trails/{id}/timeline/{entry}",
+    purpose: "one entry of it in full, with its original records",
   },
   sessionTrailExport: {
     method: "GET",
@@ -1878,7 +1894,13 @@ export function createApiClient({
       q: { repo?: string; pr_number?: number; work_item?: string; before?: string; limit?: number } = {},
     ) => request<DecisionTrailList>("decisionTrails", {}, { ...q }),
     decisionTrail: (id: string) => request<DecisionTrailDetail>("decisionTrail", { id }),
-    decisionTrailContent: (id: string) => request<DecisionTrailContent>("decisionTrailContent", { id }),
+    trailTimeline: (id: string, q: TimelineQuery = {}) =>
+      request<Timeline>("trailTimeline", { id }, { ...q }),
+    trailTimelineEntry: (id: string, entry: string) =>
+      request<OpenedEntry>("trailTimelineEntry", { id, entry }),
+    /** The whole timeline as it comes, for the download. */
+    trailTimelineExport: (id: string, format: "json" | "text") =>
+      raw("trailTimelineExport", { id }, { format }),
     /** Every commit whose id starts with `sha`, with its sessions and pull requests. */
     commitTrail: (sha: string) => request<{ commits: FoundCommit[] }>("commitTrail", { sha }),
     trailChecks: (q: { limit?: number } = {}) => request<TrailCheckList>("trailChecks", {}, { ...q }),
@@ -1895,9 +1917,10 @@ export function createApiClient({
       q: { repo?: string; session_id?: string; work_item?: string; before?: string; limit?: number } = {},
     ) => request<SessionTrailList>("sessionTrails", {}, { ...q }),
     sessionTrail: (id: string) => request<SessionTrailDetail>("sessionTrail", { id }),
-    /** The parts after number `after`. */
-    sessionTrailContent: (id: string, after = 0) =>
-      request<SessionTrailContent>("sessionTrailContent", { id }, { after }),
+    sessionTimeline: (id: string, q: TimelineQuery = {}) =>
+      request<Timeline>("sessionTimeline", { id }, { ...q }),
+    sessionTimelineEntry: (id: string, entry: string) =>
+      request<OpenedEntry>("sessionTimelineEntry", { id, entry }),
     /** The transcript as it comes, for the JSONL download. */
     sessionTrailExport: (id: string) => raw("sessionTrailExport", { id }, { format: "jsonl" }),
     kpis: () => request<KpiList>("kpis"),

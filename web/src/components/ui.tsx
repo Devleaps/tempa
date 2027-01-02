@@ -35,7 +35,7 @@ export function PageHeader({
     <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? <p className="tempa-eyebrow">{eyebrow}</p> : null}
-        <h1 className="mt-2 font-display text-3xl leading-none font-extrabold tracking-[-0.03em] text-balance text-fg">
+        <h1 className="mt-2 font-display text-3xl leading-none font-extrabold tracking-[-0.03em] text-balance break-words text-fg">
           {title}
         </h1>
         {description ? <div className="mt-2 max-w-3xl text-sm text-fg-muted">{description}</div> : null}

@@ -200,6 +200,7 @@ READABLE = {
     "client",
     "client_id",
     "cli_version",
+    "commit",  # a commit's id, to narrow a timeline to
     "column_limit",  # work board paging: step:count (#675)
     "confirm",
     "counts",

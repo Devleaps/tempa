@@ -3,13 +3,7 @@
  * CLI uploaded after each turn, and whether they are all there. Types for its endpoints and what the pages say
  * about them. Pure; the records are data, never markup.
  */
-import {
-  type DecisionTrail,
-  type TimelineSegment,
-  type TrailEntry,
-  type TrailVerification,
-  timeline,
-} from "./decision-trail";
+import type { DecisionTrail, TrailVerification } from "./decision-trail";
 import type { SessionCommit } from "./trail-commits";
 
 export type SessionStatus = "complete" | "incomplete" | "in_progress";
@@ -73,13 +67,6 @@ export interface SessionTrailDetail extends SessionTrail {
   commits_verification?: TrailVerification;
 }
 
-export interface SessionTrailContent extends SessionTrail {
-  part_list: (SessionPart & { records: unknown[] })[];
-  verification: TrailVerification;
-  /** The part to go on after; null: this was the last page. */
-  next_after: number | null;
-}
-
 export const STATUS: Record<
   SessionStatus,
   { label: string; tone: "ok" | "err" | "neutral"; meaning: string }
@@ -115,29 +102,7 @@ export function missingLabel(ranges: [number, number][]): string {
   return ranges.map(([first, last]) => (first === last ? `${first}` : `${first} to ${last}`)).join(", ");
 }
 
-/** The timeline of one page of parts, with every gap in its place and the subagents named. */
-export function sessionTimeline(content: Pick<SessionTrailContent, "part_list">, after = 0): TrailEntry[] {
-  let expected = after + 1;
-  const segments: TimelineSegment[] = [];
-  for (const part of content.part_list) {
-    if (part.seq > expected) {
-      const last = part.seq - 1;
-      const parts = `${last > expected ? "Parts" : "Part"} ${missingLabel([[expected, last]])}`;
-      segments.push({ seq: expected, records: [], missing: `${parts} never arrived` });
-    }
-    expected = part.seq + 1;
-    segments.push({
-      seq: part.seq,
-      records: part.records,
-      ...(part.agent_id ? { agent: part.agent_type ?? part.agent_id } : {}),
-      ...(part.kind === "gap" ? { missing: `Not here: ${gapReason(part.reason)}` } : {}),
-    });
-  }
-  return timeline({ segment_list: segments });
-}
-
-/** Where a session's trail is read, from the part after `after`. */
-export function sessionHref(id: string, after = 0): string {
-  const query = new URLSearchParams({ id, ...(after ? { after: String(after) } : {}) });
-  return `/evidence/decision-trails/session?${query}`;
+/** Where a session's trail is read. */
+export function sessionHref(id: string): string {
+  return `/evidence/decision-trails/session?${new URLSearchParams({ id })}`;
 }
